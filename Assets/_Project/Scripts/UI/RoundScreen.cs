@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using PokerDefense.Game;
 using PokerDefense.Poker;
@@ -11,7 +10,7 @@ namespace PokerDefense.UI
     /**
      * RoundScreen
      *
-     * 손패 교체 단계 화면 - 손패 5장, 족보·유닛 미리보기, 일반 교체·확정 버튼, 상위 족보 축포
+     * 손패 교체 단계 화면 - 손패 5장, 족보·유닛 미리보기, 일반 교체·확정 버튼
      * RoundController 이벤트를 받아 갱신하고, 입력은 RoundController 메서드로만 넘김
      * 손패 크기가 상수 5라 카드 칸을 씬에 고정해 두고 생성하지 않음
      */
@@ -35,24 +34,6 @@ namespace PokerDefense.UI
         [SerializeField] TMP_Text exchangeLabel;
         [SerializeField] Button confirmButton;
         [SerializeField] TMP_Text confirmLabel;
-
-        [Tooltip("상위 족보 확정 시 번쩍이는 전체 화면 이펙트")]
-        [SerializeField] Image celebrateFlash;
-        [Tooltip("상위 족보 확정 시 뜨는 축포 이펙트")]
-        [SerializeField] TMP_Text celebrateStamp;
-
-        // 상위 족보로 인정하는 최소 희귀도
-        static readonly int CelebrateRarityThreshold = HandRarity.RankOf(HandCategory.Straight);
-
-        const float CelebratePopSeconds = 0.18f;
-        const float CelebratePopScale = 1.15f;
-        const float CelebrateSettleSeconds = 0.35f;
-        const float CelebrateHoldSeconds = 0.55f;
-        const float CelebrateFadeSeconds = 0.35f;
-        const float CelebrateFlashPeakAlpha = 0.4f;
-
-        // 실행 중인 PlayCelebration (새 축포를 시작하거나 다음 라운드로 넘어갈 때 멈추려고 들고 있음)
-        Coroutine celebrateRoutine;
 
         RoundPhase phase;
 
@@ -105,7 +86,7 @@ namespace PokerDefense.UI
             controller.AssistanceChanged -= Refresh;
         }
 
-        // 페이즈 전환 반영 - Exchange로 돌아오면 이전 라운드 축포 이펙트를 정리
+        // 페이즈 전환 반영 - 새 교체 단계에서 결과 문구를 비우고 딜 사운드 재생
         void ShowPhase(RoundPhase newPhase)
         {
             phase = newPhase;
@@ -113,14 +94,6 @@ namespace PokerDefense.UI
             if (phase == RoundPhase.Exchange)
             {
                 categoryLabel.text = string.Empty;
-
-                if (celebrateRoutine != null)
-                {
-                    StopCoroutine(celebrateRoutine);
-                    celebrateRoutine = null;
-                }
-
-                celebrateStamp.gameObject.SetActive(false);
 
                 // 새 손패가 깔릴 때 딜 사운드를 한 번 재생
                 AudioManager.Instance?.Play(AudioManager.Sfx.CardDeal);
@@ -161,7 +134,7 @@ namespace PokerDefense.UI
             Refresh();
         }
 
-        // 족보 확정 결과 표시 - 상위 족보면 축포 코루틴 시작
+        // 족보 확정 결과 표시와 등급별 효과음 재생
         void ShowResult(HandResult result)
         {
             categoryLabel.text = HandCategoryNames.Of(result.Category);
@@ -191,72 +164,6 @@ namespace PokerDefense.UI
 
             statusLabel.text = keyCards.ToString();
 
-            if (HandRarity.RankOf(result.Category) >= CelebrateRarityThreshold)
-            {
-                UnitDefinition unit = unitTable.GetDefinition(result.Category);
-                string banner = $"{HandCategoryNames.Of(result.Category)}!\n{unit.DisplayName} 소환";
-
-                if (celebrateRoutine != null)
-                {
-                    StopCoroutine(celebrateRoutine);
-                }
-
-                celebrateRoutine = StartCoroutine(PlayCelebration(banner));
-            }
-        }
-
-        // 상위 족보 확정 축포 - 화면 플래시와 배너 팝인 -> 유지 -> 페이드아웃
-        IEnumerator PlayCelebration(string banner)
-        {
-            // 배너 텍스트를 켜고 알파를 1로 초기화
-            celebrateStamp.text = banner;
-            celebrateStamp.gameObject.SetActive(true);
-
-            Color textColor = celebrateStamp.color;
-            textColor.a = 1f;
-            celebrateStamp.color = textColor;
-
-            Color flashColor = celebrateFlash.color;
-
-            // 배너 팝인: 배너가 scale 0 ~ 1.15로 튀어나오며 동시에 화면 플래시 알파가 0에서 최대까지 밝아짐
-            for (float t = 0f; t < CelebratePopSeconds; t += Time.deltaTime)
-            {
-                float scale = Mathf.Lerp(0f, CelebratePopScale, t / CelebratePopSeconds);
-                celebrateStamp.transform.localScale = new Vector3(scale, scale, 1f);
-                flashColor.a = Mathf.Lerp(0f, CelebrateFlashPeakAlpha, t / CelebratePopSeconds);
-                celebrateFlash.color = flashColor;
-                yield return null;
-            }
-
-            // 1.15배로 오버된 배너가 1배로 가라앉고, 플래시는 0으로 페이드아웃
-            for (float t = 0f; t < CelebrateSettleSeconds; t += Time.deltaTime)
-            {
-                float scale = Mathf.Lerp(CelebratePopScale, 1f, t / CelebrateSettleSeconds);
-                celebrateStamp.transform.localScale = new Vector3(scale, scale, 1f);
-                flashColor.a = Mathf.Lerp(CelebrateFlashPeakAlpha, 0f, t / CelebrateSettleSeconds);
-                celebrateFlash.color = flashColor;
-                yield return null;
-            }
-
-            // 위 반복은 t가 목표 시간에 닿기 전에 끝나 값이 목표 직전에 머무르므로 정확한 목표값으로 맞춤
-            celebrateStamp.transform.localScale = Vector3.one;
-            flashColor.a = 0f;
-            celebrateFlash.color = flashColor;
-
-            // 배너 유지 (값 갱신 없이 그대로 대기만)
-            yield return new WaitForSeconds(CelebrateHoldSeconds);
-
-            // 배너 페이드 아웃
-            for (float t = 0f; t < CelebrateFadeSeconds; t += Time.deltaTime)
-            {
-                textColor.a = Mathf.Lerp(1f, 0f, t / CelebrateFadeSeconds);
-                celebrateStamp.color = textColor;
-                yield return null;
-            }
-
-            // 재생이 끝나면 배너를 끄고 celebrateRoutine을 비워 다음 축포를 받을 수 있게 함
-            celebrateStamp.gameObject.SetActive(false);
-            celebrateRoutine = null;
         }
 
         void OnCardClicked(CardView card)
@@ -345,7 +252,7 @@ namespace PokerDefense.UI
             if (phase == RoundPhase.Exchange)
             {
                 current = controller.PreviewHand();
-                strong = HandRarity.RankOf(current.Category) >= CelebrateRarityThreshold;
+                strong = HandRarity.RankOf(current.Category) >= HandRarity.RankOf(HandCategory.Straight);
             }
 
             for (int i = 0; i < cardViews.Length; i++)

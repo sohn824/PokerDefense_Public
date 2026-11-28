@@ -45,6 +45,7 @@ namespace PokerDefense.Editor
             InstallHandLoop();
             InstallHandOdds();
             InstallSpeedToggle();
+            InstallSummonCutIn();
             InstallMenu(false);
             EditorSceneManager.SaveScene(game);
 
