@@ -53,7 +53,8 @@ namespace PokerDefense.Editor
             Stretch(panel);
             CanvasGroup group = panel.gameObject.AddComponent<CanvasGroup>();
             Image scrim = panel.gameObject.AddComponent<Image>();
-            scrim.color = new Color(0.015f, 0.008f, 0.012f, 0.76f);
+            // 아래 손패·버튼 글자가 비쳐 보이지 않을 만큼 어둡게 덮음
+            scrim.color = new Color(0.015f, 0.008f, 0.012f, 0.88f);
             Button dismiss = panel.gameObject.AddComponent<Button>();
             dismiss.transition = Selectable.Transition.None;
 
@@ -76,6 +77,8 @@ namespace PokerDefense.Editor
             Image art = portrait.gameObject.AddComponent<Image>();
             art.preserveAspect = true;
             art.raycastTarget = false;
+            // 원화가 이미지 끝에서 잘려 있어도 아래 경계가 보이지 않게 흐림
+            portrait.gameObject.AddComponent<SummonPortraitFade>();
 
             RectTransform banner = Rect("Nameplate", layout, new Vector2(0f, -350f), new Vector2(900f, 220f));
             banner.gameObject.AddComponent<CanvasRenderer>();
@@ -89,7 +92,8 @@ namespace PokerDefense.Editor
             TMP_Text subtitle = Label("Subtitle", banner, "", new Vector2(0f, -68f), new Vector2(840f, 40f), 27f);
             subtitle.color = UiStyle.TextMuted;
             Set(screen, "subtitleLabel", subtitle);
-            Label("DismissHint", layout, "탭하여 계속", new Vector2(0f, -650f), new Vector2(600f, 45f), 25f).color = UiStyle.TextMuted;
+            // 이름판 바로 아래 - 화면 하단 버튼과 겹치지 않는 자리
+            Label("DismissHint", layout, "탭하여 계속", new Vector2(0f, -505f), new Vector2(600f, 45f), 25f).color = UiStyle.TextMuted;
 
             RectTransform flashRect = Rect("Flash", panel, Vector2.zero, Vector2.zero);
             Stretch(flashRect);
