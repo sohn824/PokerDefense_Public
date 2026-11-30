@@ -37,8 +37,8 @@ namespace PokerDefense.UI
         [SerializeField] Button jokerButton;
         [SerializeField] TMP_Text jokerLabel;
 
-        [Tooltip("상황 카드를 탭하면 수치 상세를 펼치고 접음")]
-        [SerializeField] Button detailToggle;
+        [Tooltip("고른 유닛·배치 대기 유닛을 초상화와 함께 보여주는 카드")]
+        [SerializeField] UnitInfoCard unitCard;
 
         [Tooltip("유닛의 조준 방향·반동을 얻는 CombatController")]
         [SerializeField] CombatController combat;
@@ -55,9 +55,6 @@ namespace PokerDefense.UI
         static readonly Color RingColor = new Color(1f, 0.95f, 0.6f, 0.7f);
 
         int selected = NoSelection;
-
-        // 상황 카드 수치 상세를 펼친 상태인지
-        bool detailExpanded;
 
         LineRenderer rangeRing;
 
@@ -76,7 +73,6 @@ namespace PokerDefense.UI
 
             sellButton.onClick.AddListener(OnSell);
             jokerButton.onClick.AddListener(OnUseJoker);
-            detailToggle.onClick.AddListener(ToggleDetail);
 
             BuildRangeRing();
 
@@ -359,12 +355,6 @@ namespace PokerDefense.UI
             UpdateRangeRing();
         }
 
-        void ToggleDetail()
-        {
-            detailExpanded = !detailExpanded;
-            Refresh();
-        }
-
         // 사거리 링용 LineRenderer를 한 번 만들어 두고, 표시할 때 점 위치만 갱신
         void BuildRangeRing()
         {
@@ -449,20 +439,18 @@ namespace PokerDefense.UI
             if (pending != null)
             {
                 sellLabel.text = "이번 소환 포기";
-                ShowDetail(pending,
-                    "빈 칸 배치 · 같은 유닛 합치기 · 다른 유닛 교체",
-                    $"같은 유닛·성급 칸에 겹치면 ★{pending.Star + 1}");
+                unitCard.Show(pending, $"같은 유닛·성급 칸에 겹치면 ★{pending.Star + 1}");
                 return;
             }
 
             if (selected != NoSelection)
             {
                 sellLabel.text = "선택 유닛 퇴장";
-                ShowDetail(placement.Board[selected], string.Empty, MergeHintFor(selected));
+                unitCard.Show(placement.Board[selected], MergeHintFor(selected));
                 return;
             }
 
-            ShowDetail(null, "확정하면 유닛이 소환됩니다", null);
+            pendingLabel.text = "확정하면 유닛이 소환됩니다";
         }
 
         // 고른 유닛이 지금 머지할 수 있는지 한 줄로 안내
@@ -497,40 +485,6 @@ namespace PokerDefense.UI
             }
 
             return "사용 불가";
-        }
-
-        // 유닛 상세 정보 표시
-        void ShowDetail(UnitInstance unit, string hint, string mergeHint)
-        {
-            if (unit == null)
-            {
-                pendingLabel.text = hint;
-                return;
-            }
-
-            string toggle = detailExpanded ? "  ▲" : "  ▼";
-            string body =
-                $"{unit.Definition.DisplayName} {new string('★', unit.Star)} · {AttackPatternNames.Of(unit.Definition.Pattern)}{toggle}";
-
-            if (string.IsNullOrEmpty(hint) == false)
-            {
-                body += $"\n{hint}";
-            }
-
-            if (string.IsNullOrEmpty(mergeHint) == false)
-            {
-                body += $"\n<size=76%>{mergeHint}</size>";
-            }
-
-            if (detailExpanded)
-            {
-                float power = unit.AttackPower;
-                body +=
-                    $"\n<size=76%>공격력 {power:0.#}   초당 {unit.AttacksPerSecond:0.#}회   " +
-                    $"명목 DPS {power * unit.AttacksPerSecond:0.#}   사거리 {unit.Range:0.#}</size>";
-            }
-
-            pendingLabel.text = body;
         }
     }
 }

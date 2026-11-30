@@ -38,6 +38,9 @@ namespace PokerDefense.UI
         [SerializeField] GameObject statusLabel;
         [SerializeField] GameObject pendingLabel;
 
+        [Tooltip("유닛을 고르거나 배치 대기 유닛이 있으면 위 라벨 대신 보여주는 정보 카드")]
+        [SerializeField] GameObject unitCard;
+
         // 직전 Apply 때의 보드 선택 여부 (바뀌었을 때만 Apply)
         bool lastSelection;
 
@@ -98,12 +101,16 @@ namespace PokerDefense.UI
             SetActive(sellButton, placement.Pending != null || combatEdit);
             SetActive(jokerButton, combatEdit);
 
+            // 유닛 정보 카드가 보이는 동안에는 상황 카드의 다른 라벨을 숨김 (선택을 풀면 되돌아옴)
+            bool showUnit = stage != Stage.Result && (placement.Pending != null || lastSelection);
+
             SetActive(handPanel, stage == Stage.Exchange);
             SetActive(situationCard, stage != Stage.Result);
-            SetActive(categoryLabel, stage == Stage.Exchange || stage == Stage.PlacePending);
-            SetActive(statusLabel, stage == Stage.Exchange);
-            SetActive(pendingLabel, placement.Pending != null || stage == Stage.PlaceReady);
-            SetActive(combatLabel, stage == Stage.Combat || stage == Stage.PlaceReady);
+            SetActive(unitCard, showUnit);
+            SetActive(categoryLabel, showUnit == false && stage == Stage.Exchange);
+            SetActive(statusLabel, showUnit == false && stage == Stage.Exchange);
+            SetActive(pendingLabel, showUnit == false && stage == Stage.PlaceReady);
+            SetActive(combatLabel, showUnit == false && (stage == Stage.Combat || stage == Stage.PlaceReady));
         }
 
         // 지금 화면 단계를 판정함 (Run 종료 > 전투 > 교체 > 배치 순)

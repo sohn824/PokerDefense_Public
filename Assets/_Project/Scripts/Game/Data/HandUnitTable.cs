@@ -50,6 +50,22 @@ namespace PokerDefense.Game
             return null;
         }
 
+        // unit을 소환하는 족보 (정보 카드에 족보 이름을 보여줄 때 씀, 없으면 false)
+        public bool TryGetCategory(UnitDefinition unit, out HandCategory category)
+        {
+            foreach (Entry entry in entries)
+            {
+                if (entry.unit != null && entry.unit == unit)
+                {
+                    category = entry.category;
+                    return true;
+                }
+            }
+
+            category = default;
+            return false;
+        }
+
         public UnitDefinition GetDefinition(HandCategory category)
         {
             for (int i = 0; i < entries.Length; i++)

@@ -1,0 +1,96 @@
+using PokerDefense.Game;
+using PokerDefense.Poker;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace PokerDefense.UI
+{
+    /**
+     * UnitInfoCard
+     *
+     * 보드에서 고른 유닛이나 배치 대기 유닛의 정보를 초상화와 함께 보여주는 카드
+     * 초상화는 소환 원화에서 얼굴 부분만 잘라 씀 (SummonVisualTable의 faceCenter·faceSize)
+     * 켜고 끄는 것은 ActionBarController가, 내용은 BoardScreen이 정함
+     */
+    public sealed class UnitInfoCard : MonoBehaviour
+    {
+        [SerializeField] SummonVisualTable visuals;
+        [SerializeField] HandUnitTable units;
+        [SerializeField] RawImage portrait;
+        [SerializeField] TMP_Text nameLabel;
+        [SerializeField] TMP_Text bodyLabel;
+
+        // unit 정보와 아래 안내 한 줄(hint)을 표시
+        public void Show(UnitInstance unit, string hint)
+        {
+            UnitDefinition definition = unit.Definition;
+            SummonVisualTable.Entry visual = null;
+            if (visuals != null)
+            {
+                visuals.TryGet(definition, out visual);
+            }
+
+            ShowPortrait(visual);
+
+            string displayName = visual != null && string.IsNullOrEmpty(visual.displayName) == false
+                ? visual.displayName
+                : definition.DisplayName;
+            // 이름 ★ 뒤에 족보 · 공격 방식을 작게 붙임 (특수 수치가 있는 방식은 수치까지)
+            string kind = PatternText(definition);
+            if (units != null && units.TryGetCategory(definition, out HandCategory category))
+            {
+                kind = $"{HandCategoryNames.Of(category)} · {kind}";
+            }
+            nameLabel.text = $"<b>{displayName}</b> <color=#FFD76B>{new string('★', unit.Star)}</color>  <size=70%><color=#9AA0B0>{kind}</color></size>";
+
+            float power = unit.AttackPower;
+            string body = $"공격력 {power:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · DPS {power * unit.AttacksPerSecond:0} · 사거리 {unit.Range:0.#}";
+
+            if (string.IsNullOrEmpty(hint) == false)
+            {
+                body += $"\n<color=#EBC787>{hint}</color>";
+            }
+
+            bodyLabel.text = body;
+        }
+
+        // 원화에서 얼굴 중심(faceCenter) 둘레의 정사각형(폭 faceSize)만 잘라 보여줌
+        void ShowPortrait(SummonVisualTable.Entry visual)
+        {
+            if (visual == null)
+            {
+                portrait.enabled = false;
+                return;
+            }
+
+            Sprite sprite = visual.portrait;
+            Texture texture = sprite.texture;
+            Rect rect = sprite.textureRect;
+            float side = visual.faceSize * rect.width;
+            float x = rect.x + visual.faceCenter.x * rect.width - side * 0.5f;
+            float y = rect.y + (1f - visual.faceCenter.y) * rect.height - side * 0.5f;
+
+            portrait.texture = texture;
+            portrait.uvRect = new Rect(x / texture.width, y / texture.height, side / texture.width, side / texture.height);
+            portrait.enabled = true;
+        }
+
+        static string PatternText(UnitDefinition definition)
+        {
+            string name = AttackPatternNames.Of(definition.Pattern);
+
+            switch (definition.Pattern)
+            {
+                case AttackPattern.Multi:
+                    return $"{name} {definition.MultiTargets}명";
+                case AttackPattern.Splash:
+                    return $"{name} 반경 {definition.SplashRadius:0.#}";
+                case AttackPattern.Pierce:
+                    return $"{name} 길이 {definition.PierceLength:0.#}";
+                default:
+                    return name;
+            }
+        }
+    }
+}

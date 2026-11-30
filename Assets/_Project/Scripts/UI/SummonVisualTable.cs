@@ -24,6 +24,12 @@ namespace PokerDefense.UI
             public Color accent = new Color(1f, 0.8f, 0.37f, 1f);
             public Vector2 portraitOffset = new Vector2(0f, 60f);
             [Min(0.1f)] public float portraitScale = 1f;
+
+            [Tooltip("정보 카드 초상화로 자를 얼굴 중심 (원화 기준 비율, x는 왼쪽에서, y는 위에서부터)")]
+            public Vector2 faceCenter = new Vector2(0.5f, 0.16f);
+
+            [Tooltip("정보 카드 초상화로 자를 정사각형의 폭 (원화 폭 기준 비율)")]
+            [Range(0.05f, 1f)] public float faceSize = 0.34f;
         }
 
         [SerializeField] Entry[] entries = Array.Empty<Entry>();
