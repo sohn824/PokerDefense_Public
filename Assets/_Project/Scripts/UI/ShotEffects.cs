@@ -1,0 +1,405 @@
+using PokerDefense.Game;
+using UnityEngine;
+
+namespace PokerDefense.UI
+{
+    /**
+     * ShotEffects
+     *
+     * 총구에서 적까지 이어지는 발사 연출을 그리는 클래스 (CombatScreen이 만들고 매 프레임 Tick 호출)
+     * Tracer - 연사·강타·다중·범위 공격의 탄이 총구에서 적까지 빠르게 날아가는 빛 줄기
+     * Beam - 관통 공격이 총구에서 뻗어 나가 적을 지나 관통 길이만큼 이어지는 광선
+     * Flash - 광선이 시작되는 총구에 잠깐 뜨는 빛 덩어리
+     *
+     * 유닛 스프라이트가 4방향뿐이라 총과 탄의 각도가 최대 45도 어긋남
+     * 탄이 날아가는 움직임과 총구 Flash로 시선을 끌어 어긋남이 덜 보이게 함
+     * 빛 텍스처는 그림 없이 코드로 만듦 (흰색으로 만들고 SpriteRenderer.color로 색을 입힘)
+     */
+    public sealed class ShotEffects
+    {
+        // 공격 방식별 Tracer 모양 (굵기는 월드 단위, 시간은 초)
+        struct TracerStyle
+        {
+            public float Thickness;
+            public float Seconds;
+            public Color Color;
+
+            public TracerStyle(float thickness, float seconds, Color color)
+            {
+                Thickness = thickness;
+                Seconds = seconds;
+                Color = color;
+            }
+        }
+
+        static readonly TracerStyle RapidTracer = new TracerStyle(0.08f, 0.08f, new Color(1f, 0.92f, 0.6f, 1f));
+        static readonly TracerStyle HeavyTracer = new TracerStyle(0.14f, 0.12f, new Color(1f, 0.65f, 0.3f, 1f));
+        static readonly TracerStyle MultiTracer = new TracerStyle(0.06f, 0.08f, new Color(1f, 0.85f, 0.55f, 1f));
+        static readonly TracerStyle ShellTracer = new TracerStyle(0.16f, 0.14f, new Color(1f, 0.5f, 0.22f, 1f));
+
+        // Tracer 머리가 적에 닿기까지 걸리는 비율 (나머지 시간은 꼬리가 따라와 사라짐)
+        const float TracerTravelRatio = 0.4f;
+
+        // Beam - 뻗어 나가는 시간과 전체 시간
+        const float BeamExtendSeconds = 0.05f;
+        const float BeamSeconds = 0.22f;
+
+        // Beam 심(유닛의 궤적 스프라이트)·Glow·꼬리 굵기
+        const float BeamCoreThickness = 0.84f;
+        const float BeamGlowThickness = 0.62f;
+        const float BeamTailThickness = 0.2f;
+        static readonly Color BeamGlowColor = new Color(1f, 0.55f, 0.25f, 0.7f);
+        static readonly Color BeamTailColor = new Color(1f, 0.55f, 0.3f, 0.85f);
+
+        // Beam이 겨눈 적 너머로 더 뻗는 최소 길이
+        const float MinBeamOvershoot = 0.3f;
+
+        // 총구 Flash 크기와 시간
+        const float FlashSeconds = 0.15f;
+        const float FlashStartSize = 0.5f;
+        const float FlashEndSize = 0.95f;
+        static readonly Color FlashColor = new Color(1f, 0.9f, 0.7f, 1f);
+
+        const int TracerPoolSize = 48;
+        const int BeamPoolSize = 8;
+
+        // 몸 앞에 그릴 때의 순서 (등 뒤로 쏘면 몸에 가려지도록 BackOrderOffset만큼 내림)
+        const int FrontOrder = 8;
+        const int BackOrderOffset = 6;
+
+        readonly Sprite glowSprite;
+        readonly Sprite streakSprite;
+        readonly Sprite dotSprite;
+
+        readonly Tracer[] tracers = new Tracer[TracerPoolSize];
+        int tracerCursor;
+
+        readonly Beam[] beams = new Beam[BeamPoolSize];
+        int beamCursor;
+
+        // 총구에서 적까지 날아가는 Tracer 1개
+        sealed class Tracer
+        {
+            public SpriteRenderer Renderer;
+            public Vector2 From;
+            public Vector2 To;
+            public TracerStyle Style;
+            public float BornAt;
+        }
+
+        // Beam 1개 (심·Glow·꼬리·총구 Flash 네 장으로 그림)
+        sealed class Beam
+        {
+            public SpriteRenderer Core;
+            public SpriteRenderer Glow;
+            public SpriteRenderer Tail;
+            public SpriteRenderer Flash;
+            public Vector2 From;
+            public Vector2 Target;
+            public Vector2 End;
+            public float BornAt;
+        }
+
+        public ShotEffects(Transform parent)
+        {
+            glowSprite = MakeSprite(64, 32, (x, y) => Across(y) * Ends(x));
+            streakSprite = MakeSprite(64, 32, (x, y) => Across(y) * x * x * Ends(x));
+            dotSprite = MakeSprite(32, 32, (x, y) =>
+            {
+                float r = Mathf.Clamp01(new Vector2(x - 0.5f, y - 0.5f).magnitude * 2f);
+                return (1f - r) * (1f - r);
+            });
+
+            for (int i = 0; i < tracers.Length; i++)
+            {
+                tracers[i] = new Tracer { Renderer = MakeRenderer("Tracer", parent, streakSprite) };
+            }
+
+            for (int i = 0; i < beams.Length; i++)
+            {
+                beams[i] = new Beam
+                {
+                    Core = MakeRenderer("BeamCore", parent, null),
+                    Glow = MakeRenderer("BeamGlow", parent, glowSprite),
+                    Tail = MakeRenderer("BeamTail", parent, streakSprite),
+                    Flash = MakeRenderer("BeamFlash", parent, dotSprite),
+                    BornAt = float.NegativeInfinity,
+                };
+
+                // 꼬리는 적 쪽이 밝고 끝으로 갈수록 투명해야 하므로 Streak을 뒤집어 씀
+                beams[i].Tail.flipX = true;
+            }
+        }
+
+        // 공격 1발의 Tracer를 그림 (관통은 Beam이 따로 그리므로 제외)
+        public void SpawnTracer(UnitDefinition source, Vector2 origin, AimDirection direction, Vector2 target)
+        {
+            if (source == null || source.Pattern == AttackPattern.Pierce)
+            {
+                return;
+            }
+
+            Vector2 from = origin + MuzzleOffsetOf(source, direction);
+            if ((target - from).sqrMagnitude < 0.0001f)
+            {
+                return;
+            }
+
+            Tracer tracer = tracers[tracerCursor];
+            tracerCursor = (tracerCursor + 1) % tracers.Length;
+
+            tracer.From = from;
+            tracer.To = target;
+            tracer.Style = StyleOf(source.Pattern);
+            tracer.BornAt = Time.time;
+            tracer.Renderer.sortingOrder = OrderFor(direction, 0);
+            tracer.Renderer.enabled = true;
+
+            // 이번 프레임의 Tick이 이미 지났을 수 있으므로 바로 위치·크기·색을 잡음
+            // (안 잡으면 이전 상태 그대로 한 프레임 그려져 엉뚱한 곳에 흰 띠가 보임)
+            TickTracer(tracer);
+        }
+
+        // 관통 1발의 Beam을 그림 (유닛에 궤적 스프라이트가 없으면 그리지 않음)
+        public void SpawnBeam(UnitDefinition source, Vector2 origin, AimDirection direction, Vector2 target)
+        {
+            Sprite core = source == null ? null : source.PierceTrailEffect;
+            if (core == null)
+            {
+                return;
+            }
+
+            Vector2 from = origin + MuzzleOffsetOf(source, direction);
+            Vector2 delta = target - from;
+            if (delta.sqrMagnitude < 0.0001f)
+            {
+                return;
+            }
+
+            Beam beam = beams[beamCursor];
+            beamCursor = (beamCursor + 1) % beams.Length;
+
+            beam.From = from;
+            beam.Target = target;
+            beam.End = target + delta.normalized * Mathf.Max(MinBeamOvershoot, source.PierceLength);
+            beam.BornAt = Time.time;
+            beam.Core.sprite = core;
+
+            beam.Core.sortingOrder = OrderFor(direction, 0);
+            beam.Glow.sortingOrder = OrderFor(direction, -1);
+            beam.Tail.sortingOrder = OrderFor(direction, -1);
+            beam.Flash.sortingOrder = OrderFor(direction, 1);
+
+            // Tracer와 같은 이유로 바로 그림
+            TickBeam(beam);
+        }
+
+        // 살아 있는 Tracer·Beam을 시간에 맞춰 다시 그림
+        public void Tick()
+        {
+            for (int i = 0; i < tracers.Length; i++)
+            {
+                TickTracer(tracers[i]);
+            }
+
+            for (int i = 0; i < beams.Length; i++)
+            {
+                TickBeam(beams[i]);
+            }
+        }
+
+        // 새 전투를 시작할 때 남은 연출을 모두 끔
+        public void Clear()
+        {
+            foreach (Tracer tracer in tracers)
+            {
+                tracer.Renderer.enabled = false;
+            }
+
+            foreach (Beam beam in beams)
+            {
+                beam.BornAt = float.NegativeInfinity;
+                beam.Core.enabled = beam.Glow.enabled = beam.Tail.enabled = beam.Flash.enabled = false;
+            }
+        }
+
+        // 머리가 먼저 적에 닿고 꼬리가 뒤따라와 머리 쪽으로 줄어들며 사라짐
+        static void TickTracer(Tracer tracer)
+        {
+            SpriteRenderer sr = tracer.Renderer;
+            if (sr.enabled == false)
+            {
+                return;
+            }
+
+            float t = (Time.time - tracer.BornAt) / tracer.Style.Seconds;
+            if (t >= 1f)
+            {
+                sr.enabled = false;
+                return;
+            }
+
+            float head = Mathf.Min(1f, t / TracerTravelRatio);
+            float tail = Mathf.Max(0f, (t - TracerTravelRatio * 0.5f) / (1f - TracerTravelRatio * 0.5f));
+            Vector2 a = Vector2.Lerp(tracer.From, tracer.To, tail);
+            Vector2 b = Vector2.Lerp(tracer.From, tracer.To, head);
+
+            Color color = tracer.Style.Color;
+            color.a = 1f - Mathf.Max(0f, t - 0.5f) * 2f;
+            sr.color = color;
+            Stretch(sr, a, b, tracer.Style.Thickness);
+        }
+
+        // 처음 BeamExtendSeconds 동안 총구에서 끝까지 뻗고, 이후 굵기가 줄며 사라짐
+        static void TickBeam(Beam beam)
+        {
+            float age = Time.time - beam.BornAt;
+            if (age >= BeamSeconds || age < 0f)
+            {
+                if (beam.Core.enabled || beam.Flash.enabled)
+                {
+                    beam.Core.enabled = beam.Glow.enabled = beam.Tail.enabled = beam.Flash.enabled = false;
+                }
+                return;
+            }
+
+            float coreLength = Vector2.Distance(beam.From, beam.Target);
+            float totalLength = coreLength + Vector2.Distance(beam.Target, beam.End);
+            float reach = totalLength * Mathf.Min(1f, age / BeamExtendSeconds);
+
+            // 다 뻗은 뒤로는 굵기를 1 -> 0으로 줄임 (처음엔 천천히, 끝에서 빠르게)
+            float fade = Mathf.Max(0f, (age - BeamExtendSeconds) / (BeamSeconds - BeamExtendSeconds));
+            float width = 1f - fade * fade;
+
+            Vector2 direction = (beam.Target - beam.From).normalized;
+            Vector2 coreEnd = beam.From + direction * Mathf.Min(reach, coreLength);
+            Stretch(beam.Core, beam.From, coreEnd, BeamCoreThickness * width);
+            beam.Core.color = new Color(1f, 1f, 1f, width);
+            beam.Core.enabled = true;
+
+            Stretch(beam.Glow, beam.From, coreEnd, BeamGlowThickness * (0.6f + 0.4f * width));
+            Color glow = BeamGlowColor;
+            glow.a *= width;
+            beam.Glow.color = glow;
+            beam.Glow.enabled = true;
+
+            // 적을 지난 꼬리 - 다 뻗었을 때 기준으로 끝 쪽이 투명해지는 Streak을 그림
+            bool tailVisible = reach > coreLength + 0.01f;
+            if (tailVisible)
+            {
+                Stretch(beam.Tail, beam.Target, beam.Target + direction * (reach - coreLength), BeamTailThickness * width);
+                Color tail = BeamTailColor;
+                tail.a *= width;
+                beam.Tail.color = tail;
+            }
+            beam.Tail.enabled = tailVisible;
+
+            // 총구 Flash - 커지면서 옅어짐
+            float flashT = age / FlashSeconds;
+            if (flashT < 1f)
+            {
+                float size = Mathf.Lerp(FlashStartSize, FlashEndSize, flashT);
+                Transform flash = beam.Flash.transform;
+                flash.localPosition = new Vector3(beam.From.x, beam.From.y, 0f);
+                flash.localRotation = Quaternion.identity;
+                flash.localScale = new Vector3(size / beam.Flash.sprite.bounds.size.x, size / beam.Flash.sprite.bounds.size.y, 1f);
+                Color color = FlashColor;
+                color.a = 1f - flashT;
+                beam.Flash.color = color;
+            }
+            beam.Flash.enabled = flashT < 1f;
+        }
+
+        // 스프라이트를 a에서 b까지 thickness 굵기로 늘여 놓음 (스프라이트의 +x가 b 쪽)
+        static void Stretch(SpriteRenderer sr, Vector2 a, Vector2 b, float thickness)
+        {
+            Vector2 delta = b - a;
+            Vector2 size = sr.sprite.bounds.size;
+            Vector2 middle = (a + b) * 0.5f;
+
+            sr.transform.localPosition = new Vector3(middle.x, middle.y, 0f);
+            sr.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+            sr.transform.localScale = new Vector3(Mathf.Max(0.0001f, delta.magnitude) / size.x, Mathf.Max(0.0001f, thickness) / size.y, 1f);
+        }
+
+        static TracerStyle StyleOf(AttackPattern pattern)
+        {
+            switch (pattern)
+            {
+                case AttackPattern.Heavy:
+                    return HeavyTracer;
+                case AttackPattern.Multi:
+                    return MultiTracer;
+                case AttackPattern.Splash:
+                    return ShellTracer;
+                default:
+                    return RapidTracer;
+            }
+        }
+
+        static int OrderFor(AimDirection direction, int offset)
+        {
+            return (direction == AimDirection.Up ? FrontOrder - BackOrderOffset : FrontOrder) + offset;
+        }
+
+        // 연출 시작점으로 쓸 첫 번째 총구 위치 (왼쪽은 오른쪽 총구의 x를 뒤집어 씀)
+        static Vector2 MuzzleOffsetOf(UnitDefinition definition, AimDirection direction)
+        {
+            Vector2[] muzzles = definition.MuzzlesFor(direction);
+
+            if (muzzles == null || muzzles.Length == 0)
+            {
+                return Vector2.zero;
+            }
+
+            Vector2 muzzle = muzzles[0];
+            return direction == AimDirection.Left ? new Vector2(-muzzle.x, muzzle.y) : muzzle;
+        }
+
+        // 가로 단면 - 가운데가 가장 밝고 위아래 가장자리로 갈수록 투명
+        static float Across(float y)
+        {
+            float d = Mathf.Abs(y - 0.5f) * 2f;
+            return (1f - d) * (1f - d);
+        }
+
+        // 길이 방향 양 끝을 살짝 흐려 끝이 각지지 않게 함
+        static float Ends(float x)
+        {
+            return Mathf.SmoothStep(0f, 1f, x / 0.08f) * Mathf.SmoothStep(0f, 1f, (1f - x) / 0.08f);
+        }
+
+        // 흰색에 alpha(x, y)만 다른 텍스처로 스프라이트를 만듦 (x·y는 0~1)
+        static Sprite MakeSprite(int width, int height, System.Func<float, float, float> alpha)
+        {
+            Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Bilinear;
+
+            Color32[] pixels = new Color32[width * height];
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    float a = Mathf.Clamp01(alpha((x + 0.5f) / width, (y + 0.5f) / height));
+                    pixels[y * width + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                }
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), height);
+        }
+
+        static SpriteRenderer MakeRenderer(string name, Transform parent, Sprite sprite)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.enabled = false;
+            return sr;
+        }
+    }
+}

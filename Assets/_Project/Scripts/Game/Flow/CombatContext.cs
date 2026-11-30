@@ -57,6 +57,10 @@ namespace PokerDefense.Game
 
             // 때린 유닛 종류 (유닛마다 이펙트가 다를 수 있음)
             public UnitDefinition Source;
+
+            // 쏜 유닛이 선 칸의 중심과 겨눈 방향 (CombatScreen이 총구에서 적까지 Tracer를 그림)
+            public Vector2 Origin;
+            public AimDirection Direction;
         }
 
         /**
@@ -69,6 +73,10 @@ namespace PokerDefense.Game
             public float Radius;
             public float Time;
             public UnitDefinition Source;
+
+            // 쏜 유닛이 선 칸의 중심과 겨눈 방향 (CombatScreen이 총구에서 착탄 지점까지 Tracer를 그림)
+            public Vector2 Origin;
+            public AimDirection Direction;
         }
 
         /**
@@ -445,6 +453,8 @@ namespace PokerDefense.Game
         // 패턴에 따라 때릴 적을 shotTargets에 모으고, 모두에게 같은 피해를 줌
         void Fire(Vector2 slotPosition, UnitInstance unit, EnemyInstance target)
         {
+            AimDirection aim = GetAimDirection(slotPosition, target.Position);
+
             switch (unit.Definition.Pattern)
             {
                 case AttackPattern.Multi:
@@ -461,6 +471,8 @@ namespace PokerDefense.Game
                         Radius = unit.Definition.SplashRadius,
                         Time = ElapsedTime,
                         Source = unit.Definition,
+                        Origin = slotPosition,
+                        Direction = aim,
                     });
                     break;
 
@@ -472,7 +484,7 @@ namespace PokerDefense.Game
                     {
                         Origin = slotPosition,
                         Target = target.Position,
-                        Direction = GetAimDirection(slotPosition, target.Position),
+                        Direction = aim,
                         Time = ElapsedTime,
                         Source = unit.Definition,
                     });
@@ -495,6 +507,8 @@ namespace PokerDefense.Game
                     Position = shotTargets[i].Position,
                     Time = ElapsedTime,
                     Source = unit.Definition,
+                    Origin = slotPosition,
+                    Direction = aim,
                 });
             }
         }

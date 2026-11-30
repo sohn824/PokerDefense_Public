@@ -68,14 +68,6 @@ namespace PokerDefense.UI
         const float HitSeconds = 0.12f;
         const float HitScale = 0.55f;
 
-        // Pierce 관통 궤적 풀 크기
-        const int TrailPoolSize = 8;
-        const float TrailSeconds = 0.18f;
-        const float TrailThickness = 0.84f;
-
-        // 궤적이 겨눈 적 너머로 더 뻗는 최소 길이
-        const float MinTrailOvershoot = 0.3f;
-
         // Splash 폭발 풀 크기
         const int SplashPoolSize = 12;
         const float SplashSeconds = 0.20f;
@@ -176,9 +168,8 @@ namespace PokerDefense.UI
         float[] hitBornAt;
         int hitCursor;
 
-        SpriteRenderer[] trailPool;
-        float[] trailBornAt;
-        int trailCursor;
+        // 총구에서 적까지 이어지는 Tracer·Beam 연출
+        ShotEffects shotEffects;
 
         SpriteRenderer[] splashPool;
         float[] splashBornAt;
@@ -218,7 +209,7 @@ namespace PokerDefense.UI
             controller.CombatStarted += OnCombatStarted;
             controller.CombatFinished += OnCombatFinished;
             BuildHitPool();
-            BuildTrailPool();
+            shotEffects = new ShotEffects(boardRoot);
             BuildSplashPool();
             BuildTrackFlow();
             BuildBossWarning();
@@ -354,24 +345,6 @@ namespace PokerDefense.UI
             }
         }
 
-        void BuildTrailPool()
-        {
-            trailPool = new SpriteRenderer[TrailPoolSize];
-            trailBornAt = new float[TrailPoolSize];
-
-            for (int i = 0; i < TrailPoolSize; i++)
-            {
-                GameObject gameObject = new GameObject("PierceTrail");
-                gameObject.transform.SetParent(boardRoot, false);
-
-                SpriteRenderer spriteRenderer = gameObject.AddComponent<SpriteRenderer>();
-                spriteRenderer.enabled = false;
-
-                trailPool[i] = spriteRenderer;
-                trailBornAt[i] = float.NegativeInfinity;
-            }
-        }
-
         void BuildHitPool()
         {
             hitPool = new SpriteRenderer[HitPoolSize];
@@ -406,10 +379,7 @@ namespace PokerDefense.UI
                 hitPool[i].enabled = false;
             }
 
-            for (int i = 0; i < trailPool.Length; i++)
-            {
-                trailPool[i].enabled = false;
-            }
+            shotEffects.Clear();
 
             for (int i = 0; i < splashPool.Length; i++)
             {
@@ -514,7 +484,7 @@ namespace PokerDefense.UI
         {
             SyncEnemies();
             SyncDying();
-            SyncPierceTrails();
+            SyncShotEffects();
             SyncHitEffects();
             SyncSplashEffects();
             SyncTrackFlow();
@@ -540,6 +510,12 @@ namespace PokerDefense.UI
 
                     Spawn(recent[i].Position, recent[i].Source);
                     anyNewHit = true;
+
+                    // 범위 공격은 맞은 적마다가 아니라 한 발에 한 번 착탄 지점으로 Tracer를 그림 (SpawnSplash)
+                    if (recent[i].Source != null && recent[i].Source.Pattern != AttackPattern.Splash)
+                    {
+                        shotEffects.SpawnTracer(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Position);
+                    }
 
                     // 발사음과 Splash·Pierce 착탄음은 피격마다 요청 (최소 간격은 AudioManager가 cooldown으로 확인)
                     if (recent[i].Source != null)
@@ -595,7 +571,8 @@ namespace PokerDefense.UI
             }
         }
 
-        void SyncPierceTrails()
+        // 새 관통 기록마다 Beam을 그리고, 살아 있는 Tracer·Beam을 갱신
+        void SyncShotEffects()
         {
             CombatContext combat = controller.LatestCombatContext;
 
@@ -610,74 +587,13 @@ namespace PokerDefense.UI
                         continue;
                     }
 
-                    SpawnTrail(recent[i]);
+                    shotEffects.SpawnBeam(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Target);
                 }
 
                 lastPierceSeen = combat.ElapsedTime;
             }
 
-            for (int i = 0; i < trailPool.Length; i++)
-            {
-                if (trailPool[i].enabled == false)
-                {
-                    continue;
-                }
-
-                float age = Time.time - trailBornAt[i];
-
-                if (age >= TrailSeconds)
-                {
-                    trailPool[i].enabled = false;
-                    continue;
-                }
-
-                float t = age / TrailSeconds;
-
-                Color c = trailPool[i].color;
-                c.a = 1f - t * t;
-                trailPool[i].color = c;
-            }
-        }
-
-        // 총구에서 겨눈 적을 지나 관통 길이만큼 궤적을 그림
-        // 유닛에 궤적 스프라이트가 없으면 그리지 않음
-        void SpawnTrail(CombatContext.PierceEvent pierce)
-        {
-            Sprite sprite = pierce.Source == null ? null : pierce.Source.PierceTrailEffect;
-
-            if (sprite == null)
-            {
-                return;
-            }
-
-            Vector2 from = pierce.Origin + MuzzleOffsetOf(pierce.Source, pierce.Direction);
-            Vector2 delta = pierce.Target - from;
-
-            if (delta.sqrMagnitude < 0.0001f)
-            {
-                return;
-            }
-
-            float overshoot = Mathf.Max(MinTrailOvershoot, pierce.Source.PierceLength);
-            float length = delta.magnitude + overshoot;
-            Vector2 middle = from + delta.normalized * (length * 0.5f);
-            Vector2 spriteSize = sprite.bounds.size;
-
-            int index = trailCursor;
-            trailCursor = (trailCursor + 1) % trailPool.Length;
-
-            SpriteRenderer sr = trailPool[index];
-            sr.sprite = sprite;
-
-            // 등 뒤로 쏘면 몸에 가려야 함
-            sr.sortingOrder = pierce.Direction == AimDirection.Up ? 2 : 8;
-
-            sr.transform.localPosition = new Vector3(middle.x, middle.y, 0f);
-            sr.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
-            sr.transform.localScale = new Vector3(length / spriteSize.x, TrailThickness / spriteSize.y, 1f);
-            sr.color = Color.white;
-            sr.enabled = true;
-            trailBornAt[index] = Time.time;
+            shotEffects.Tick();
         }
 
         void SyncSplashEffects()
@@ -735,6 +651,9 @@ namespace PokerDefense.UI
         // (폭발 이펙트는 splashPool에서 꺼내옴)
         void SpawnSplash(CombatContext.SplashEvent splash)
         {
+            // 폭발 이펙트가 없어도 포탄 Tracer는 그림
+            shotEffects.SpawnTracer(splash.Source, splash.Origin, splash.Direction, splash.Position);
+
             Sprite sprite = splash.Source != null && splash.Source.SplashEffect != null
                 ? splash.Source.SplashEffect
                 : splashSprite;
@@ -759,20 +678,6 @@ namespace PokerDefense.UI
             sr.color = Color.white;
             sr.enabled = true;
             splashBornAt[index] = Time.time;
-        }
-
-        // 궤적 시작점으로 쓸 첫 번째 총구 위치
-        static Vector2 MuzzleOffsetOf(UnitDefinition definition, AimDirection direction)
-        {
-            Vector2[] muzzles = definition.MuzzlesFor(direction);
-
-            if (muzzles == null || muzzles.Length == 0)
-            {
-                return Vector2.zero;
-            }
-
-            Vector2 muzzle = muzzles[0];
-            return direction == AimDirection.Left ? new Vector2(-muzzle.x, muzzle.y) : muzzle;
         }
 
         // 타격 이펙트 하나를 풀에서 꺼내 맞은 위치에 띄움
