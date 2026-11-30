@@ -154,6 +154,8 @@ namespace PokerDefense.UI
             source.pitch = 1f;
             source.volume = 0f;
             source.priority = music ? 32 : 128;
+            // 창을 띄워 일시정지(AudioListener.pause)해도 BGM은 끊기지 않고 효과음만 멈춤
+            source.ignoreListenerPause = music;
         }
 
         void Start()
