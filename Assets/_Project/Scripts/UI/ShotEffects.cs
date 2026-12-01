@@ -100,7 +100,8 @@ namespace PokerDefense.UI
             public float BornAt;
         }
 
-        public ShotEffects(Transform parent)
+        // additive가 있으면 모든 연출을 빛 겹침으로 그림 (없으면 기본 반투명)
+        public ShotEffects(Transform parent, Material additive)
         {
             glowSprite = MakeSprite(64, 32, (x, y) => Across(y) * Ends(x));
             streakSprite = MakeSprite(64, 32, (x, y) => Across(y) * x * x * Ends(x));
@@ -112,17 +113,17 @@ namespace PokerDefense.UI
 
             for (int i = 0; i < tracers.Length; i++)
             {
-                tracers[i] = new Tracer { Renderer = MakeRenderer("Tracer", parent, streakSprite) };
+                tracers[i] = new Tracer { Renderer = MakeRenderer("Tracer", parent, streakSprite, additive) };
             }
 
             for (int i = 0; i < beams.Length; i++)
             {
                 beams[i] = new Beam
                 {
-                    Core = MakeRenderer("BeamCore", parent, null),
-                    Glow = MakeRenderer("BeamGlow", parent, glowSprite),
-                    Tail = MakeRenderer("BeamTail", parent, streakSprite),
-                    Flash = MakeRenderer("BeamFlash", parent, dotSprite),
+                    Core = MakeRenderer("BeamCore", parent, null, additive),
+                    Glow = MakeRenderer("BeamGlow", parent, glowSprite, additive),
+                    Tail = MakeRenderer("BeamTail", parent, streakSprite, additive),
+                    Flash = MakeRenderer("BeamFlash", parent, dotSprite, additive),
                     BornAt = float.NegativeInfinity,
                 };
 
@@ -391,7 +392,7 @@ namespace PokerDefense.UI
             return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), height);
         }
 
-        static SpriteRenderer MakeRenderer(string name, Transform parent, Sprite sprite)
+        static SpriteRenderer MakeRenderer(string name, Transform parent, Sprite sprite, Material material)
         {
             GameObject go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -399,6 +400,10 @@ namespace PokerDefense.UI
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
             sr.enabled = false;
+            if (material != null)
+            {
+                sr.sharedMaterial = material;
+            }
             return sr;
         }
     }

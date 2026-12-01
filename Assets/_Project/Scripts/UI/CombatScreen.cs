@@ -66,7 +66,21 @@ namespace PokerDefense.UI
         const int HitPoolSize = 24;
 
         const float HitSeconds = 0.12f;
-        const float HitScale = 0.55f;
+
+        // 타격 이펙트 크기 (공격 방식별, 같은 그림이 겹쳐 보이지 않게 맞을 때마다 각도·위치를 조금씩 바꿈)
+        const float HitScaleRapid = 0.42f;
+        const float HitScaleHeavy = 0.7f;
+        const float HitScaleSplash = 0.32f;
+        const float HitScalePierce = 0.5f;
+        const float HitJitter = 0.08f;
+
+        // 화면 흔들림 세기(월드 단위)와 시간 - 한 판에 몇 번뿐인 순간에만 약하게 흔듦
+        const float ShakeBossAppear = 0.07f;
+        const float ShakeBossAppearSeconds = 0.4f;
+        const float ShakeBossDeath = 0.11f;
+        const float ShakeBossDeathSeconds = 0.4f;
+        const float ShakeLifeLoss = 0.1f;
+        const float ShakeLifeLossSeconds = 0.35f;
 
         // Splash 폭발 풀 크기
         const int SplashPoolSize = 12;
@@ -141,6 +155,9 @@ namespace PokerDefense.UI
         [Tooltip("Splash 공용 폭발 이펙트")]
         [SerializeField] Sprite splashSprite;
 
+        [Tooltip("빛 이펙트(Tracer·Beam·총구 Flash·타격)를 빛 겹침으로 그리는 머티리얼 (AdditiveSprite.mat)\n비우면 기본 반투명으로 그림")]
+        [SerializeField] Material additiveMaterial;
+
         [Tooltip("시간 초과로 라이프가 깎일 때 붉게 번쩍이는 전체 화면 이미지")]
         [SerializeField] Image failFlash;
         [SerializeField] TMP_Text lifeLabel;
@@ -166,10 +183,14 @@ namespace PokerDefense.UI
 
         SpriteRenderer[] hitPool;
         float[] hitBornAt;
+        float[] hitScale;
         int hitCursor;
 
         // 총구에서 적까지 이어지는 Tracer·Beam 연출
         ShotEffects shotEffects;
+
+        // 보스 등장·보스 처치·라이프 감소 때 카메라 흔들림
+        ScreenShake shake;
 
         SpriteRenderer[] splashPool;
         float[] splashBornAt;
@@ -209,7 +230,8 @@ namespace PokerDefense.UI
             controller.CombatStarted += OnCombatStarted;
             controller.CombatFinished += OnCombatFinished;
             BuildHitPool();
-            shotEffects = new ShotEffects(boardRoot);
+            shotEffects = new ShotEffects(boardRoot, additiveMaterial);
+            shake = new ScreenShake(Camera.main != null ? Camera.main.transform : null);
             BuildSplashPool();
             BuildTrackFlow();
             BuildBossWarning();
@@ -349,6 +371,7 @@ namespace PokerDefense.UI
         {
             hitPool = new SpriteRenderer[HitPoolSize];
             hitBornAt = new float[HitPoolSize];
+            hitScale = new float[HitPoolSize];
 
             for (int i = 0; i < HitPoolSize; i++)
             {
@@ -359,6 +382,10 @@ namespace PokerDefense.UI
                 sr.sprite = hitSprite;
                 sr.sortingOrder = 9;
                 sr.enabled = false;
+                if (additiveMaterial != null)
+                {
+                    sr.sharedMaterial = additiveMaterial;
+                }
 
                 hitPool[i] = sr;
                 hitBornAt[i] = float.NegativeInfinity;
@@ -430,6 +457,7 @@ namespace PokerDefense.UI
 
                 if (damage > 0)
                 {
+                    shake.Add(ShakeLifeLoss, ShakeLifeLossSeconds);
                     RestartCoroutine(ref failFlashRoutine, PlayFailFlash());
                     RestartCoroutine(ref lifePopRoutine, PlayLifePop());
                 }
@@ -487,6 +515,7 @@ namespace PokerDefense.UI
             SyncShotEffects();
             SyncHitEffects();
             SyncSplashEffects();
+            shake.Tick();
             SyncTrackFlow();
             SyncLifeVignette();
             UpdateLabels();
@@ -562,7 +591,7 @@ namespace PokerDefense.UI
                 }
 
                 float t = age / HitSeconds;
-                float scale = HitScale * (0.6f + 0.7f * t);
+                float scale = hitScale[i] * (0.6f + 0.7f * t);
                 hitPool[i].transform.localScale = new Vector3(scale, scale, 1f);
 
                 Color c = hitPool[i].color;
@@ -680,6 +709,22 @@ namespace PokerDefense.UI
             splashBornAt[index] = Time.time;
         }
 
+        // 공격 방식별 타격 이펙트 크기
+        static float HitScaleOf(UnitDefinition source)
+        {
+            switch (source != null ? source.Pattern : AttackPattern.Rapid)
+            {
+                case AttackPattern.Heavy:
+                    return HitScaleHeavy;
+                case AttackPattern.Splash:
+                    return HitScaleSplash;
+                case AttackPattern.Pierce:
+                    return HitScalePierce;
+                default:
+                    return HitScaleRapid;
+            }
+        }
+
         // 타격 이펙트 하나를 풀에서 꺼내 맞은 위치에 띄움
         void Spawn(Vector2 position, UnitDefinition source)
         {
@@ -690,8 +735,11 @@ namespace PokerDefense.UI
 
             sr.sprite = source != null && source.HitEffect != null ? source.HitEffect : hitSprite;
 
-            sr.transform.localPosition = new Vector3(position.x, position.y, 0f);
+            Vector2 jitter = Random.insideUnitCircle * HitJitter;
+            sr.transform.localPosition = new Vector3(position.x + jitter.x, position.y + jitter.y, 0f);
+            sr.transform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
             sr.transform.localScale = Vector3.zero;
+            hitScale[index] = HitScaleOf(source);
             sr.color = Color.white;
             sr.enabled = true;
             hitBornAt[index] = Time.time;
@@ -721,6 +769,7 @@ namespace PokerDefense.UI
                     {
                         bossWarned = true;
                         AudioManager.Instance?.Play(AudioManager.Sfx.BossAppear);
+                        shake.Add(ShakeBossAppear, ShakeBossAppearSeconds);
 
                         if (bossWarning != null)
                         {
@@ -758,6 +807,7 @@ namespace PokerDefense.UI
                 if (gone[i].IsAlive == false && gone[i].Definition.Type == EnemyType.Boss)
                 {
                     AudioManager.Instance?.Play(AudioManager.Sfx.EnemyDeathBig);
+                    shake.Add(ShakeBossDeath, ShakeBossDeathSeconds);
                 }
 
                 RemoveView(gone[i]);
