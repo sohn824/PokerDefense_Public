@@ -32,6 +32,16 @@ namespace PokerDefense.UI
             public SpriteRenderer BarBack;
             public SpriteRenderer BarFill;
 
+            // 보스 체력 바에만 있는 금색 테두리와 왼쪽 보석 표식 (일반 적은 null)
+            public SpriteRenderer BarFrame;
+            public SpriteRenderer BarGem;
+
+            // 체력 바 폭과 몸 중심에서 바까지의 높이 (보스는 넓고, 몸 크기만큼 위로 올림)
+            public float BarWidth;
+            public float BarHeight;
+            public float BarOffset;
+            public bool IsBoss;
+
             // 보스 발밑 Aura를 그릴 렌더러 (실제로 Aura를 그리는건 머티리얼에 붙은 shader고 sprite는 도화지 역할)
             public SpriteRenderer Aura;
 
@@ -97,6 +107,19 @@ namespace PokerDefense.UI
 
         static readonly Color BarBackColor = new Color(0.06f, 0.06f, 0.08f, 0.9f);
         static readonly Color BarFillColor = new Color(0.40f, 0.85f, 0.35f);
+
+        // 보스 체력 바 - 일반 적보다 넓고 두꺼우며 늘 보임, 금색 테두리와 빨간 체력, 왼쪽에 금색 보석 표식
+        // 보스 그림을 가리지 않도록 그림 맨 위에서 BossBarGap만큼 띄워 그림
+        const float BossBarWidth = 1.1f;
+        const float BossBarGap = 0.08f;
+        const float BossBarHeight = 0.12f;
+        const float BossBarFrame = 0.035f;
+        const float BossGemSize = 0.16f;
+        static readonly Color BossBarFrameColor = new Color(1f, 0.78f, 0.35f, 1f);
+        static readonly Color BossBarFillColor = new Color(0.88f, 0.26f, 0.18f, 1f);
+
+        // 보스 바 바탕은 불투명 (반투명이면 뒤의 금색 테두리가 비쳐 갈색으로 보임)
+        static readonly Color BossBarBackColor = new Color(0.06f, 0.06f, 0.08f, 1f);
 
         // 시간 초과로 라이프가 깎일 때 연출
         const float FailFlashSeconds = 0.45f;
@@ -854,6 +877,12 @@ namespace PokerDefense.UI
             view.BarBack.enabled = false;
             view.BarFill.enabled = false;
 
+            if (view.IsBoss)
+            {
+                view.BarFrame.enabled = false;
+                view.BarGem.enabled = false;
+            }
+
             if (view.Aura != null)
             {
                 view.Aura.enabled = false;
@@ -920,24 +949,51 @@ namespace PokerDefense.UI
         }
 
         // 체력 바 갱신 (체력이 100%면 숨김)
+        // 일반 적은 맞은 뒤에만 보이고, 보스는 처음부터 늘 보임
         static void SetBar(EnemyView view, float ratio)
         {
-            bool damaged = ratio < 1f;
+            bool shown = ratio < 1f || view.IsBoss;
 
-            view.BarBack.enabled = damaged;
-            view.BarFill.enabled = damaged;
+            view.BarBack.enabled = shown;
+            view.BarFill.enabled = shown;
 
-            if (damaged == false)
+            if (shown == false)
             {
                 return;
             }
 
             // Square 스프라이트는 pivot이 가운데라 왼쪽 끝을 고정하려면 위치를 함께 밀어야 함
-            view.BarFill.transform.localScale = new Vector3(BarWidth * ratio, BarHeight, 1f);
-            view.BarFill.transform.localPosition = new Vector3(-BarWidth * (1f - ratio) * 0.5f, BarOffsetY, 0f);
+            view.BarFill.transform.localScale = new Vector3(view.BarWidth * ratio, view.BarHeight, 1f);
+            view.BarFill.transform.localPosition = new Vector3(-view.BarWidth * (1f - ratio) * 0.5f, view.BarOffset, 0f);
         }
 
         // 적 하나의 몸통·체력 바 생성
+        // 보스 체력 바 높이 - 4방향 그림 중 가장 높은 그림의 맨 위보다 BossBarGap만큼 위 (바 두께 절반도 더함)
+        // 방향을 바꿔도 바가 오르내리지 않게 가장 높은 그림에 맞춤
+        static float BossBarOffset(EnemyDefinition definition, float scale, Sprite fallback)
+        {
+            float top = fallback != null ? fallback.bounds.max.y : 0f;
+            if (definition.HasArt)
+            {
+                top = Mathf.Max(
+                    Mathf.Max(definition.ArtFor(AimDirection.Down).bounds.max.y, definition.ArtFor(AimDirection.Up).bounds.max.y),
+                    Mathf.Max(definition.ArtFor(AimDirection.Left).bounds.max.y, definition.ArtFor(AimDirection.Right).bounds.max.y));
+            }
+
+            return top * scale + BossBarGap + BossBarHeight * 0.5f;
+        }
+
+        // 체력 바 조각 하나 (Square 스프라이트를 색칠해 씀)
+        SpriteRenderer BarPiece(string name, Transform parent, Color color, int order)
+        {
+            SpriteRenderer piece = new GameObject(name).AddComponent<SpriteRenderer>();
+            piece.transform.SetParent(parent, false);
+            piece.sprite = enemySprite;
+            piece.color = color;
+            piece.sortingOrder = order;
+            return piece;
+        }
+
         EnemyView CreateView(EnemyInstance enemy)
         {
             GameObject root = new GameObject("Enemy_" + enemy.Definition.Id);
@@ -958,25 +1014,40 @@ namespace PokerDefense.UI
                 body.sharedMaterial = enemyMaterial;
             }
 
-            SpriteRenderer back = new GameObject("BarBack").AddComponent<SpriteRenderer>();
-            back.transform.SetParent(root.transform, false);
-            back.transform.localScale = new Vector3(BarWidth + BarBorder, BarHeight + BarBorder, 1f);
-            back.transform.localPosition = new Vector3(0f, BarOffsetY, 0f);
-            back.sprite = enemySprite;
-            back.color = BarBackColor;
-            back.sortingOrder = 6;
+            bool boss = enemy.Definition.Type == EnemyType.Boss;
+            float barWidth = boss ? BossBarWidth : BarWidth;
+            float barHeight = boss ? BossBarHeight : BarHeight;
+            float barOffset = boss ? BossBarOffset(enemy.Definition, scale, body.sprite) : BarOffsetY;
+            // 바 순서 기준 (바탕 +1, 체력 +2) - 일반 적은 몸(5) 바로 위, 보스는 타격·Tracer(8~9)보다 위
+            int barOrder = boss ? 10 : 5;
 
-            SpriteRenderer fill = new GameObject("BarFill").AddComponent<SpriteRenderer>();
-            fill.transform.SetParent(root.transform, false);
-            fill.sprite = enemySprite;
-            fill.color = BarFillColor;
-            fill.sortingOrder = 7;
+            SpriteRenderer back = BarPiece("BarBack", root.transform, boss ? BossBarBackColor : BarBackColor, barOrder + 1);
+            back.transform.localScale = new Vector3(barWidth + BarBorder, barHeight + BarBorder, 1f);
+            back.transform.localPosition = new Vector3(0f, barOffset, 0f);
+
+            SpriteRenderer fill = BarPiece("BarFill", root.transform, boss ? BossBarFillColor : BarFillColor, barOrder + 2);
 
             EnemyView view = new EnemyView
             {
                 Root = root.transform, Body = body, BarBack = back, BarFill = fill,
+                BarWidth = barWidth, BarHeight = barHeight, BarOffset = barOffset, IsBoss = boss,
                 BaseScale = scale, LastHp = enemy.Hp, Aura = CreateAura(enemy, root.transform, scale)
             };
+
+            if (boss)
+            {
+                // 바 뒤 금색 테두리
+                view.BarFrame = BarPiece("BarFrame", root.transform, BossBarFrameColor, barOrder);
+                view.BarFrame.transform.localScale = new Vector3(barWidth + BarBorder + BossBarFrame * 2f, barHeight + BarBorder + BossBarFrame * 2f, 1f);
+                view.BarFrame.transform.localPosition = new Vector3(0f, barOffset, 0f);
+
+                // 바 왼쪽 끝의 금색 보석 (45도 돌린 사각형)
+                view.BarGem = BarPiece("BarGem", root.transform, BossBarFrameColor, barOrder + 3);
+                view.BarGem.transform.localScale = new Vector3(BossGemSize, BossGemSize, 1f);
+                view.BarGem.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                view.BarGem.transform.localPosition = new Vector3(-(barWidth + BarBorder) * 0.5f, barOffset, 0f);
+            }
+
             SetBar(view, 1f);
             return view;
         }
