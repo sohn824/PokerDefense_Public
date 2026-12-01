@@ -11,6 +11,7 @@ namespace PokerDefense.UI
      * ThreatPreview
      *
      * 교체·배치 단계에서 이번 웨이브의 적 구성을 종류별 수로 한 줄에 보여주는 클래스
+     * 종류마다 칩(그 종류 적의 그림 + 이름과 수) 하나를 쓰고, 탭하면 아래에 종류별 특성을 펼침
      */
     public sealed class ThreatPreview : MonoBehaviour
     {
@@ -28,13 +29,27 @@ namespace PokerDefense.UI
 
         [Tooltip("켜고 끌 바 전체")]
         [SerializeField] GameObject root;
+
+        [Tooltip("펼쳤을 때 바 아래에 보여줄 종류별 특성")]
         [SerializeField] TMP_Text label;
+
+        [Tooltip("Order 순서의 적 종류마다 칩 하나 (그 웨이브에 없는 종류는 숨김)")]
+        [SerializeField] GameObject[] chips;
+        [SerializeField] Image[] icons;
+        [SerializeField] TMP_Text[] counts;
+
+        [Tooltip("펼칠 특성이 있을 때 보여주는 ▼·▲")]
+        [SerializeField] TMP_Text arrow;
 
         [Tooltip("바를 탭하면 특성 상세를 펼치고 접음")]
         [SerializeField] Button toggle;
 
         // 특성 상세를 펼친 상태인지
         bool expanded;
+
+        // 종류별 적 수와, 칩에 그릴 그 종류의 첫 번째 적 (Update마다 다시 셈)
+        readonly int[] count = new int[TypeCount];
+        readonly EnemyDefinition[] sample = new EnemyDefinition[TypeCount];
 
         void Awake()
         {
@@ -63,14 +78,15 @@ namespace PokerDefense.UI
 
             if (show)
             {
-                label.text = Describe(wave, expanded);
+                Render(wave);
             }
         }
 
-        // 적 종류별로 수를 묶고, 펼친 상태면 종류별 특성 한 줄을 덧붙임
-        static string Describe(WaveDefinition wave, bool expanded)
+        // 종류별로 수를 묶어 칩을 채우고, 펼친 상태면 특수 적의 특성을 한 줄씩 보여줌
+        void Render(WaveDefinition wave)
         {
-            int[] count = new int[TypeCount];
+            System.Array.Clear(count, 0, count.Length);
+            System.Array.Clear(sample, 0, sample.Length);
 
             IReadOnlyList<WaveDefinition.SpawnEntry> entries = wave.Entries;
 
@@ -78,64 +94,60 @@ namespace PokerDefense.UI
             {
                 WaveDefinition.SpawnEntry e = entries[i];
 
-                if (e.enemy != null)
+                if (e.enemy != null && e.count > 0)
                 {
-                    count[(int)e.enemy.Type] += e.count;
+                    int type = (int)e.enemy.Type;
+                    count[type] += e.count;
+                    if (sample[type] == null)
+                    {
+                        sample[type] = e.enemy;
+                    }
                 }
             }
 
-            StringBuilder sb = new StringBuilder("이번 적");
-
             // 특성을 펼칠 만한 특수 적이 웨이브에 있는지
             bool hasDetail = false;
+            StringBuilder traits = new StringBuilder();
 
             for (int i = 0; i < Order.Length; i++)
             {
                 EnemyType type = Order[i];
                 int n = count[(int)type];
+                bool used = n > 0;
 
-                if (n <= 0)
+                if (chips[i].activeSelf != used)
+                {
+                    chips[i].SetActive(used);
+                }
+
+                if (used == false)
                 {
                     continue;
                 }
 
+                Sprite art = sample[(int)type].ArtFor(AimDirection.Down);
+                icons[i].sprite = art;
+                icons[i].enabled = art != null;
+
                 if (type == EnemyType.Boss)
                 {
-                    sb.Append(n > 1 ? $" · <color=#E8894F>보스 {n}</color>" : " · <color=#E8894F>보스</color>");
+                    counts[i].text = n > 1 ? $"<color=#E8894F>보스 {n}</color>" : "<color=#E8894F>보스</color>";
                 }
                 else
                 {
-                    sb.Append(" · ").Append(EnemyTypeNames.Of(type)).Append(' ').Append(n);
+                    counts[i].text = $"{EnemyTypeNames.Of(type)} {n}";
                 }
 
                 if (type != EnemyType.Normal)
                 {
                     hasDetail = true;
+                    traits.Append(traits.Length > 0 ? "\n" : string.Empty)
+                        .Append(EnemyTypeNames.Of(type)).Append(": ").Append(EnemyTypeNames.TraitOf(type));
                 }
             }
 
-            if (hasDetail == false)
-            {
-                return sb.ToString();
-            }
-
-            sb.Append(expanded ? "  ▲" : "  ▼");
-
-            if (expanded)
-            {
-                for (int i = 0; i < Order.Length; i++)
-                {
-                    EnemyType type = Order[i];
-
-                    if (type != EnemyType.Normal && count[(int)type] > 0)
-                    {
-                        sb.Append("\n<size=76%>").Append(EnemyTypeNames.Of(type)).Append(": ")
-                            .Append(EnemyTypeNames.TraitOf(type)).Append("</size>");
-                    }
-                }
-            }
-
-            return sb.ToString();
+            arrow.text = hasDetail ? (expanded ? "▲" : "▼") : string.Empty;
+            label.text = hasDetail && expanded ? traits.ToString() : string.Empty;
         }
     }
 }

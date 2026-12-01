@@ -26,5 +26,24 @@ namespace PokerDefense.UI
             HandCategory.RoyalStraightFlush => "로열 스트레이트 플러시",
             _ => category.ToString(),
         };
+
+        // 족보표에 보여줄 족보 조건 한 줄
+        public static string RuleOf(HandCategory category) => category switch
+        {
+            HandCategory.HighCard => "족보 없음",
+            HandCategory.OnePair => "같은 숫자 2장",
+            HandCategory.TwoPair => "같은 숫자 2장이 두 쌍",
+            HandCategory.ThreeOfAKind => "같은 숫자 3장",
+            HandCategory.Straight => "숫자 5장이 이어짐",
+            HandCategory.Flush => "같은 무늬 5장",
+            HandCategory.FullHouse => "트리플 + 원페어",
+            HandCategory.FourOfAKind => "같은 숫자 4장",
+            HandCategory.StraightFlush => "같은 무늬로 숫자 5장이 이어짐",
+            HandCategory.BackStraight => "A-2-3-4-5",
+            HandCategory.Mountain => "10-J-Q-K-A",
+            HandCategory.BackStraightFlush => "같은 무늬로 A-2-3-4-5",
+            HandCategory.RoyalStraightFlush => "같은 무늬로 10-J-Q-K-A",
+            _ => string.Empty,
+        };
     }
 }

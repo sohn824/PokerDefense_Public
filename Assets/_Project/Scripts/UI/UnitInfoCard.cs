@@ -64,15 +64,8 @@ namespace PokerDefense.UI
                 return;
             }
 
-            Sprite sprite = visual.portrait;
-            Texture texture = sprite.texture;
-            Rect rect = sprite.textureRect;
-            float side = visual.faceSize * rect.width;
-            float x = rect.x + visual.faceCenter.x * rect.width - side * 0.5f;
-            float y = rect.y + (1f - visual.faceCenter.y) * rect.height - side * 0.5f;
-
-            portrait.texture = texture;
-            portrait.uvRect = new Rect(x / texture.width, y / texture.height, side / texture.width, side / texture.height);
+            portrait.texture = visual.portrait.texture;
+            portrait.uvRect = visual.FaceUv();
             portrait.enabled = true;
         }
 

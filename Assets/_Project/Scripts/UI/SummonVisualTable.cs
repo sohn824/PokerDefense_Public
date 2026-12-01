@@ -30,6 +30,17 @@ namespace PokerDefense.UI
 
             [Tooltip("정보 카드 초상화로 자를 정사각형의 폭 (원화 폭 기준 비율)")]
             [Range(0.05f, 1f)] public float faceSize = 0.34f;
+
+            // 원화 텍스처에서 얼굴 중심(faceCenter) 둘레의 정사각형(폭 faceSize)을 가리키는 UV (RawImage.uvRect용)
+            public Rect FaceUv()
+            {
+                Texture texture = portrait.texture;
+                Rect rect = portrait.textureRect;
+                float side = faceSize * rect.width;
+                float x = rect.x + faceCenter.x * rect.width - side * 0.5f;
+                float y = rect.y + (1f - faceCenter.y) * rect.height - side * 0.5f;
+                return new Rect(x / texture.width, y / texture.height, side / texture.width, side / texture.height);
+            }
         }
 
         [SerializeField] Entry[] entries = Array.Empty<Entry>();

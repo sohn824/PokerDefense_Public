@@ -34,6 +34,9 @@ namespace PokerDefense.Game
         // 족보별 연결 (족보마다 1줄)
         [SerializeField] Entry[] entries;
 
+        // 표에 적힌 순서 그대로의 연결 (족보표 화면이 이 순서로 보여줌)
+        public System.Collections.Generic.IReadOnlyList<Entry> Entries => entries;
+
         // category에 연결된 유닛 반환 (표를 위에서부터 훑어 처음 맞는 줄을 씀)
         // unit이 비어 있는 줄은 건너뛰고, 맞는 줄이 하나도 없으면 예외
         // id가 같은 유닛 (이어하기 저장에서 유닛을 찾을 때 씀, 없으면 null)

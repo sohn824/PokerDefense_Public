@@ -26,7 +26,7 @@ namespace PokerDefense.UI
             EnemyType.Swarm => "다수 · 체력 낮음",
             EnemyType.Runner => "빠름 · 체력 낮음",
             EnemyType.Tank => "느림 · 체력 높음",
-            EnemyType.Boss => "체력 매우 높음 · 못 잡으면 큰 피해",
+            EnemyType.Boss => "체력 매우 높음 · 못 잡으면 패배",
             _ => "표준 속도 · 표준 체력",
         };
 
