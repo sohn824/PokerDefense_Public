@@ -115,6 +115,9 @@ namespace PokerDefense.UI
                 voices[i] = i == 0 ? sfxSource : gameObject.AddComponent<AudioSource>();
                 Configure(voices[i], false);
                 voices[i].priority = i < CombatVoices ? 160 : 64;
+
+                // 창을 띄워 일시정지해도 버튼 클릭음 같은 알림음은 바로 들리게 함 (전투음은 함께 멈춤)
+                voices[i].ignoreListenerPause = i >= CombatVoices;
             }
 
             foreach (Cue cue in cues)
