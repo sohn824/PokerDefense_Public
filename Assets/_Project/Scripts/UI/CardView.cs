@@ -17,6 +17,7 @@ namespace PokerDefense.UI
      * 상태(CardState)는 색이 아니라 크기·테두리·아래쪽 배지 문구로 구분
      * 스트레이트 이상 족보를 이룬 카드는 바탕에 Foil 셰이더 연출
      * 교체로 바뀐 카드는 덮개를 태워 없애며 드러내는 Burn 셰이더 연출
+     * 새 손패를 받으면 자리 순서대로 시차를 두고 뒤집히듯 나타남 (PlayDeal)
      */
     public sealed class CardView : MonoBehaviour
     {
@@ -38,6 +39,10 @@ namespace PokerDefense.UI
         const float PickScale = 1.08f;
         const float LockedScale = 0.92f;
         const float LockedAlpha = 0.5f;
+
+        // 새 손패 딜 연출 - 한 장이 뒤집히는 시간과 다음 장까지의 시차
+        const float DealSeconds = 0.16f;
+        const float DealStagger = 0.07f;
 
         // 교체 Burn 연출용 상수
         // BurnCoverColor - 덮개 색 (카드 바탕과 비슷한 밝은 크림색)
@@ -69,6 +74,11 @@ namespace PokerDefense.UI
         // 카드 전체를 덮는 Burn 덮개 (처음 쓸 때 만듦)
         Image burnCover;
         Coroutine burnRoutine;
+
+        // 상태(CardState)에 따른 크기 배율과, 딜 연출 중 가로 배율 (뒤집히는 모양)
+        float stateScale = 1f;
+        float dealFlip = 1f;
+        Coroutine dealRoutine;
 
         void Awake()
         {
@@ -142,13 +152,54 @@ namespace PokerDefense.UI
             bool up = next == CardState.Pick;
             bool locked = next == CardState.Locked;
 
-            transform.localScale = baseScale * (up ? PickScale : locked ? LockedScale : 1f);
+            stateScale = up ? PickScale : locked ? LockedScale : 1f;
+            ApplyScale();
             group.alpha = locked ? LockedAlpha : 1f;
             selectionFrame.enabled = up;
 
             string badge = BadgeFor(next);
             badgeBg.gameObject.SetActive(badge.Length > 0);
             badgeText.text = badge;
+        }
+
+        void ApplyScale()
+        {
+            transform.localScale = Vector3.Scale(baseScale * stateScale, new Vector3(dealFlip, 1f, 1f));
+        }
+
+        // 새 손패 딜 연출 - order번째 카드는 order × DealStagger초 뒤에 가로로 펼쳐지며 나타남
+        public void PlayDeal(int order)
+        {
+            if (dealRoutine != null)
+            {
+                StopCoroutine(dealRoutine);
+            }
+
+            dealRoutine = StartCoroutine(Deal(order * DealStagger));
+        }
+
+        IEnumerator Deal(float delay)
+        {
+            dealFlip = 0f;
+            ApplyScale();
+
+            for (float t = 0f; t < delay; t += Time.deltaTime)
+            {
+                yield return null;
+            }
+
+            for (float t = 0f; t < DealSeconds; t += Time.deltaTime)
+            {
+                // 처음엔 빠르게, 끝에서 천천히 펼쳐짐
+                float k = t / DealSeconds;
+                dealFlip = 1f - (1f - k) * (1f - k);
+                ApplyScale();
+                yield return null;
+            }
+
+            dealFlip = 1f;
+            ApplyScale();
+            dealRoutine = null;
         }
 
         // 바탕에 Foil 머티리얼을 씌우거나 없앰 (RoundScreen.SyncFoil이 호출)
@@ -224,7 +275,7 @@ namespace PokerDefense.UI
             burnRoutine = null;
         }
 
-        // 손패가 숨겨지면 코루틴이 멈추므로 덮개가 남지 않게 끔
+        // 손패가 숨겨지면 코루틴이 멈추므로 덮개가 남거나 카드가 접힌 채 남지 않게 함
         void OnDisable()
         {
             if (burnCover != null)
@@ -233,6 +284,10 @@ namespace PokerDefense.UI
             }
 
             burnRoutine = null;
+
+            dealRoutine = null;
+            dealFlip = 1f;
+            ApplyScale();
         }
 
         static string BadgeFor(CardState s)
