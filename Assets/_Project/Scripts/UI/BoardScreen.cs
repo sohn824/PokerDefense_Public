@@ -17,9 +17,9 @@ namespace PokerDefense.UI
      * 슬롯 눌렀을 때 처리
      * Pending(배치 대기)이 있을 때 - 배치·합치기, 다른 유닛이 있는 칸이면 교체 확인 창
      * 고른 유닛이 없을 때 - 그 유닛 선택
-     * 고른 유닛이 있을 때 - 빈 칸이면 이동, 같은 유닛·성급이면 머지, 그 외엔 자리 교환
+     * 고른 유닛이 있을 때 - 빈 칸이면 이동, 조합 가능하면 확인 창, 같은 유닛·성급이면 머지, 그 외엔 자리 교환
      *
-     * 구독 - PlacementController(PendingChanged·Placed·BoardChanged), StageController.Changed, RoundController.PhaseChanged
+     * 구독 - PlacementController(PendingChanged·Placed·BoardChanged), StageController.Changed, RoundController.PhaseChanged, CombatController.CombatStarted
      */
     public sealed class BoardScreen : MonoBehaviour
     {
@@ -86,7 +86,15 @@ namespace PokerDefense.UI
 
             // RoundController 이벤트 구독
             round.PhaseChanged += OnPhaseChanged;
+            combat.CombatStarted += OnCombatStarted;
 
+            Refresh();
+        }
+
+        // 준비 중의 조합 안내가 전투 시작 뒤에도 남지 않게 선택을 해제함
+        void OnCombatStarted(CombatContext context)
+        {
+            selected = NoSelection;
             Refresh();
         }
 
@@ -151,11 +159,11 @@ namespace PokerDefense.UI
             Refresh();
         }
 
-        // 슬롯 내용이 배치·교체·칸끼리 머지·승급권으로 바뀌었을 때 호출
+        // 슬롯 내용이 배치·교체·칸끼리 머지·승급권·이종 조합으로 바뀌었을 때 호출
         // 결과에 맞는 효과음·연출을 발생시키고, 선택을 해제한 뒤 Refresh
         void OnPlaced(int index, PlacementResult result)
         {
-            if (result == PlacementResult.Placed || result == PlacementResult.Replaced)
+            if (result == PlacementResult.Placed || result == PlacementResult.Replaced || result == PlacementResult.Combined)
             {
                 AudioManager.Instance?.Play(AudioManager.Sfx.UnitPlace);
 
@@ -231,7 +239,7 @@ namespace PokerDefense.UI
                     int index = slot.Index;
                     if (old != null)
                     {
-                        decision.Open($"{old.Definition.DisplayName} ★{old.Star} 퇴장\n↓\n{next.Definition.DisplayName} ★{next.Star} 배치\n\n기존 유닛은 사라집니다.", () =>
+                        decision.Open($"{old.DisplayLabel} 퇴장\n↓\n{next.DisplayLabel} 배치\n\n기존 유닛은 사라집니다.", () =>
                         {
                             if (placement.Pending == next) placement.TryReplacePending(index, old);
                         });
@@ -257,11 +265,20 @@ namespace PokerDefense.UI
                 return;
             }
 
-            // 누른 칸이 빈 칸이면 이동, 머지 가능하면 머지, 그 외엔 자리 교환
-            // 고른 칸에는 유닛이 있으므로 세 경우 모두 성공함
+            // 빈 칸이면 이동, 조합 가능하면 확인 창, 머지 가능하면 머지, 그 외엔 자리 교환
+            // 조합은 확인한 뒤에만 실행하며 그때 준비 상태와 두 재료를 다시 검사함
             if (placement.Board[slot.Index] == null)
             {
                 placement.TryMoveSlot(selected, slot.Index);
+            }
+            else if (placement.CombinationFor(selected, slot.Index) is HandUnitTable.Combination recipe)
+            {
+                int from = selected;
+                int to = slot.Index;
+                UnitInstance a = placement.Board[from];
+                UnitInstance b = placement.Board[to];
+                decision.Open($"{a.DisplayLabel} + {b.DisplayLabel}\n↓\n{recipe.result.DisplayName} · 조합 전용\n\n두 재료를 소비합니다.\n누른 칸에 배치하고 기존 선택 칸은 비웁니다.",
+                    () => placement.TryCombineSlots(from, to, a, b));
             }
             else if (placement.Board.CanMergeSlots(selected, slot.Index))
             {
@@ -283,7 +300,7 @@ namespace PokerDefense.UI
             UnitInstance pending = placement.Pending;
             if (pending != null)
             {
-                decision.Open($"{pending.Definition.DisplayName} ★{pending.Star} 소환을 포기할까요?\n이번 라운드에는 다시 소환되지 않습니다.", () =>
+                decision.Open($"{pending.DisplayLabel} 소환을 포기할까요?\n이번 라운드에는 다시 소환되지 않습니다.", () =>
                 {
                     if (placement.Pending == pending) placement.TryDiscardPending();
                 });
@@ -292,7 +309,7 @@ namespace PokerDefense.UI
             {
                 int index = selected;
                 UnitInstance unit = placement.Board[index];
-                decision.Open($"{unit.Definition.DisplayName} ★{unit.Star}을 퇴장시킬까요?\n퇴장한 유닛은 돌아오지 않습니다.", () =>
+                decision.Open($"{unit.DisplayLabel}을 퇴장시킬까요?\n퇴장한 유닛은 돌아오지 않습니다.", () =>
                 {
                     if (placement.Board[index] == unit) placement.TryRetireSlot(index);
                 });
@@ -418,7 +435,8 @@ namespace PokerDefense.UI
                 return $"합치기 ★{board[selected].Star + 1}";
             }
 
-            return "교환";
+            HandUnitTable.Combination recipe = placement.CombinationFor(selected, i);
+            return recipe != null ? $"조합 · {recipe.result.DisplayName}" : "교환";
         }
 
         // 버튼 interactable·라벨 문구·안내 문구 갱신
@@ -458,6 +476,9 @@ namespace PokerDefense.UI
         {
             UnitInstance unit = placement.Board[index];
 
+            string combination = placement.CombinationHint(unit);
+            if (combination != null) return combination;
+
             if (unit.IsMaxStar)
             {
                 return "최대 성급 - 더 못 올림";
@@ -476,7 +497,7 @@ namespace PokerDefense.UI
         {
             if (unit.IsMaxStar)
             {
-                return "이미 최대 성급";
+                return unit.Definition.CombinationOnly ? "조합 전용 · 사용 불가" : "이미 최대 성급";
             }
 
             if (stage.Stage.Jokers <= 0)

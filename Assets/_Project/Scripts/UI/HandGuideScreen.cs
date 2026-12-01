@@ -164,6 +164,14 @@ namespace PokerDefense.UI
             details[index].text =
                 $"<color=#9AA0B0>{HandCategoryNames.RuleOf(category)}</color>\n" +
                 $"{AttackPatternNames.Of(unit.Pattern)} · 공격력 {unit.AttackPower:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · 사거리 {unit.Range:0.#}";
+            foreach (HandUnitTable.Combination recipe in units.Combinations)
+            {
+                UnitDefinition other = recipe.first == unit ? recipe.second : recipe.second == unit ? recipe.first : null;
+                if (other != null)
+                {
+                    details[index].text += $"\n<size=70%>양쪽 ★3 + {other.DisplayName} → {recipe.result.DisplayName}</size>";
+                }
+            }
         }
     }
 }

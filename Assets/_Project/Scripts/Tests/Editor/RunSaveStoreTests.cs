@@ -84,11 +84,14 @@ namespace PokerDefense.Tests
             Assert.AreEqual(saved.bestUnitId, loaded.bestUnitId);
             Assert.AreEqual(saved.bestUnitStar, loaded.bestUnitStar);
 
-            // 형식이 같은 이전 규칙(hand-loop-v1) 저장도 이어서 함
+            // 형식이 같은 이전 규칙(v1·v2) 저장도 이어서 함
             var previous = Sample();
             previous.ruleset = "hand-loop-v1";
             new RunSaveStore(directory).Save(previous);
             Assert.AreEqual(RunSaveLoadResult.Loaded, new RunSaveStore(directory).TryLoad(out _), "v1 저장");
+            previous.ruleset = "hand-loop-v2";
+            new RunSaveStore(directory).Save(previous);
+            Assert.AreEqual(RunSaveLoadResult.Loaded, new RunSaveStore(directory).TryLoad(out _), "v2 저장");
         }
 
         [Test]

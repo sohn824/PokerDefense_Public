@@ -7,10 +7,10 @@ namespace PokerDefense.Game
     /**
      * HandUnitTable
      *
-     * 족보마다 소환할 유닛을 정한 표 (에셋은 Data/HandUnitTable.asset 1개)
+     * 족보별 소환 유닛과 이종 조합 레시피를 담은 표 (에셋은 Data/HandUnitTable.asset 1개)
      *
      * 쓰는 곳
-     * PlacementController - 족보가 확정되면 소환할 유닛을 찾음
+     * PlacementController - 족보 소환 유닛과 두 재료에 맞는 조합 레시피를 찾음
      * RoundScreen·AssistScreen - 손패를 맞추는 동안 소환될 유닛을 미리 보여줌
      * HandCheatWindow(에디터) - 치트 창에 족보별로 소환될 유닛을 보여줌
      *
@@ -34,12 +34,42 @@ namespace PokerDefense.Game
         // 족보별 연결 (족보마다 1줄)
         [SerializeField] Entry[] entries;
 
+        // 서로 다른 종류의 ★3 두 기를 소비하는 레시피 (재료 순서는 무관함)
+        // 결과는 성급 없는 조합 전용 유닛이며 다시 재료로 쓰지 못함
+        [Serializable]
+        public sealed class Combination
+        {
+            public UnitDefinition first;
+            public UnitDefinition second;
+            public UnitDefinition result;
+
+            // 재료 종류·성급만 검사함 (준비 상태와 슬롯 검사는 Controller·GridBoard가 맡음)
+            public bool Matches(UnitInstance a, UnitInstance b)
+            {
+                return a != null && b != null && a.Star == 3 && b.Star == 3
+                    && !a.Definition.CombinationOnly && !b.Definition.CombinationOnly
+                    && first != second && result != null && result.CombinationOnly
+                    && ((a.Definition == first && b.Definition == second)
+                        || (a.Definition == second && b.Definition == first));
+            }
+        }
+
+        // 등록된 레시피만 지원함 (현재 키커 1종, 족보별 entries와 분리함)
+        [SerializeField] Combination[] combinations = Array.Empty<Combination>();
+        public System.Collections.Generic.IReadOnlyList<Combination> Combinations => combinations;
+
+        // 두 재료에 맞는 첫 레시피를 반환함 (없으면 null)
+        public Combination FindCombination(UnitInstance a, UnitInstance b)
+        {
+            foreach (Combination recipe in combinations)
+                if (recipe != null && recipe.Matches(a, b)) return recipe;
+            return null;
+        }
+
         // 표에 적힌 순서 그대로의 연결 (족보표 화면이 이 순서로 보여줌)
         public System.Collections.Generic.IReadOnlyList<Entry> Entries => entries;
 
-        // category에 연결된 유닛 반환 (표를 위에서부터 훑어 처음 맞는 줄을 씀)
-        // unit이 비어 있는 줄은 건너뛰고, 맞는 줄이 하나도 없으면 예외
-        // id가 같은 유닛 (이어하기 저장에서 유닛을 찾을 때 씀, 없으면 null)
+        // 족보 유닛과 조합 결과에서 id가 같은 유닛을 찾음 (이어하기용, 없으면 null)
         public UnitDefinition FindById(string id)
         {
             foreach (Entry entry in entries)
@@ -50,6 +80,10 @@ namespace PokerDefense.Game
                 }
             }
 
+            foreach (Combination recipe in combinations)
+            {
+                if (recipe != null && recipe.result != null && recipe.result.Id == id) return recipe.result;
+            }
             return null;
         }
 
@@ -69,6 +103,7 @@ namespace PokerDefense.Game
             return false;
         }
 
+        // category에 연결된 유닛을 반환함 (맞는 연결이 없거나 유닛이 비어 있으면 예외)
         public UnitDefinition GetDefinition(HandCategory category)
         {
             for (int i = 0; i < entries.Length; i++)

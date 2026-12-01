@@ -42,7 +42,7 @@ namespace PokerDefense.UI
             {
                 kind = $"{HandCategoryNames.Of(category)} · {kind}";
             }
-            nameLabel.text = $"<b>{displayName}</b> <color=#FFD76B>{new string('★', unit.Star)}</color>  <size=70%><color=#9AA0B0>{kind}</color></size>";
+            nameLabel.text = $"<b>{displayName}</b> <color=#FFD76B>{unit.GradeLabel}</color>  <size=70%><color=#9AA0B0>{kind}</color></size>";
 
             float power = unit.AttackPower;
             string body = $"공격력 {power:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · DPS {power * unit.AttacksPerSecond:0} · 사거리 {unit.Range:0.#}";

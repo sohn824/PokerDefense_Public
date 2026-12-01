@@ -102,6 +102,7 @@ namespace PokerDefense.Editor
             flash.color = Color.clear;
             Set(screen, "round", UnityEngine.Object.FindAnyObjectByType<RoundController>());
             Set(screen, "unitTable", unitTable);
+            Set(screen, "placement", UnityEngine.Object.FindAnyObjectByType<PlacementController>());
             Set(screen, "visuals", visuals);
             Set(screen, "portraitImage", art);
             Set(screen, "nameplate", banner.GetComponent<ArenaPanelGraphic>());

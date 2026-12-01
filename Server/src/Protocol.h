@@ -73,10 +73,10 @@ namespace rank
         RunId runId{};
         std::string ruleset;       // 규칙 버전 Key
         uint16_t wave = 0;         // 마지막으로 치른 웨이브 번호 (1부터, 게임 오버를 낸 웨이브 포함)
-        uint16_t totalWaves = 0;   // 전체 웨이브 수 (hand-loop-v2는 50)
+        uint16_t totalWaves = 0;   // 전체 웨이브 수 (hand-loop-v3는 50)
         bool cleared = false;      // 모든 웨이브를 치르고 라이프가 남았는지
         uint16_t life = 0;         // 남은 라이프 (게임 오버면 0)
-        uint16_t summons = 0;      // 총 소환 수 (라운드당 최대 1, 소환 포기·퇴장한 유닛도 포함)
+        uint16_t summons = 0;      // 총 소환 수 (손패 유닛을 배치할 때만 셈, 놓은 뒤 퇴장해도 포함하며 조합은 제외)
         uint8_t bestHand = NoHand; // 확정한 족보 중 가장 희귀한 것의 HandCategory 값, 확정한 적 없으면 NoHand
         uint32_t elapsedMs = 0;    // 게임 시간 기준 (ms). 일시정지는 빠지고, 배속 중에는 실제 시간보다 빨리 흐름
     };

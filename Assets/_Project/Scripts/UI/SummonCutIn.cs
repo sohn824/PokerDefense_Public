@@ -9,12 +9,13 @@ namespace PokerDefense.UI
     /**
      * SummonCutIn
      *
-     * 확정한 족보의 유닛을 찾아 소환 원화와 이름을 보여주는 공통 화면
+     * 족보 소환 또는 이종 조합 결과 유닛의 원화와 이름을 보여주는 공통 화면
      * 유닛별 원화·문구·색·배치는 SummonVisualTable에서 읽고, 등록되지 않은 유닛은 건너뜀
      * 원화 등장 -> 유지 -> 페이드아웃 순으로 재생하고, 탭하면 닫음
      * 메뉴·안내창이 열리면 숨겼다가 닫힌 뒤 이어서 재생
      *
      * 구독 - RoundController.Evaluated(족보 확정), PhaseChanged(새 라운드에서 닫음)
+     * PlacementController.Placed(Combined일 때만 조합 컷인을 재생함)
      */
     public sealed class SummonCutIn : MonoBehaviour
     {
@@ -24,6 +25,7 @@ namespace PokerDefense.UI
 
         [SerializeField] RoundController round;
         [SerializeField] HandUnitTable unitTable;
+        [SerializeField] PlacementController placement;
         [SerializeField] SummonVisualTable visuals;
         [SerializeField] Image portraitImage;
         [SerializeField] TMP_Text categoryLabel;
@@ -51,12 +53,14 @@ namespace PokerDefense.UI
         void OnEnable()
         {
             round.Evaluated += OnEvaluated;
+            if (placement != null) placement.Placed += OnPlaced;
             round.PhaseChanged += OnPhaseChanged;
         }
 
         void OnDisable()
         {
             round.Evaluated -= OnEvaluated;
+            if (placement != null) placement.Placed -= OnPlaced;
             round.PhaseChanged -= OnPhaseChanged;
             Close();
         }
@@ -73,15 +77,29 @@ namespace PokerDefense.UI
                 return;
             }
 
+            ShowUnit(unitTable.GetDefinition(result.Category), HandCategoryNames.Of(result.Category));
+        }
+
+        void OnPlaced(int index, PlacementResult result)
+        {
+            if (result == PlacementResult.Combined)
+            {
+                AudioManager.Instance?.Play(AudioManager.Sfx.UnitSummon);
+                ShowUnit(placement.Board[index].Definition, "조합 소환");
+            }
+        }
+
+        // 족보 소환과 조합 소환이 같은 원화·배너 연출을 사용함
+        void ShowUnit(UnitDefinition unit, string category)
+        {
             Close();
-            UnitDefinition unit = unitTable.GetDefinition(result.Category);
             if (visuals == null || visuals.TryGet(unit, out current) == false)
             {
                 return;
             }
 
             portraitImage.sprite = current.portrait;
-            categoryLabel.text = HandCategoryNames.Of(result.Category);
+            categoryLabel.text = category;
             categoryLabel.color = current.accent;
             nameLabel.text = string.IsNullOrWhiteSpace(current.displayName) ? unit.DisplayName : current.displayName;
             subtitleLabel.text = current.subtitle;

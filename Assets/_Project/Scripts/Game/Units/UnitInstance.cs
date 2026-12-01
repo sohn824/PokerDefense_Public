@@ -17,16 +17,16 @@ namespace PokerDefense.Game
      */
     public sealed class UnitInstance
     {
-        // 새로 소환하는 유닛 (항상 ★1, definition이 null이면 예외)
+        // 새 유닛의 내부 Star는 1로 시작함 (조합 전용에는 성급 의미가 없고, definition이 null이면 예외)
         public UnitInstance(UnitDefinition definition) : this(definition, 1)
         {
         }
 
         // 이어하기 - 저장해 둔 종류·성급으로 유닛을 다시 만듦
-        // 성급이 1~MaxStar 밖이면 예외
+        // 성급이 1~MaxStar 밖이거나 조합 전용의 저장값이 1이 아니면 예외
         public static UnitInstance Restore(UnitDefinition definition, int star)
         {
-            if (star < 1 || star > UnitDefinition.MaxStar)
+            if (star < 1 || star > UnitDefinition.MaxStar || (definition != null && definition.CombinationOnly && star != 1))
             {
                 throw new ArgumentOutOfRangeException(nameof(star), $"성급은 1~{UnitDefinition.MaxStar}이어야 함: {star}");
             }
@@ -34,7 +34,7 @@ namespace PokerDefense.Game
             return new UnitInstance(definition, star);
         }
 
-        // 성급을 지정하는 생성자 (Promoted·Restore만 씀)
+        // 내부 Star를 지정하는 생성자 (기본 생성자·Promoted·Restore가 씀)
         UnitInstance(UnitDefinition definition, int star)
         {
             if (definition == null)
@@ -49,31 +49,40 @@ namespace PokerDefense.Game
         // 유닛 종류 (에셋)
         public UnitDefinition Definition { get; }
 
-        // 성급 1~3 (★1로 소환되고 머지·승급권으로 1씩 오름)
+        // 성급 1~3 (조합 전용은 저장 호환용으로 1을 쓰며 화면 표시·스탯 배수에 쓰지 않음)
         public int Star { get; }
 
-        // ★3이면 true (더 머지하거나 승급권을 쓸 수 없음)
-        public bool IsMaxStar => Star >= UnitDefinition.MaxStar;
+        // ★3 또는 조합 전용이면 true (더 머지하거나 승급권을 쓸 수 없음)
+        public bool IsMaxStar => Definition.CombinationOnly || Star >= UnitDefinition.MaxStar;
+
+        // 화면·로그용 등급 (조합 전용은 별 대신 전용 표기를 씀)
+        public string GradeLabel => Definition.CombinationOnly ? "조합 전용" : new string('★', Star);
+        public string DisplayLabel => Definition.DisplayName + " " + GradeLabel;
 
         // 공격력과 초당 공격 횟수에 둘 다 성급 배수를 곱하므로 DPS는 배수의 제곱만큼 오름
         // 예) ★3 배수가 2.25면 DPS는 2.25 × 2.25 ≈ 5.06배
-        public float AttackPower => Definition.AttackPower * Definition.MultiplierFor(Star);
-        public float AttacksPerSecond => Definition.AttacksPerSecond * Definition.MultiplierFor(Star);
+        // 조합 전용은 성급 배수를 무시하고 정의된 고정 스탯을 씀
+        public float AttackPower => Definition.AttackPower * (Definition.CombinationOnly ? 1f : Definition.MultiplierFor(Star));
+        public float AttacksPerSecond => Definition.AttacksPerSecond * (Definition.CombinationOnly ? 1f : Definition.MultiplierFor(Star));
 
         // 사거리는 성급과 무관
         public float Range => Definition.Range;
 
-        // other와 종류·성급이 같고 ★3이 아니면 true (other가 null이면 false)
+        // other와 종류·성급이 같고, ★3이나 조합 전용이 아니면 true (other가 null이면 false)
         public bool CanMergeWith(UnitInstance other)
             => other != null
                && other.Definition == Definition
                && other.Star == Star
                && IsMaxStar == false;
 
-        // 성급이 1 높은 새 객체를 돌려줌 (이 객체는 그대로, ★3인지는 호출하는 쪽이 확인함)
-        public UnitInstance Promoted() => new UnitInstance(Definition, Star + 1);
+        // 성급이 1 높은 새 객체를 돌려줌 (이 객체는 그대로, ★3·조합 전용이면 예외)
+        public UnitInstance Promoted()
+        {
+            if (IsMaxStar) throw new InvalidOperationException("더 승급할 수 없는 유닛");
+            return new UnitInstance(Definition, Star + 1);
+        }
 
-        // 로그용 표기 (예: 원페어 건슬링어 ★2, BalanceSimRunner가 씀)
-        public override string ToString() => $"{Definition.DisplayName} ★{Star}";
+        // 로그용 표기 (예: 원페어 건슬링어 ★★, 키커 조합 전용; BalanceSimRunner가 씀)
+        public override string ToString() => DisplayLabel;
     }
 }

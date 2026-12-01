@@ -33,18 +33,21 @@ namespace PokerDefense.Game
      * PlacementController
      *
      * 족보에 맞는 유닛을 Pending(배치 대기)으로 소환하고, 보드 조작을 실행해 결과를 이벤트로 알리는 객체
-     * 보드 조작은 모두 여기를 거침 (전투 중에도 RoundPhase는 Place라 조작할 수 있음)
+     * 보드 조작은 모두 여기를 거침 (전투 중에도 Place이지만 이종 조합은 전투 전에만 허용함)
      *
      * 1. 족보 확정 -> 그 족보의 ★1 유닛을 Pending에 둠
      * 2. Pending 처리 - 배치·머지(TryPlace), 교체(TryReplacePending), 포기(TryDiscardPending)
      * Pending이 비어야 전투를 시작할 수 있음
      * 3. 배치 후 조정 - 머지(TryMergeSlots), 이동(TryMoveSlot), 교환(TrySwapSlots), 승급권(TryUseJoker), 퇴장(TryRetireSlot)
+     * 4. 이종 조합(TryCombineSlots) - 준비 상태와 확인 창의 재료를 재검사한 뒤 결과 유닛으로 바꿈
      */
     public sealed class PlacementController : MonoBehaviour
     {
         [SerializeField] RoundController round;
         [SerializeField] StageController stage;
         [SerializeField] HandUnitTable unitTable;
+        [SerializeField] CombatController combat;
+        [SerializeField] GameFlowController flow;
 
         // 이 Run의 보드 (라운드가 바뀌어도 유지됨)
         readonly GridBoard board = new GridBoard();
@@ -54,7 +57,8 @@ namespace PokerDefense.Game
         public event Action<UnitInstance> PendingChanged;
 
         // 슬롯에 유닛이 놓이거나 성급이 오를 때 발생 (인자: 바뀐 슬롯 인덱스, 배치 결과)
-        // 구독 - BoardScreen, ActionBarController, RunJournal
+        // 이종 조합은 목적지 인덱스와 Combined를 알림 (출발지는 이때 이미 비어 있음)
+        // 구독 - BoardScreen, ActionBarController, RunJournal, RunSaver, SummonCutIn
         public event Action<int, PlacementResult> Placed;
 
         // 유닛 수나 성급은 그대로이고 자리만 바뀌거나 유닛이 빠질 때 발생 (이동·자리 교환·퇴장)
@@ -153,6 +157,43 @@ namespace PokerDefense.Game
 
             stage.Stats.RecordUnit(board[to]);
             Placed?.Invoke(to, PlacementResult.Merged);
+            return true;
+        }
+
+        // 손패 확정·대기 유닛 처리 뒤, 전투 시작 전 두 칸의 레시피를 찾음
+        // 결과 화면 대기·Run 종료·조건 불일치는 null (일시정지·로딩은 실행할 때 검사함)
+        public HandUnitTable.Combination CombinationFor(int from, int to)
+        {
+            if (from == to || from < 0 || from >= GridBoard.SlotCount || to < 0 || to >= GridBoard.SlotCount
+                || Pending != null || round.Phase != RoundPhase.Place || combat == null || combat.IsFighting
+                || flow == null || flow.IsWaitingForBreak || flow.IsFinished) return null;
+            return unitTable.FindCombination(board[from], board[to]);
+        }
+
+        // 정보 카드용 첫 레시피 또는 조합 전용 안내 (현재 조합 가능 여부와는 무관함)
+        // 조합에 참여하지 않는 유닛이면 null
+        public string CombinationHint(UnitInstance unit)
+        {
+            if (unit.Definition.CombinationOnly) return "조합 전용 · 성급 없음 · 승급 불가";
+            foreach (HandUnitTable.Combination recipe in unitTable.Combinations)
+            {
+                UnitDefinition other = recipe.first == unit.Definition ? recipe.second
+                    : recipe.second == unit.Definition ? recipe.first : null;
+                if (other != null) return $"조합: 이 유닛 ★3 + {other.DisplayName} ★3 → {recipe.result.DisplayName}";
+            }
+            return null;
+        }
+
+        // 확인 창을 열 때의 두 재료가 그대로 있으면 소비하고 to에 결과를 놓음
+        // 일시정지·로딩·준비 상태·재료가 맞지 않으면 실패함
+        // 조합은 손패 소환 횟수에 더하지 않고 최고 유닛 통계와 Placed(Combined)를 갱신함
+        public bool TryCombineSlots(int from, int to, UnitInstance expectedFrom, UnitInstance expectedTo)
+        {
+            if (GameSession.IsPaused || GameSession.IsLoading) return false;
+            HandUnitTable.Combination recipe = CombinationFor(from, to);
+            if (!board.TryCombine(from, to, expectedFrom, expectedTo, recipe)) return false;
+            stage.Stats.RecordUnit(board[to]);
+            Placed?.Invoke(to, PlacementResult.Combined);
             return true;
         }
 

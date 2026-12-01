@@ -183,13 +183,13 @@ namespace PokerDefense.UI
                 Debug.LogWarning($"{unit.Definition.DisplayName}에 4방향 아트가 없음");
             }
 
-            starLabel.text = new string('★', unit.Star);
+            starLabel.text = unit.Definition.CombinationOnly ? string.Empty : unit.GradeLabel;
             art.enabled = true;
             art.sprite = unit.Definition.ArtFor(AimDirection.Down);
             FitArtToCell();
             ApplyArtTransform(0f);
 
-            // 최고 성급(★3)이면 Rim 연출을 켜고 아니면 끔
+            // ★3 또는 성급 없는 조합 전용 유닛이면 Rim 연출을 켜고 아니면 끔
             SetArtValue(RimAmountId, unit.IsMaxStar ? 1f : 0f);
         }
 

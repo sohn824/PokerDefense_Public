@@ -21,13 +21,16 @@ namespace PokerDefense.Game
 
         // 기존 유닛을 퇴장시키고 새 유닛 배치
         Replaced,
+
+        // 서로 다른 ★3 재료 두 기를 소비하고 조합 전용 유닛을 놓음
+        Combined,
     }
 
     /**
      * GridBoard
      *
      * 15칸(5열 × 3행) 보드에 놓인 유닛을 갖고, 보드 규칙을 검사·실행하는 객체
-     * 보드 규칙 - 배치, 머지, 이동, 자리 교환, 교체, 퇴장, 승급
+     * 보드 규칙 - 배치, 머지, 이종 조합, 이동, 자리 교환, 교체, 퇴장, 승급
      *
      * 쓰는 곳
      * PlacementController - 하나 만들어 Run 동안 들고 있으며 보드를 바꿈
@@ -239,6 +242,21 @@ namespace PokerDefense.Game
             slots[to] = slots[to].Promoted();
             slots[from] = null;
             return PlacementResult.Merged;
+        }
+
+        // 확인 창을 열 때의 두 재료가 그대로이고 레시피가 맞을 때만 소비함
+        // from은 비우고 to에 결과를 놓으므로 추가 빈 칸은 필요 없음
+        // 준비 상태·일시정지는 PlacementController가 검사함
+        public bool TryCombine(int from, int to, UnitInstance expectedFrom, UnitInstance expectedTo,
+            HandUnitTable.Combination recipe)
+        {
+            if (from < 0 || from >= SlotCount || to < 0 || to >= SlotCount || from == to
+                || slots[from] != expectedFrom || slots[to] != expectedTo
+                || recipe == null || !recipe.Matches(expectedFrom, expectedTo)) return false;
+            UnitInstance result = new UnitInstance(recipe.result);
+            slots[from] = null;
+            slots[to] = result;
+            return true;
         }
 
         // from 유닛을 빈 칸 to로 옮김

@@ -114,7 +114,7 @@ namespace PokerDefense.UI
         static string BestUnit(RunStats stats)
             => stats.BestUnit == null
                 ? "-"
-                : stats.BestUnit.Definition.DisplayName + " " + new string('★', stats.BestUnit.Star);
+                : stats.BestUnit.DisplayLabel;
 
         static string Duration(float seconds)
         {

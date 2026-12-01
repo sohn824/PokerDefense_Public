@@ -5,7 +5,7 @@ namespace PokerDefense.Game
     /**
      * AttackPattern
      *
-     * 유닛 13종이 나눠 쓰는 공격 방식 5종 (CombatContext.Fire가 AttackPattern에 따라 때릴 적을 고름)
+     * 족보 유닛과 조합 전용 유닛이 나눠 쓰는 공격 방식 5종 (CombatContext.Fire가 AttackPattern에 따라 때릴 적을 고름)
      */
     public enum AttackPattern
     {
@@ -49,9 +49,9 @@ namespace PokerDefense.Game
     /**
      * UnitDefinition
      *
-     * 유닛 종류 하나의 데이터를 담는 ScriptableObject (에셋 파일 하나 = 유닛 종류 하나, Data/Units에 13개)
-     * 담는 값 - ★1 스탯, 성급 배수, 공격 패턴, 아트, 연출
-     * 족보 13종에 하나씩 연결됨 (연결은 HandUnitTable)
+     * 유닛 종류 하나의 데이터를 담는 ScriptableObject (에셋 파일 하나 = 유닛 종류 하나)
+     * 담는 값 - 기본 스탯, 성급 배수, 조합 전용 여부, 공격 패턴, 아트, 연출
+     * HandUnitTable에서 족보 13종의 유닛과 별도 조합 결과 유닛을 연결함
      * 보드 위 유닛 1기는 UnitInstance가 이 에셋과 성급을 묶어 표현
      */
     [CreateAssetMenu(menuName = "PokerDefense/Unit Definition", fileName = "Unit_")]
@@ -63,8 +63,10 @@ namespace PokerDefense.Game
         // 고유 id
         [SerializeField] string id;
         [SerializeField] string displayName;
+        // 성급·머지·승급 없이 기본 스탯을 그대로 쓰는 조합 결과 유닛인지
+        [SerializeField] bool combinationOnly;
 
-        [Header("★1 기준 스탯")]
+        [Header("기본 스탯 (족보 유닛은 ★1, 조합 전용은 고정값)")]
         [SerializeField] float attackPower = 10f;
         [SerializeField] float attacksPerSecond = 1f;
         [SerializeField] float range = 2f;
@@ -94,8 +96,12 @@ namespace PokerDefense.Game
         [SerializeField] Sprite artRight;
 
         [Header("총구 화염 위치 (슬롯 로컬 좌표, 방향마다 총구를 전부 적음)")]
-        [Tooltip("오른쪽을 볼 때의 총구 오프셋 배열\n왼쪽은 x를 뒤집어서 사용")]
+        [Tooltip("오른쪽을 볼 때의 총구 오프셋 배열\n왼쪽 전용 배열이 없으면 이 배열의 x를 뒤집어서 사용")]
         [SerializeField] Vector2[] muzzlesSide;
+
+        // 좌측 아트가 비대칭일 때 쓸 별도 좌표 (x는 양수로 적고 표시할 때 반전함)
+        // 비어 있으면 muzzlesSide를 대신 씀
+        [SerializeField] Vector2[] muzzlesLeft;
 
         [Tooltip("아래를 볼 때의 총구 오프셋 배열")]
         [SerializeField] Vector2[] muzzlesFacing;
@@ -124,6 +130,7 @@ namespace PokerDefense.Game
         [SerializeField] Sprite pierceTrailEffect;
 
         public string Id => id;
+        public bool CombinationOnly => combinationOnly;
         public string DisplayName => displayName;
         public float AttackPower => attackPower;
         public float AttacksPerSecond => attacksPerSecond;
@@ -135,7 +142,8 @@ namespace PokerDefense.Game
         public float PierceLength => pierceLength;
 
         // direction 방향을 볼 때 불을 뿜을 총구 오프셋 배열
-        // Left·Right는 같은 muzzlesSide를 돌려줌
+        // Left는 muzzlesLeft가 있으면 우선 사용하고, 없으면 Right와 같은 muzzlesSide를 돌려줌
+        // x 반전은 이 함수가 아니라 UnitSlotView·ShotEffects가 처리함
         public Vector2[] MuzzlesFor(AimDirection direction)
         {
             switch (direction)
@@ -144,6 +152,8 @@ namespace PokerDefense.Game
                     return muzzlesBack;
 
                 case AimDirection.Left:
+                    return muzzlesLeft != null && muzzlesLeft.Length > 0 ? muzzlesLeft : muzzlesSide;
+
                 case AimDirection.Right:
                     return muzzlesSide;
 
