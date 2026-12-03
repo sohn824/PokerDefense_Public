@@ -23,7 +23,8 @@ namespace PokerDefense.Game
         public readonly struct RoundSummary
         {
             public RoundSummary(int wave, bool cleared, int enemiesLeft, int lifeLost, int jokerGained, int nextAct,
-                int bossLeft, IReadOnlyList<CombatContext.UnresolvedCount> unresolved)
+                int bossLeft, IReadOnlyList<CombatContext.UnresolvedCount> unresolved,
+                IReadOnlyList<CombatContext.UnitDamage> damage)
             {
                 Wave = wave;
                 Cleared = cleared;
@@ -33,6 +34,7 @@ namespace PokerDefense.Game
                 NextAct = nextAct;
                 BossLeft = bossLeft;
                 Unresolved = unresolved;
+                Damage = damage;
             }
 
             public int Wave { get; }
@@ -51,6 +53,9 @@ namespace PokerDefense.Game
             // 처리하지 못한 적을 종류별로 센 스냅샷 (필드에 남은 적 + 아직 나오지 않은 적)
             // 전투가 끝난 순간에 만든 값이라 이후에 바뀌지 않음
             public IReadOnlyList<CombatContext.UnresolvedCount> Unresolved { get; }
+
+            // 전투가 끝난 순간 보드에 있던 유닛마다 넣은 피해 (큰 순서, 딜미터용)
+            public IReadOnlyList<CombatContext.UnitDamage> Damage { get; }
         }
 
         [SerializeField] RoundController round;
@@ -175,7 +180,8 @@ namespace PokerDefense.Game
             int nextAct = next == 11 || next == 21 || next == 31 || next == 41 ? next / 10 + 1 : 0;
 
             return new RoundSummary(RoundNumber, cleared, unresolved, lifeLost, jokerGained, nextAct,
-                combat.LatestCombatContext.UnresolvedBosses, combat.LatestCombatContext.CollectUnresolved());
+                combat.LatestCombatContext.UnresolvedBosses, combat.LatestCombatContext.CollectUnresolved(),
+                combat.LatestCombatContext.CollectDamage());
         }
 
         // DismissBreak - 라운드 결과 화면이 닫혔다는 신호, 대기를 풀고 다음 라운드로 넘김

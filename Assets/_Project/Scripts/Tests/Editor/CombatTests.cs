@@ -231,6 +231,31 @@ namespace PokerDefense.Tests
         }
 
         [Test]
+        public void 딜미터는_실제로_깎은_HP만_세고_보드_유닛을_피해_순으로_모은다()
+        {
+            // 공격력 30으로 HP 50인 적을 두 번 쏘면 두 번째는 남은 20만 들어감 (합 50)
+            // 사거리 밖의 유닛은 못 쐈어도 0으로 함께 나옴
+            var idle = new UnitInstance(MakeUnit(50f, attacksPerSecond: 1f, range: 0.1f));
+            var shooter = new UnitInstance(MakeUnit(30f, attacksPerSecond: 1f, range: 100f));
+            var board = new GridBoard();
+            board.TryPlace(0, idle);
+            board.TryPlace(7, shooter);
+
+            var wave = MakeWave(MakeEnemy(50f, 0f), count: 1, interval: 0f, timeLimit: 100f);
+            var combat = new CombatContext(board, wave);
+
+            Run(combat, 1.05f);
+
+            List<CombatContext.UnitDamage> damage = combat.CollectDamage();
+            Assert.AreEqual(CombatOutcome.Cleared, combat.Outcome);
+            Assert.AreEqual(2, damage.Count);
+            Assert.AreSame(shooter, damage[0].Unit, "피해가 큰 유닛이 앞에 와야 한다");
+            Assert.AreEqual(50f, damage[0].Amount, 0.001f, "적 HP보다 큰 피해까지 셌다");
+            Assert.AreSame(idle, damage[1].Unit);
+            Assert.AreEqual(0f, damage[1].Amount);
+        }
+
+        [Test]
         public void 피격_기록은_때린_유닛을_함께_남긴다()
         {
             // 유닛마다 타격 이펙트가 다를 수 있어 누가 때렸는지가 필요함

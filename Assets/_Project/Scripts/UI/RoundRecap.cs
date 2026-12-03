@@ -9,7 +9,7 @@ namespace PokerDefense.UI
      * RoundRecap
      *
      * 교체·배치 단계에서 직전 전투 결과를 접이식 한 줄로 보여주는 클래스
-     * 탭하면 남은 적·조커 상세를 펼치고, 전투 중에는 숨기면서 접힌 상태로 되돌림
+     * 탭하면 남은 적·조커·유닛별 피해(딜미터) 상세를 펼치고, 전투 중에는 숨기면서 접힌 상태로 되돌림
      * GameFlowController.LastRound를 읽어 표시함
      */
     public sealed class RoundRecap : MonoBehaviour
@@ -90,6 +90,13 @@ namespace PokerDefense.UI
                 if (s.JokerGained > 0)
                 {
                     line += $"\n<size=76%>조커 +{s.JokerGained}</size>";
+                }
+
+                // 딜미터 - 보드 유닛 전부
+                string meter = DamageMeterText.Lines(s.Damage, GridBoard.SlotCount);
+                if (meter.Length > 0)
+                {
+                    line += $"\n<size=76%>유닛별 피해\n{meter}</size>";
                 }
             }
 

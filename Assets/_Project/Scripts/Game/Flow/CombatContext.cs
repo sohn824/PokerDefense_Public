@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace PokerDefense.Game
@@ -110,6 +111,16 @@ namespace PokerDefense.Game
             public int Total => Live + Pending;
         }
 
+        /**
+         * 보드 유닛 1기가 이번 전투에서 넣은 피해 (CollectDamage가 만들고, 딜미터가 보여줌)
+         * Amount - 실제로 깎은 HP 합 (적의 남은 HP보다 큰 피해는 남은 HP만큼만 셈)
+         */
+        public struct UnitDamage
+        {
+            public UnitInstance Unit;
+            public float Amount;
+        }
+
         // 이펙트 기록을 들고 있는 시간 (화면의 타격 이펙트 수명보다 길어야 함)
         const float EffectMemorySeconds = 0.5f;
 
@@ -133,6 +144,9 @@ namespace PokerDefense.Game
 
         // 유닛별 마지막으로 겨눈 방향·쏜 시각·쏜 횟수 (화면 연출용)
         readonly Dictionary<UnitInstance, AimState> aims = new Dictionary<UnitInstance, AimState>();
+
+        // 유닛별로 이번 전투에서 실제로 깎은 HP 합 (딜미터용)
+        readonly Dictionary<UnitInstance, float> damageDealt = new Dictionary<UnitInstance, float>();
 
         // 최근 피격 기록 (EffectMemorySeconds보다 오래된 것은 Tick마다 버림)
         readonly List<HitEvent> hits = new List<HitEvent>();
@@ -243,6 +257,29 @@ namespace PokerDefense.Game
             }
 
             return result;
+        }
+
+        // 지금 보드에 있는 유닛마다 이번 전투에서 넣은 피해를 모아 큰 순서로 정렬함 (같으면 칸 번호 순)
+        // 전투 중 퇴장한 유닛은 빠지고, 한 발도 못 쏜 유닛은 0으로 들어감
+        // 전투가 끝난 뒤 GameFlowController가 결과 화면용 기록을 만들 때 사용
+        public List<UnitDamage> CollectDamage()
+        {
+            List<UnitDamage> result = new List<UnitDamage>();
+
+            for (int slot = 0; slot < GridBoard.SlotCount; slot++)
+            {
+                UnitInstance unit = board[slot];
+
+                if (unit != null)
+                {
+                    float amount;
+                    damageDealt.TryGetValue(unit, out amount);
+                    result.Add(new UnitDamage { Unit = unit, Amount = amount });
+                }
+            }
+
+            // OrderByDescending은 안정 정렬이라 같은 피해는 칸 번호 순서가 유지됨 (List.Sort는 안정 정렬이 아님)
+            return result.OrderByDescending(d => d.Amount).ToList();
         }
 
         // deltaTime(초)만큼 전투를 한 단계 진행
@@ -498,10 +535,14 @@ namespace PokerDefense.Game
             }
 
             float power = unit.AttackPower;
+            float dealt = 0f;
 
             for (int i = 0; i < shotTargets.Count; i++)
             {
+                // HP는 0 아래로 내려가지 않으므로 줄어든 HP만큼이 실제로 넣은 피해임
+                float before = shotTargets[i].Hp;
                 shotTargets[i].TakeDamage(power);
+                dealt += before - shotTargets[i].Hp;
                 hits.Add(new HitEvent
                 {
                     Position = shotTargets[i].Position,
@@ -511,6 +552,10 @@ namespace PokerDefense.Game
                     Direction = aim,
                 });
             }
+
+            float total;
+            damageDealt.TryGetValue(unit, out total);
+            damageDealt[unit] = total + dealt;
         }
 
         // 0.5초(EffectMemorySeconds)보다 오래된 이펙트 기록(피격·관통·폭발)을 지움

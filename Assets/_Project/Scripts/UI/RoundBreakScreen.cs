@@ -16,6 +16,9 @@ namespace PokerDefense.UI
         // 탭하지 않아도 닫히는 시간
         const float AutoAdvanceSeconds = 1.8f;
 
+        // 결과 화면에 보여줄 딜미터 줄 수
+        const int MeterRows = 3;
+
         [SerializeField] GameFlowController flow;
         [SerializeField] GameObject panel;
         [SerializeField] Button dismissArea;
@@ -53,7 +56,7 @@ namespace PokerDefense.UI
             autoAdvance = StartCoroutine(AutoAdvance());
         }
 
-        // 라운드 결과 화면의 본문 문구를 만듦 (전투 결과 요약, 다음 Act 예고)
+        // 라운드 결과 화면의 본문 문구를 만듦 (전투 결과 요약, 다음 Act 예고, 딜미터 상위 3기)
         static string BodyText(GameFlowController.RoundSummary s)
         {
             string line;
@@ -77,6 +80,13 @@ namespace PokerDefense.UI
             if (s.NextAct > 0)
             {
                 line += $"\n<size=80%>다음 · ACT {s.NextAct} · {ActSubtitle(s.NextAct)}</size>";
+            }
+
+            // 딜미터 상위 3기 (전체는 다음 라운드의 직전 전투 줄을 펼치면 보임)
+            string meter = DamageMeterText.Lines(s.Damage, MeterRows);
+            if (meter.Length > 0)
+            {
+                line += $"\n\n<size=72%>{meter}</size>";
             }
 
             return line;
