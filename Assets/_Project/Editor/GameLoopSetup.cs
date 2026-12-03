@@ -18,7 +18,7 @@ namespace PokerDefense.Editor
      * GameLoopSetup
      *
      * Game·Title·Boot 씬의 UI와 참조 연결을 코드로 다시 만드는 클래스
-     * 메뉴 - Install Game Loop(세 씬 전체와 빌드 씬 목록), Update Guide and Assist UI, Update Hand Odds UI, Install Run Reporter
+     * 메뉴 - Install Game Loop(세 씬 전체와 빌드 씬 목록), Update Guide and Hand UI, Update Hand Odds UI, Install Run Reporter
      * 각 Install 메서드는 기존 오브젝트를 지우고 새로 만들므로 여러 번 실행해도 중복으로 생기지 않음
      * 씬에서 직접 고친 위치·문구는 덮어씀
      */
@@ -40,7 +40,7 @@ namespace PokerDefense.Editor
             }
             Scene game = EditorSceneManager.OpenScene(Scenes + "Game.unity");
             font = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include).First(t => t.font != null).font;
-            InstallAssist();
+            InstallActionBar();
             InstallGuides();
             InstallHandLoop();
             InstallHandOdds();
@@ -69,10 +69,10 @@ namespace PokerDefense.Editor
             EditorSceneManager.OpenScene(Scenes + "Game.unity");
         }
 
-        // Update Guide and Assist UI - Install Game Loop의 가벼운 버전
-        // 타이틀 씬과 메뉴는 새로 만들지 않고 보조·안내·손패·확률 UI만 다시 설치
-        [MenuItem("Tools/Poker Defense/Update Guide and Assist UI")]
-        public static void UpdateGuideAndAssist()
+        // Update Guide and Hand UI - Install Game Loop의 가벼운 버전
+        // 타이틀 씬과 메뉴는 새로 만들지 않고 행동 버튼 줄·안내·손패·확률 UI만 다시 설치
+        [MenuItem("Tools/Poker Defense/Update Guide and Hand UI")]
+        public static void UpdateGuideAndHand()
         {
             if (Application.isPlaying)
             {
@@ -81,7 +81,7 @@ namespace PokerDefense.Editor
             EditorSceneManager.SaveOpenScenes();
             Scene game = EditorSceneManager.OpenScene(Scenes + "Game.unity");
             font = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include).First(t => t.font != null).font;
-            InstallAssist();
+            InstallActionBar();
             InstallGuides();
             InstallHandLoop();
             InstallHandOdds();
@@ -107,7 +107,7 @@ namespace PokerDefense.Editor
         }
 
         // InstallGuides - 첫 플레이 안내 팝업(GuideCanvas) 설치
-        // OnboardingGuide에 안내창·본문·닫기 버튼을 연결하고, 안내 중 막을 입력(Canvas·AssistCanvas)을 지정
+        // OnboardingGuide에 안내창·본문·닫기 버튼을 연결하고, 안내 중 막을 입력(Canvas)을 지정
         // 기존 GuideCanvas는 지우고 새로 만듦
         static void InstallGuides()
         {
@@ -137,9 +137,8 @@ namespace PokerDefense.Editor
             root.gameObject.AddComponent<CanvasGroup>();
             so.Update();
             SerializedProperty groups = so.FindProperty("inputGroups");
-            groups.arraySize = 2;
+            groups.arraySize = 1;
             groups.GetArrayElementAtIndex(0).objectReferenceValue = GameObject.Find("Canvas").GetComponent<CanvasGroup>();
-            groups.GetArrayElementAtIndex(1).objectReferenceValue = GameObject.Find("AssistCanvas").GetComponent<CanvasGroup>();
             so.ApplyModifiedPropertiesWithoutUndo();
             foreach (string prefix in new[] { "card" })
             {
@@ -162,7 +161,7 @@ namespace PokerDefense.Editor
             }
         }
 
-        const string HelpText = "<b>손패로 유닛을 만드세요</b>\n바꿀 카드를 선택하고 일반 교체합니다.\n자리마다 한 번, 비용 없이 바꿀 수 있습니다.\n\n<b>매 라운드 선택 교체 1회</b>\n일반 교체했던 카드 한 장을 다시 바꿉니다.\n후보 3장 중 한 장을 반드시 골라야 합니다.\n남은 기회는 다음 라운드로 쌓이지 않습니다.\n\n<b>보드를 완성하세요</b>\n같은 유닛·같은 성급을 합치면 승급합니다.\n다른 유닛 칸에는 확인 후 새 유닛을 놓습니다.\n보스 보상 승급권으로도 한 단계 올릴 수 있습니다.\n\n<b>전투를 보고 배치를 바꾸세요</b>\n적의 특성과 사거리를 확인하세요.\n전투 중에도 유닛을 이동·합칠 수 있습니다.";
+        const string HelpText = "<b>손패로 유닛을 만드세요</b>\n바꿀 카드를 선택하고 교체합니다.\n자리마다 한 번, 비용 없이 바꿀 수 있습니다.\n\n<b>보드를 완성하세요</b>\n같은 유닛·같은 성급을 합치면 승급합니다.\n다른 유닛 칸에는 확인 후 새 유닛을 놓습니다.\n보스 보상 승급권으로도 한 단계 올릴 수 있습니다.\n\n<b>전투를 보고 배치를 바꾸세요</b>\n적의 특성과 사거리를 확인하세요.\n전투 중에도 유닛을 이동·합칠 수 있습니다.";
 
         // InstallHandLoop - 유닛 변경 확인창(DecisionCanvas)과 라운드 화면의 ExchangeOdds 패널 설치
         // BoardDecisionScreen을 만들어 BoardScreen에 연결하고, RoundScreen에 ExchangeOdds 패널·라벨 연결
@@ -230,67 +229,23 @@ namespace PokerDefense.Editor
             Set(speed, "label", button.GetComponentInChildren<TMP_Text>());
         }
 
-        // InstallAssist - 선택 교체 UI(AssistCanvas) 설치
-        // 행동 버튼 줄에 "선택 교체" 버튼을 넣고, 손패 5칸·후보 3장·미리보기·공개/교체/취소 버튼이 있는 후보 패널을 만듦
-        // AssistScreen과 RunJournal(없으면 추가)의 참조 연결
-        // 기존 AssistCanvas·AssistButton은 지우고 새로 만듦
-        static void InstallAssist()
+        // InstallActionBar - 화면 아래 행동 버튼 줄(교체·손패 확정)의 크기를 맞추고 RunJournal(없으면 추가)의 참조 연결
+        static void InstallActionBar()
         {
-            // 이전에 설치한 AssistButton·ExchangeActionHint부터 지움
-            // (화면 아래 행동 버튼 줄(BottomActionArea)에 들어 있어서, AssistCanvas를 지워도 같이 지워지지 않음)
-            foreach (Transform previous in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include)
-                .Where(t => t.name == "AssistButton" || t.name == "ExchangeActionHint").ToArray())
-            {
-                UnityEngine.Object.DestroyImmediate(previous.gameObject);
-            }
-            GameObject old = GameObject.Find("AssistCanvas");
-            if (old != null)
-            {
-                UnityEngine.Object.DestroyImmediate(old);
-            }
-            RectTransform root = Rect("AssistCanvas", null, Vector2.zero, Vector2.zero);
-            Canvas canvas = root.gameObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 100;
-            CanvasScaler scaler = root.gameObject.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080f, 1920f);
-            root.gameObject.AddComponent<GraphicRaycaster>();
-            RectTransform safe = Rect("SafeArea", root, Vector2.zero, Vector2.zero);
-            Stretch(safe);
-            safe.gameObject.AddComponent<SafeAreaFitter>();
-            root.gameObject.AddComponent<CanvasGroup>();
-            AssistScreen screen = root.gameObject.AddComponent<AssistScreen>();
-            GameObject gameCanvas = GameObject.Find("Canvas");
-            CanvasGroup gameInput = gameCanvas.GetComponent<CanvasGroup>();
-            if (gameInput == null)
-            {
-                gameInput = gameCanvas.AddComponent<CanvasGroup>();
-            }
-            Set(screen, "gameInput", gameInput);
             RoundController round = UnityEngine.Object.FindAnyObjectByType<RoundController>();
-            StageController stage = UnityEngine.Object.FindAnyObjectByType<StageController>();
             RunJournal journal = round.GetComponent<RunJournal>();
             if (journal == null)
             {
                 journal = round.gameObject.AddComponent<RunJournal>();
             }
             Set(journal, "round", round);
-            Set(journal, "stage", stage);
+            Set(journal, "stage", UnityEngine.Object.FindAnyObjectByType<StageController>());
             Set(journal, "combat", UnityEngine.Object.FindAnyObjectByType<CombatController>());
             Set(journal, "flow", UnityEngine.Object.FindAnyObjectByType<GameFlowController>());
             Set(journal, "placement", UnityEngine.Object.FindAnyObjectByType<PlacementController>());
-            Set(screen, "round", round);
-            Set(screen, "placement", UnityEngine.Object.FindAnyObjectByType<PlacementController>());
-            Set(screen, "flow", UnityEngine.Object.FindAnyObjectByType<GameFlowController>());
-            Set(screen, "unitTable", AssetDatabase.LoadAssetAtPath<HandUnitTable>(AssetDatabase.GUIDToAssetPath(AssetDatabase.FindAssets("t:HandUnitTable")[0])));
             Transform actionBar = GameObject.Find("BottomActionArea").transform;
             ((RectTransform)actionBar).sizeDelta = new Vector2(1040f, 160f);
-            Transform exchange = actionBar.Find("ExchangeButton");
-            Transform confirm = actionBar.Find("ConfirmButton");
-            Button open = Button("AssistButton", actionBar, "선택 교체", 0f, UiStyle.ButtonSecondary);
-            open.transform.SetSiblingIndex(exchange.GetSiblingIndex() + 1);
-            foreach (Transform button in new[] { exchange, open.transform, confirm })
+            foreach (Transform button in new[] { actionBar.Find("ExchangeButton"), actionBar.Find("ConfirmButton") })
             {
                 LayoutElement layout = button.GetComponent<LayoutElement>();
                 if (layout == null)
@@ -302,50 +257,6 @@ namespace PokerDefense.Editor
                 layout.preferredHeight = 140f;
                 button.GetComponentInChildren<TMP_Text>().fontSize = UiStyle.ActionSize;
             }
-            Set(screen, "openButton", open);
-            Set(screen, "openLabel", open.GetComponentInChildren<TMP_Text>());
-            RectTransform overlay = Rect("AssistOverlay", safe, Vector2.zero, Vector2.zero);
-            Stretch(overlay);
-            overlay.gameObject.AddComponent<Image>().color = UiStyle.Scrim;
-            RectTransform page = Page("Candidates", overlay);
-            Set(screen, "panel", overlay.gameObject);
-            Label("Title", page, "선택 교체", new Vector2(0f, 470f), new Vector2(800f, 100f), UiStyle.TitleSize);
-            Set(screen, "instruction", Label("Instruction", page, "", new Vector2(0f, 340f), new Vector2(850f, 130f), UiStyle.BodySize));
-            Button[] slots = new Button[5];
-            for (int i = 0; i < slots.Length; i++)
-            {
-                slots[i] = Button("HandSlot" + i, page, "", 170f, UiStyle.ButtonSecondary);
-                RectTransform rt = (RectTransform)slots[i].transform;
-                rt.anchoredPosition = new Vector2((i - 2) * 168f, 170f);
-                rt.sizeDelta = new Vector2(152f, 145f);
-                slots[i].GetComponentInChildren<TMP_Text>().fontSize = UiStyle.CaptionSize;
-            }
-            Button[] candidates = new Button[3];
-            for (int i = 0; i < candidates.Length; i++)
-            {
-                candidates[i] = Button("Candidate" + i, page, "", -35f, UiStyle.ButtonPrimary);
-                RectTransform rt = (RectTransform)candidates[i].transform;
-                rt.anchoredPosition = new Vector2((i - 1) * 280f, -35f);
-                rt.sizeDelta = new Vector2(260f, 205f);
-                candidates[i].GetComponentInChildren<TMP_Text>().fontSize = UiStyle.BodySize;
-            }
-            SerializedObject so = new SerializedObject(screen);
-            foreach (string field in new[] { "slots", "candidates" })
-            {
-                Button[] values = field == "slots" ? slots : candidates;
-                SerializedProperty array = so.FindProperty(field);
-                array.arraySize = values.Length;
-                for (int i = 0; i < values.Length; i++)
-                {
-                    array.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
-                }
-            }
-            so.ApplyModifiedPropertiesWithoutUndo();
-            Set(screen, "preview", Label("Preview", page, "", new Vector2(0f, -235f), new Vector2(850f, 190f), UiStyle.CaptionSize));
-            Set(screen, "revealButton", Button("Reveal", page, "후보 3장 공개", -410f, UiStyle.ButtonPrimary));
-            Set(screen, "chooseButton", Button("Choose", page, "이 카드로 교체", -410f, UiStyle.ButtonPrimary));
-            Set(screen, "cancelButton", Button("Cancel", overlay, "취소", -710f, UiStyle.ButtonSecondary));
-            overlay.gameObject.SetActive(false);
         }
 
         // InstallMenuButtonCanvas - 메뉴 버튼 전용 캔버스 설치, 버튼을 넣을 SafeArea를 반환함
@@ -377,7 +288,7 @@ namespace PokerDefense.Editor
         // 캔버스를 추가하면 여기에만 넣으면 됨
         static UnityEngine.Object[] MenuInputGroups()
         {
-            return new[] { "Canvas", "AssistCanvas", "GuideCanvas", "DecisionCanvas", "OddsCanvas" }
+            return new[] { "Canvas", "GuideCanvas", "DecisionCanvas", "OddsCanvas" }
                 .Select(n => (UnityEngine.Object)GameObject.Find(n).GetComponent<CanvasGroup>())
                 .ToArray();
         }

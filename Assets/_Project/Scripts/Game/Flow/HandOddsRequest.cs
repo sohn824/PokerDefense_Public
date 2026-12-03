@@ -6,19 +6,6 @@ using PokerDefense.Poker;
 namespace PokerDefense.Game
 {
     /**
-     * HandOddsSource
-     *
-     * 확률 계산을 요청한 쪽
-     * Exchange - 일반 교체 확률 (RoundScreen)
-     * Assist - 선택 교체 확률, 한 자리 기준 (AssistScreen)
-     */
-    public enum HandOddsSource
-    {
-        Exchange,
-        Assist,
-    }
-
-    /**
      * HandOddsRequest
      *
      * 메인 스레드에서 복사한 교체 확률 계산 입력과 요청 식별 정보
@@ -29,11 +16,10 @@ namespace PokerDefense.Game
      */
     public sealed class HandOddsRequest
     {
-        public HandOddsRequest(int version, HandOddsSource source, IReadOnlyList<Card> hand,
+        public HandOddsRequest(int version, IReadOnlyList<Card> hand,
             IReadOnlyList<Card> unseen, IReadOnlyList<int> indices)
         {
             Version = version;
-            Source = source;
             Hand = Copy(hand);
             Unseen = Copy(unseen);
             Indices = Copy(indices);
@@ -41,15 +27,14 @@ namespace PokerDefense.Game
 
         // Version은 확률 결과가 무효가 될 때마다 올라감 (카드 구성이 같아도 무효화를 지나면 다른 요청)
         public int Version { get; }
-        public HandOddsSource Source { get; }
         public ReadOnlyCollection<Card> Hand { get; }
         public ReadOnlyCollection<Card> Unseen { get; }
         public ReadOnlyCollection<int> Indices { get; }
 
-        // 손패 버전과 표시 대상, 실제 계산 입력이 모두 같은 요청인지 확인
+        // 손패 버전과 실제 계산 입력이 모두 같은 요청인지 확인
         public bool Matches(HandOddsRequest other)
         {
-            return other != null && Version == other.Version && Source == other.Source
+            return other != null && Version == other.Version
                 && Equal(Hand, other.Hand) && Equal(Unseen, other.Unseen) && Equal(Indices, other.Indices);
         }
 

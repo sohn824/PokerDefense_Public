@@ -157,7 +157,6 @@ namespace PokerDefense.Editor
             SetArray(screen, "inputGroups", new UnityEngine.Object[]
             {
                 GameObject.Find("Canvas").GetComponent<CanvasGroup>(),
-                GameObject.Find("AssistCanvas").GetComponent<CanvasGroup>(),
                 buttonRoot.GetComponent<CanvasGroup>(),
             });
             overlay.gameObject.SetActive(false);

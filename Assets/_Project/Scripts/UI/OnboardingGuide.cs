@@ -59,7 +59,7 @@ namespace PokerDefense.UI
             {
                 handShown = true;
                 Show(HandKey, "카드로 유닛을 소환하세요",
-                    "<b>바꿀 카드를 선택 → 교체 → 손패 확정</b>\n\n5장의 포커 족보가 소환할 유닛을 정합니다.\n원하는 족보를 노려보세요.\n\n매 라운드 <b>선택 교체 1회</b>로 마지막 한 장을 다듬으세요.", "손패 만들어 보기");
+                    "<b>바꿀 카드를 선택 → 교체 → 손패 확정</b>\n\n5장의 포커 족보가 소환할 유닛을 정합니다.\n원하는 족보를 노려보세요.", "손패 만들어 보기");
             }
             else if (placeShown == false && placement.Pending != null)
             {

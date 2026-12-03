@@ -32,13 +32,12 @@ namespace PokerDefense.Editor
         }
 
         // InstallHandOdds
-        // 교체 확률 상세 창과, 누르면 그 창이 열리는 요약 줄 두 개를 설치
+        // 교체 확률 상세 창과, 누르면 그 창이 열리는 요약 줄을 설치
         // (기존 것은 지우고 새로 만듦)
         static void InstallHandOdds()
         {
             HandOddsScreen screen = InstallOddsScreen();
             InstallExchangeSummary(screen);
-            InstallAssistSummary(screen);
         }
 
         // 확률 상세 창을 새로 만들어 숨겨 두고, 요약 줄을 누르면 창을 열 수 있도록 창을 여닫는 컴포넌트를 반환
@@ -119,15 +118,14 @@ namespace PokerDefense.Editor
             // 창이 열려 있는 동안 막을 입력
             SetArray(screen, "inputGroups", new UnityEngine.Object[]
             {
-                GameObject.Find("Canvas").GetComponent<CanvasGroup>(),
-                GameObject.Find("AssistCanvas").GetComponent<CanvasGroup>()
+                GameObject.Find("Canvas").GetComponent<CanvasGroup>()
             });
 
             overlay.gameObject.SetActive(false);
             return screen;
         }
 
-        // 일반 교체 쪽 - ExchangeOdds 패널을 비우고 요약 줄로 다시 채움
+        // ExchangeOdds 패널을 비우고 요약 줄로 다시 채움
         static void InstallExchangeSummary(HandOddsScreen screen)
         {
             RoundScreen roundScreen = UnityEngine.Object.FindAnyObjectByType<RoundScreen>();
@@ -139,33 +137,8 @@ namespace PokerDefense.Editor
             InstallOddsSummary(roundScreen, goals, "goalLabel", screen);
         }
 
-        // 선택 교체 쪽 - 미리보기를 위로 올리고 그 아래에 요약 줄, 맨 아래에 버튼을 둠
-        static void InstallAssistSummary(HandOddsScreen screen)
-        {
-            AssistScreen assist = UnityEngine.Object.FindAnyObjectByType<AssistScreen>();
-            SerializedObject assistObject = new SerializedObject(assist);
-            TMP_Text preview = (TMP_Text)assistObject.FindProperty("preview").objectReferenceValue;
-            preview.rectTransform.anchoredPosition = new Vector2(0f, -200f);
-            preview.rectTransform.sizeDelta = new Vector2(850f, 125f);
-
-            Transform oldSummary = preview.transform.parent.Find("OddsSummary");
-            if (oldSummary != null)
-            {
-                UnityEngine.Object.DestroyImmediate(oldSummary.gameObject);
-            }
-            RectTransform summary = Rect("OddsSummary", preview.transform.parent, new Vector2(0f, -315f), new Vector2(880f, 104f));
-            summary.gameObject.AddComponent<Image>().color = UiStyle.Plate;
-            InstallOddsSummary(assist, summary, "oddsLabel", screen);
-
-            foreach (string field in new[] { "revealButton", "chooseButton" })
-            {
-                Button button = (Button)assistObject.FindProperty(field).objectReferenceValue;
-                ((RectTransform)button.transform).anchoredPosition = new Vector2(0f, -445f);
-            }
-        }
-
         // InstallOddsSummary - panel에 확률 요약 문구를 넣고, 누르면 확률 창이 열리게 함
-        // owner - 이 줄을 쓰는 화면(RoundScreen·AssistScreen)
+        // owner - 이 줄을 쓰는 화면(RoundScreen)
         // labelField - 요약 문구를 받을 owner의 필드 이름
         static void InstallOddsSummary(UnityEngine.Object owner, RectTransform panel, string labelField, HandOddsScreen screen)
         {

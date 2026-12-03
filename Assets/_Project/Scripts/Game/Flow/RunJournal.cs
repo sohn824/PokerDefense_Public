@@ -24,7 +24,7 @@ namespace PokerDefense.Game
         sealed class Entry
         {
             // 무슨 일이 있었는지 ("종류:세부" 형식)
-            // hand:족보, assist:reveal, assist:choose
+            // hand:족보
             // combat:start, combat:전투 결과(Cleared·TimedOut)
             // board:배치 결과(PlacementResult), board:보드 조작(BoardAction)
             // round:start, run:finished, run:resumed(이어하기로 시작한 기록의 첫 줄)
@@ -44,9 +44,6 @@ namespace PokerDefense.Game
 
             // 이번 라운드에 교체한 장수
             public int exchanges;
-
-            // 이번 라운드에 선택 교체를 썼는지
-            public bool assisted;
 
             public int life;
         }
@@ -92,7 +89,6 @@ namespace PokerDefense.Game
             journal = new Journal { startedUtc = DateTime.UtcNow.ToString("O"), trackLength = GridBoard.TrackLength };
             fileName = "run-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + ".json";
             round.Evaluated += OnEvaluated;
-            round.AssistanceChanged += OnAssistance;
             flow.FlowChanged += OnFlow;
             combat.CombatStarted += OnCombat;
             combat.CombatFinished += OnFinished;
@@ -126,17 +122,6 @@ namespace PokerDefense.Game
         }
 
         void OnEvaluated(HandResult result) => Record("hand:" + result.Category);
-        // 후보 공개 직후에는 IsChoosingCandidate가 true라 reveal, 후보를 고른 뒤에는 false라 choose
-        // 이어하기로 라운드를 복원할 때 오는 알림은 새 행동이 아니므로 남기지 않음
-        void OnAssistance()
-        {
-            if (round.IsRestoring)
-            {
-                return;
-            }
-
-            Record(round.IsChoosingCandidate ? "assist:reveal" : "assist:choose");
-        }
         void OnCombat(CombatContext context) => Record("combat:start");
         void OnFinished(CombatOutcome outcome, int unresolved) => Record("combat:" + outcome);
         void OnPlaced(int index, PlacementResult result)
@@ -180,7 +165,7 @@ namespace PokerDefense.Game
                     hand += card + " ";
                 }
             journal.entries.Add(new Entry { action = action, wave = flow.RoundNumber, seconds = elapsed,
-                seed = round.LastSeed, hand = hand.Trim(), exchanges = round.UsedExchanges, assisted = round.AssistUsed,
+                seed = round.LastSeed, hand = hand.Trim(), exchanges = round.UsedExchanges,
                 life = stage.Stage.Life });
         }
 
@@ -195,7 +180,6 @@ namespace PokerDefense.Game
         void OnDestroy()
         {
             round.Evaluated -= OnEvaluated;
-            round.AssistanceChanged -= OnAssistance;
             flow.FlowChanged -= OnFlow;
             combat.CombatStarted -= OnCombat;
             combat.CombatFinished -= OnFinished;

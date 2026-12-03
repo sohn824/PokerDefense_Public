@@ -68,7 +68,6 @@ namespace PokerDefense.Game
         public HandOddsState State { get; private set; }
         public IReadOnlyList<HandOddsEntry> Result { get; private set; }
         public Exception Error { get; private set; }
-        public HandOddsSource? Source => currentRequest?.Source;
 
         // Submit - 화면에 표시할 확률 계산을 Worker 스레드에 맡김
         public void Submit(HandOddsRequest request)

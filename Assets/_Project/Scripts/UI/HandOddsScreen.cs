@@ -39,8 +39,8 @@ namespace PokerDefense.UI
         }
 
         // 확률 계산이 끝났을 때만 엶 (계산 중이거나 실패했으면 보여 줄 결과가 없음)
-        // context - 제목 문구, assist - 선택 교체 창에서 열었는지 (설명 문구가 달라짐)
-        public void Open(string context, bool assist)
+        // context - 제목 문구
+        public void Open(string context)
         {
             if (panel.activeSelf || GameSession.IsPaused || GameSession.IsLoading
                 || round.OddsState != HandOddsState.Ready || round.Odds == null)
@@ -54,8 +54,7 @@ namespace PokerDefense.UI
             heading.text = context;
             description.text = "현재: " + HandCategoryNames.Of(current) + "\n"
                 + HandOddsText.Summary(entries, current) + "\n"
-                + (assist ? "카드 1장을 뽑을 때의 확률입니다. 후보 중에서 고르면 더 유리합니다."
-                    : "높은 족보는 더 희귀한 족보이며, 항상 더 강하지는 않습니다.");
+                + "높은 족보는 더 희귀한 족보이며, 항상 더 강하지는 않습니다.";
 
             // 희귀도 순으로 한 줄씩 채우고, 남는 행은 숨김
             for (int i = 0; i < rows.Length; i++)

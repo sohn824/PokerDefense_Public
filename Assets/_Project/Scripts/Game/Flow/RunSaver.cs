@@ -48,7 +48,6 @@ namespace PokerDefense.Game
 
             round.HandChanged += OnHandChanged;
             round.PhaseChanged += OnPhaseChanged;
-            round.AssistanceChanged += MarkDirty;
             placement.PendingChanged += OnPendingChanged;
             placement.Placed += OnPlaced;
             placement.BoardChanged += MarkDirty;
@@ -62,7 +61,6 @@ namespace PokerDefense.Game
         {
             round.HandChanged -= OnHandChanged;
             round.PhaseChanged -= OnPhaseChanged;
-            round.AssistanceChanged -= MarkDirty;
             placement.PendingChanged -= OnPendingChanged;
             placement.Placed -= OnPlaced;
             placement.BoardChanged -= MarkDirty;

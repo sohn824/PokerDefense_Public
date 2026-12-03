@@ -74,7 +74,7 @@ namespace PokerDefense.Tests
             var hand = new Deck(1).DrawUpTo(5);
             var pool = Deck.BuildCards(hand).ToArray();
             var indices = new[] { 0, 1, 2 };
-            var request = new HandOddsRequest(1, HandOddsSource.Exchange, hand, pool, indices);
+            var request = new HandOddsRequest(1, hand, pool, indices);
             var expected = HandOdds.Find(request.Hand, request.Unseen, request.Indices);
             hand[0] = default;
             pool[0] = default;
@@ -101,15 +101,14 @@ namespace PokerDefense.Tests
         public void 스냅샷은_현재_교체_조건을_검사한다()
         {
             var round = new RoundContext(42);
+            Assert.IsNull(round.CaptureOdds(1, new[] { 0 })); // 손패를 뽑기 전
             round.Draw();
-            Assert.IsNull(round.CaptureOdds(1, HandOddsSource.Assist, new[] { 0 }));
-            Assert.IsNull(round.CaptureOdds(1, HandOddsSource.Exchange, new[] { 5 }));
+            Assert.IsNull(round.CaptureOdds(1, new[] { 5 })); // 범위 밖 자리
             round.Exchange(new[] { 0 });
-            Assert.IsNull(round.CaptureOdds(1, HandOddsSource.Exchange, new[] { 0 }));
-            Assert.IsNotNull(round.CaptureOdds(1, HandOddsSource.Assist, new[] { 0 }));
-            round.TryRevealCandidates(0);
-            Assert.IsNull(round.CaptureOdds(2, HandOddsSource.Exchange, new[] { 1 }));
-            Assert.IsNull(round.CaptureOdds(2, HandOddsSource.Assist, new[] { 0 }));
+            Assert.IsNull(round.CaptureOdds(1, new[] { 0 })); // 잠긴 자리
+            Assert.IsNotNull(round.CaptureOdds(1, new[] { 1 }));
+            round.FinishExchange();
+            Assert.IsNull(round.CaptureOdds(2, new[] { 1 })); // 교체 단계가 끝남
         }
 
         [UnityTest]
@@ -303,26 +302,23 @@ namespace PokerDefense.Tests
             try
             {
                 controller.StartRound();
-                controller.RequestOdds(HandOddsSource.Exchange, new[] { 0, 1, 2 });
+                controller.RequestOdds(new[] { 0, 1, 2 });
                 controller.StartRound();
                 Assert.AreEqual(HandOddsState.Idle, controller.OddsState);
                 Assert.IsNull(controller.Odds);
-                controller.RequestOdds(HandOddsSource.Exchange, new[] { 0 });
+                controller.RequestOdds(new[] { 0 });
                 controller.enabled = false;
                 disable.Invoke(controller, null);
                 Assert.AreEqual(HandOddsState.Idle, controller.OddsState);
                 controller.enabled = true;
                 enable.Invoke(controller, null);
-                controller.RequestOdds(HandOddsSource.Exchange, new[] { 1 });
+                controller.RequestOdds(new[] { 1 });
                 yield return Until(() =>
                 {
                     update.Invoke(controller, null);
                     return controller.OddsState == HandOddsState.Ready;
                 });
                 CollectionAssert.AreEqual(controller.FindExchangeOdds(new[] { 1 }), controller.Odds);
-                controller.SetAssistOddsActive(true);
-                controller.RequestOdds(HandOddsSource.Exchange, new[] { 2 });
-                Assert.AreEqual(HandOddsState.Idle, controller.OddsState);
             }
             finally
             {
@@ -334,7 +330,7 @@ namespace PokerDefense.Tests
         static HandOddsRequest Request(int version)
         {
             var hand = new Deck(17).DrawUpTo(5);
-            return new HandOddsRequest(version, HandOddsSource.Exchange, hand, Deck.BuildCards(hand), new[] { 0, 1, 2 });
+            return new HandOddsRequest(version, hand, Deck.BuildCards(hand), new[] { 0, 1, 2 });
         }
 
         static List<HandOddsEntry> Result(int count)

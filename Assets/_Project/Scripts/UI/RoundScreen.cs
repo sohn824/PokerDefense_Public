@@ -10,7 +10,7 @@ namespace PokerDefense.UI
     /**
      * RoundScreen
      *
-     * 손패 교체 단계 화면 - 손패 5장, 족보·유닛 미리보기, 일반 교체·확정 버튼
+     * 손패 교체 단계 화면 - 손패 5장, 족보·유닛 미리보기, 교체·확정 버튼
      * RoundController 이벤트를 받아 갱신하고, 입력은 RoundController 메서드로만 넘김
      * 손패 크기가 상수 5라 카드 칸을 씬에 고정해 두고 생성하지 않음
      */
@@ -59,12 +59,11 @@ namespace PokerDefense.UI
             controller.HandChanged += ShowHand;
             controller.Evaluated += ShowResult;
             controller.OddsChanged += Refresh;
-            controller.AssistanceChanged += Refresh;
         }
 
         void OnDisable()
         {
-            controller.CancelOdds(HandOddsSource.Exchange);
+            controller.CancelOdds();
             goalPanel.SetActive(false);
         }
 
@@ -83,7 +82,6 @@ namespace PokerDefense.UI
             controller.HandChanged -= ShowHand;
             controller.Evaluated -= ShowResult;
             controller.OddsChanged -= Refresh;
-            controller.AssistanceChanged -= Refresh;
         }
 
         // 페이즈 전환 반영 - 새 교체 단계에서 결과 문구를 비우고 딜 사운드 재생
@@ -233,13 +231,13 @@ namespace PokerDefense.UI
             confirmButton.interactable = exchanging;
 
             exchangeButton.interactable = exchanging && picked > 0;
-            exchangeLabel.text = picked > 0 ? $"일반 교체\n<size=30>선택한 {picked}장 바꾸기</size>"
-                : controller.ExchangeableCount == 0 ? "일반 교체\n<size=30>교체할 카드 없음</size>"
-                : "일반 교체\n<size=30>손패에서 카드 선택</size>";
+            exchangeLabel.text = picked > 0 ? $"교체\n<size=30>선택한 {picked}장 바꾸기</size>"
+                : controller.ExchangeableCount == 0 ? "교체\n<size=30>교체할 카드 없음</size>"
+                : "교체\n<size=30>손패에서 카드 선택</size>";
 
             if (exchanging == false)
             {
-                controller.CancelOdds(HandOddsSource.Exchange);
+                controller.CancelOdds();
                 confirmLabel.text = "손패 확정";
                 return;
             }
@@ -286,16 +284,15 @@ namespace PokerDefense.UI
             categoryLabel.text = HandCategoryNames.Of(preview.Category);
             confirmLabel.text = "손패 확정\n<size=30>유닛 소환</size>";
             statusLabel.text = picked > 0 ? $"선택한 {picked}장을 새 카드로 바꿉니다"
-                : $"확정하면 {unit.DisplayName} 소환 · 일반 교체 가능 {controller.ExchangeableCount}장";
+                : $"확정하면 {unit.DisplayName} 소환 · 교체 가능 {controller.ExchangeableCount}장";
 
             // 카드를 골랐을 때만 그 교체의 확률을 보여줌 (고르기 전에 족보를 추천하지는 않음)
-            bool showOdds = picked > 0 && picked <= HandOdds.MaxSlots
-                && controller.IsAssistOddsActive == false && controller.IsChoosingCandidate == false;
+            bool showOdds = picked > 0 && picked <= HandOdds.MaxSlots;
             goalPanel.SetActive(showOdds);
 
             if (showOdds)
             {
-                controller.RequestOdds(HandOddsSource.Exchange, SelectedIndices());
+                controller.RequestOdds(SelectedIndices());
                 oddsButton.interactable = controller.OddsState == HandOddsState.Ready;
                 goalLabel.text = $"선택한 {picked}장 교체 시\n" + (controller.OddsState == HandOddsState.Ready ? HandOddsText.Summary(controller.Odds, preview.Category)
                     : controller.OddsState == HandOddsState.Failed ? "확률을 계산하지 못했습니다. 교체는 가능합니다."
@@ -303,13 +300,13 @@ namespace PokerDefense.UI
             }
             else
             {
-                controller.CancelOdds(HandOddsSource.Exchange);
+                controller.CancelOdds();
             }
         }
 
         void OpenOdds()
         {
-            oddsScreen.Open($"선택한 {SelectedIndices().Count}장 교체 시", false);
+            oddsScreen.Open($"선택한 {SelectedIndices().Count}장 교체 시");
         }
 
         List<int> SelectedIndices()

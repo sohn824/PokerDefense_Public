@@ -17,7 +17,7 @@ namespace PokerDefense.EditorTools
      * Game 씬을 연 상태에서 StartRun으로 시작함
      * 예 - StartRun("greedy", "run1", "Artifacts/Balance/run1.csv", 10f)
      * 전략 - no_exchange : 교체하지 않음, 나머지 문자열은 모두 greedy
-     * greedy - 페어·같은 무늬를 남기고 교체한 뒤 족보가 가장 높아지는 후보를 고름
+     * greedy - 페어·같은 무늬를 남기고 나머지를 교체함
      *
      * 배속은 GameSession.SetSpeed로만 올림
      * combat.Tick을 직접 부르면 CombatController와 순서가 어긋나 결과가 빠질 수 있음
@@ -254,7 +254,7 @@ namespace PokerDefense.EditorTools
         }
 
         // 받은 손패를 전략에 따라 교체하고 확정해 이번 손패를 결정함
-        // 교체 -> 선택 교체 -> 손패 확정 순으로 처리
+        // 교체 -> 손패 확정 순으로 처리
         // (전략이 no_exchange일 경우 교체 없이 바로 확정함)
         static void DoHandDecision()
         {
@@ -265,16 +265,6 @@ namespace PokerDefense.EditorTools
             if (exchange.Count > 0)
             {
                 round.ExchangeCards(exchange);
-            }
-
-            if (strategy != "no_exchange" && exchange.Count > 0 && round.RevealCandidates(exchange[0]))
-            {
-                int best = 0;
-                for (int i = 1; i < round.Candidates.Count; i++)
-                {
-                    if (HandRarity.RankOf(round.PreviewCandidate(i).Category) > HandRarity.RankOf(round.PreviewCandidate(best).Category)) best = i;
-                }
-                round.ChooseCandidate(best);
             }
 
             round.ConfirmHand();

@@ -7,7 +7,7 @@ namespace PokerDefense.UI
     /**
      * HandOddsText
      *
-     * 교체 확률을 문구로 바꾸는 함수 모음 (RoundScreen·AssistScreen·HandOddsScreen이 함께 씀)
+     * 교체 확률을 문구로 바꾸는 함수 모음 (RoundScreen·HandOddsScreen이 함께 씀)
      */
     public static class HandOddsText
     {

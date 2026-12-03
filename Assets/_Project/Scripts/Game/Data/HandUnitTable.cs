@@ -11,7 +11,7 @@ namespace PokerDefense.Game
      *
      * 쓰는 곳
      * PlacementController - 족보 소환 유닛과 두 재료에 맞는 조합 레시피를 찾음
-     * RoundScreen·AssistScreen - 손패를 맞추는 동안 소환될 유닛을 미리 보여줌
+     * RoundScreen - 손패를 맞추는 동안 소환될 유닛을 미리 보여줌
      * HandCheatWindow(에디터) - 치트 창에 족보별로 소환될 유닛을 보여줌
      *
      * 족보와 유닛을 코드가 아니라 표로 연결해, 코드 수정 없이 밸런스를 바꿀 수 있음

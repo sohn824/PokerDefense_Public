@@ -16,7 +16,7 @@ namespace PokerDefense.Game
     [Serializable]
     public sealed class RunSaveData
     {
-        public const int FormatVersion = 1;
+        public const int FormatVersion = 2;
 
         public int version = FormatVersion;
         public string ruleset = RunResult.CurrentRuleset;
@@ -76,7 +76,6 @@ namespace PokerDefense.Game
     {
         public int type;
         public int[] indices = Array.Empty<int>();
-        public int index = -1;
 
         public static RoundActionData From(RoundAction action)
         {
@@ -87,11 +86,11 @@ namespace PokerDefense.Game
                 copy[i] = action.Indices[i];
             }
 
-            return new RoundActionData { type = (int)action.Type, indices = copy, index = action.Index };
+            return new RoundActionData { type = (int)action.Type, indices = copy };
         }
 
         // 저장한 값을 RoundAction으로 되돌림
-        // 알 수 없는 종류면 예외 (자리·후보 번호가 맞는지는 RoundContext.Replay가 확인함)
+        // 알 수 없는 종류면 예외 (자리 번호가 맞는지는 RoundContext.Replay가 확인함)
         public RoundAction ToAction()
         {
             switch ((RoundActionType)type)
@@ -102,10 +101,6 @@ namespace PokerDefense.Game
                     return RoundAction.Of((RoundActionType)type);
                 case RoundActionType.Exchange:
                     return RoundAction.Exchange(indices ?? Array.Empty<int>());
-                case RoundActionType.RevealCandidates:
-                    return RoundAction.RevealCandidates(index);
-                case RoundActionType.ChooseCandidate:
-                    return RoundAction.ChooseCandidate(index);
                 default:
                     throw new InvalidOperationException($"알 수 없는 행동 종류: {type}");
             }
