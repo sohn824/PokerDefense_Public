@@ -379,12 +379,7 @@ namespace PokerDefense.Editor
             Set(menu, "effects", Slider("Effects", options, "효과음", -40f));
             RectTransform mute = Rect("Mute", options, new Vector2(0f, -220f), new Vector2(700f, 95f));
             Toggle toggle = mute.gameObject.AddComponent<Toggle>();
-            Image box = Rect("Box", mute, new Vector2(-270f, 0f), new Vector2(65f, 65f)).gameObject.AddComponent<Image>();
-            box.color = UiStyle.ButtonSecondary;
-            Image mark = Rect("Mark", box.transform, Vector2.zero, new Vector2(42f, 42f)).gameObject.AddComponent<Image>();
-            mark.color = UiStyle.Accent;
-            toggle.targetGraphic = box;
-            toggle.graphic = mark;
+            StyleMute(toggle);
             Label("Label", mute, "전체 음소거", new Vector2(50f, 0f), new Vector2(500f, 80f), UiStyle.ActionSize);
             Set(menu, "mute", toggle);
             Set(menu, "volumeLabel", Label("Volumes", options, "", new Vector2(0f, -340f), new Vector2(800f, 70f), UiStyle.CaptionSize));
@@ -481,16 +476,9 @@ namespace PokerDefense.Editor
         {
             Label(name + "Label", parent, text, new Vector2(0f, y + 40f), new Vector2(720f, 70f), UiStyle.BodySize);
             RectTransform rt = Rect(name, parent, new Vector2(0f, y - 35f), new Vector2(700f, 65f));
-            Image background = rt.gameObject.AddComponent<Image>();
-            background.color = UiStyle.ButtonSecondary;
+            rt.gameObject.AddComponent<Image>();
             Slider slider = rt.gameObject.AddComponent<Slider>();
-            RectTransform area = Rect("HandleArea", rt, Vector2.zero, new Vector2(-48f, 0f));
-            area.anchorMin = Vector2.zero;
-            area.anchorMax = Vector2.one;
-            Image handle = Rect("Handle", area, Vector2.zero, new Vector2(48f, 65f)).gameObject.AddComponent<Image>();
-            handle.color = UiStyle.Accent;
-            slider.handleRect = handle.rectTransform;
-            slider.targetGraphic = handle;
+            StyleSlider(slider);
             slider.value = 1f;
             return slider;
         }
