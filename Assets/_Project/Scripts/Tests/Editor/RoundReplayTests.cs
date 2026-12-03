@@ -70,6 +70,43 @@ namespace PokerDefense.Tests
         }
 
         [Test]
+        public void 조커는_한_손패에_한_장만_잠기지_않은_자리에_넣는다()
+        {
+            var round = new RoundContext(7);
+            round.Draw();
+            round.Exchange(new[] { 0 });
+
+            Assert.IsFalse(round.CanPlaceJoker(0), "교체해서 잠긴 자리");
+            Assert.Throws<InvalidOperationException>(() => round.PlaceJoker(0));
+
+            round.PlaceJoker(3);
+
+            Assert.IsTrue(round.Hand[3].IsJoker);
+            Assert.IsTrue(round.IsLocked(3), "조커 자리는 잠긴다");
+            Assert.AreEqual(3, round.JokerIndex);
+            Assert.IsFalse(round.CanPlaceJoker(1), "한 손패에 1장만");
+            Assert.AreEqual(1, round.UsedExchanges, "조커는 교체 장수에 들지 않는다");
+
+            round.FinishExchange();
+            Assert.IsTrue(round.Evaluate().KeyCards.Count > 0);
+        }
+
+        [Test]
+        public void 조커_미리보기는_손패를_바꾸지_않고_넣은_뒤와_같은_족보를_준다()
+        {
+            var round = new RoundContext(11);
+            round.Draw();
+            Card[] before = round.Hand.ToArray();
+
+            HandCategory preview = round.PreviewJoker(2).Category;
+
+            CollectionAssert.AreEqual(before, round.Hand);
+            round.PlaceJoker(2);
+            round.FinishExchange();
+            Assert.AreEqual(preview, round.Evaluate().Category);
+        }
+
+        [Test]
         public void 손패를_강제로_바꾸면_다시_실행할_수_없는_라운드가_된다()
         {
             var round = new RoundContext(7);
@@ -93,7 +130,7 @@ namespace PokerDefense.Tests
                     return;
                 }
 
-                switch (random.Next(4))
+                switch (random.Next(5))
                 {
                     case 0:
                         return;
@@ -101,6 +138,13 @@ namespace PokerDefense.Tests
                     case 2:
                         List<int> unlocked = Enumerable.Range(0, RoundContext.HandSize).Where(i => round.IsLocked(i) == false).ToList();
                         round.Exchange(unlocked.Where(_ => random.Next(2) == 0).ToList());
+                        break;
+                    case 3:
+                        List<int> open = Enumerable.Range(0, RoundContext.HandSize).Where(round.CanPlaceJoker).ToList();
+                        if (open.Count > 0)
+                        {
+                            round.PlaceJoker(open[random.Next(open.Count)]);
+                        }
                         break;
                     default:
                         round.FinishExchange();
@@ -116,6 +160,7 @@ namespace PokerDefense.Tests
             CollectionAssert.AreEqual(expected.Hand, actual.Hand, message);
             Assert.AreEqual(expected.UsedExchanges, actual.UsedExchanges, message);
             Assert.AreEqual(expected.Actions.Count, actual.Actions.Count, message);
+            Assert.AreEqual(expected.JokerIndex, actual.JokerIndex, message);
 
             for (int i = 0; i < RoundContext.HandSize; i++)
             {

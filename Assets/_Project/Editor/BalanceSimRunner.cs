@@ -18,6 +18,7 @@ namespace PokerDefense.EditorTools
      * 예 - StartRun("greedy", "run1", "Artifacts/Balance/run1.csv", 10f)
      * 전략 - no_exchange : 교체하지 않음, 나머지 문자열은 모두 greedy
      * greedy - 페어·같은 무늬를 남기고 나머지를 교체함
+     * 조커 - 두 전략 모두 교체 뒤 스트레이트 이상이 될 때만 넣음 (2장 이상 들고 있으면 트리플 이상에도 넣음)
      *
      * 배속은 GameSession.SetSpeed로만 올림
      * combat.Tick을 직접 부르면 CombatController와 순서가 어긋나 결과가 빠질 수 있음
@@ -166,17 +167,6 @@ namespace PokerDefense.EditorTools
                 return;
             }
 
-            if (stageCtrl.Stage.Jokers > 0)
-            {
-                int jokerTarget = BestJokerTarget();
-
-                if (jokerTarget >= 0)
-                {
-                    placement.TryUseJoker(jokerTarget);
-                    return;
-                }
-            }
-
             // 전투는 CombatController가 알아서 진행하므로 시작만 함
             if (combat.CanStart)
             {
@@ -227,34 +217,8 @@ namespace PokerDefense.EditorTools
             }
         }
 
-        // 승급권을 쓸 수 있는 칸 중 DPS가 가장 높은 유닛을 고름
-        static int BestJokerTarget()
-        {
-            GridBoard board = placement.Board;
-            int best = -1;
-            float bestDps = -1f;
-
-            for (int i = 0; i < GridBoard.SlotCount; i++)
-            {
-                if (placement.CanUseJokerOn(i) == false)
-                {
-                    continue;
-                }
-
-                float dps = board[i].AttackPower * board[i].AttacksPerSecond;
-
-                if (dps > bestDps)
-                {
-                    bestDps = dps;
-                    best = i;
-                }
-            }
-
-            return best;
-        }
-
         // 받은 손패를 전략에 따라 교체하고 확정해 이번 손패를 결정함
-        // 교체 -> 손패 확정 순으로 처리
+        // 교체 -> 조커 넣기 -> 손패 확정 순으로 처리
         // (전략이 no_exchange일 경우 교체 없이 바로 확정함)
         static void DoHandDecision()
         {
@@ -267,7 +231,43 @@ namespace PokerDefense.EditorTools
                 round.ExchangeCards(exchange);
             }
 
+            TryPlaceJoker();
             round.ConfirmHand();
+        }
+
+        // 조커를 넣으면 가장 희귀한 족보가 되는 자리를 찾아, 기준 이상이면 넣음
+        // 기준 - 스트레이트 이상, 2장 이상 들고 있으면 트리플 이상 (조커를 쌓아 두기만 하지 않도록 조금 일찍 씀)
+        static void TryPlaceJoker()
+        {
+            int held = stageCtrl.Stage.Jokers;
+            if (held == 0)
+            {
+                return;
+            }
+
+            int best = -1;
+            int bestRank = HandRarity.RankOf(HandEvaluator.CategoryOf(round.Hand));
+
+            for (int i = 0; i < RoundContext.HandSize; i++)
+            {
+                if (round.CanPlaceJoker(i) == false)
+                {
+                    continue;
+                }
+
+                int rank = HandRarity.RankOf(round.PreviewJoker(i).Category);
+                if (rank > bestRank)
+                {
+                    best = i;
+                    bestRank = rank;
+                }
+            }
+
+            HandCategory needed = held >= 2 ? HandCategory.ThreeOfAKind : HandCategory.Straight;
+            if (best >= 0 && bestRank >= HandRarity.RankOf(needed))
+            {
+                round.PlaceJoker(best);
+            }
         }
 
         // 다섯 장이 모두 족보를 이루므로 한 장이라도 바꾸면 깨지는 족보

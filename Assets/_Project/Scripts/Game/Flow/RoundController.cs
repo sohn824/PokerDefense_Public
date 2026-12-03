@@ -13,9 +13,13 @@ namespace PokerDefense.Game
      * 화면(RoundScreen·HandOddsScreen)은 이 클래스의 이벤트를 받아 갱신되고,
      * 버튼 입력은 이 클래스의 메서드를 불러 전달함
      * 반대로 이 클래스는 UI 쪽을 참조하지 않음 (UI를 바꿔도 이 클래스는 고칠 필요 없음)
+     * 조커 넣기는 보유 조커(StageController)를 1장 쓰고 손패 한 자리를 조커로 바꿈
      */
     public sealed class RoundController : MonoBehaviour
     {
+        // 보유 조커 수를 가진 곳 (조커 넣기에서 1장 씀)
+        [SerializeField] StageController stage;
+
         // 라운드마다 덱 시드를 뽑는 난수
         readonly System.Random seedSource = new System.Random();
 
@@ -34,6 +38,8 @@ namespace PokerDefense.Game
         public event Action<HandResult> Evaluated;
         // 확률 결과(또는 실패)가 나왔을 때 발생하는 이벤트
         public event Action OddsChanged;
+        // 조커를 넣었을 때 발생하는 이벤트 (인자: 넣은 자리, RunJournal이 구독, 손패 갱신은 HandChanged로 따로 옴)
+        public event Action<int> JokerPlaced;
 
         // 지금 확률 계산 상태 (Worker가 아직 없으면 Idle)
         public HandOddsState OddsState => oddsWorker?.State ?? HandOddsState.Idle;
@@ -58,6 +64,18 @@ namespace PokerDefense.Game
 
         // index 자리가 일반 교체로 이미 바뀌어 잠겼는지
         public bool IsLocked(int index) => round.IsLocked(index);
+
+        // 이번 손패에 조커를 넣었는지
+        public bool HasJoker => round != null && round.HasJoker;
+
+        // index 자리가 조커인지
+        public bool IsJoker(int index) => round != null && round.JokerIndex == index;
+
+        // 보유 조커가 있고 index 자리에 조커를 넣을 수 있는지
+        public bool CanPlaceJoker(int index) => round != null && stage.Stage.Jokers > 0 && round.CanPlaceJoker(index);
+
+        // index 자리에 조커를 넣었을 때의 족보 (확인 창 표시용, 넣을 수 없는 자리면 예외)
+        public HandResult PreviewJoker(int index) => round.PreviewJoker(index);
 
         // 아직 일반 교체할 수 있는(잠기지 않은) 자리 수
         public int ExchangeableCount => round.ExchangeableCount;
@@ -169,6 +187,22 @@ namespace PokerDefense.Game
             InvalidateOdds();
 
             HandChanged?.Invoke(round.Hand);
+        }
+
+        // 보유 조커 1장을 써서 index 자리를 조커로 바꿈 (넣을 수 없거나 일시정지 중이면 false)
+        // 조커는 넣는 순간 소모되고 되돌릴 수 없음
+        public bool PlaceJoker(int index)
+        {
+            if (GameSession.IsPaused || CanPlaceJoker(index) == false || stage.TryUseJoker() == false)
+            {
+                return false;
+            }
+            round.PlaceJoker(index);
+            InvalidateOdds();
+
+            JokerPlaced?.Invoke(index);
+            HandChanged?.Invoke(round.Hand);
+            return true;
         }
 
         // 교체를 끝내고 족보 확정 (FinishExchange·Evaluate를 한 번에 실행 -> Place 단계)

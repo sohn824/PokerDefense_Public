@@ -13,9 +13,6 @@ namespace PokerDefense.Game
      */
     public enum BoardAction
     {
-        // 승급권(Joker)으로 성급을 올림
-        JokerUsed,
-
         // 유닛을 빈 칸으로 옮김
         Moved,
 
@@ -38,7 +35,7 @@ namespace PokerDefense.Game
      * 1. 족보 확정 -> 그 족보의 ★1 유닛을 Pending에 둠
      * 2. Pending 처리 - 배치·머지(TryPlace), 교체(TryReplacePending), 포기(TryDiscardPending)
      * Pending이 비어야 전투를 시작할 수 있음
-     * 3. 배치 후 조정 - 머지(TryMergeSlots), 이동(TryMoveSlot), 교환(TrySwapSlots), 승급권(TryUseJoker), 퇴장(TryRetireSlot)
+     * 3. 배치 후 조정 - 머지(TryMergeSlots), 이동(TryMoveSlot), 교환(TrySwapSlots), 퇴장(TryRetireSlot)
      * 4. 이종 조합(TryCombineSlots) - 준비 상태와 확인 창의 재료를 재검사한 뒤 결과 유닛으로 바꿈
      */
     public sealed class PlacementController : MonoBehaviour
@@ -65,9 +62,7 @@ namespace PokerDefense.Game
         // 구독 - BoardScreen, ActionBarController
         public event Action BoardChanged;
 
-        // 승급권 사용·이동·자리 교환·퇴장·소환 포기가 성공했을 때 발생 (인자: 조작 종류)
-        // 승급권을 쓰면 이 이벤트 뒤에 Placed도 발생함
-        // 이때 Placed는 결과 값이 Merged라 일반 머지와 구분되지 않음
+        // 이동·자리 교환·퇴장·소환 포기가 성공했을 때 발생 (인자: 조작 종류)
         // 구독 - RunJournal
         public event Action<BoardAction> BoardActed;
 
@@ -118,10 +113,6 @@ namespace PokerDefense.Game
             BoardChanged?.Invoke();
             PendingChanged?.Invoke(Pending);
         }
-
-        // index 유닛에 승급권(Joker)을 쓸 수 있는지
-        public bool CanUseJokerOn(int index)
-            => stage.Stage.Jokers > 0 && board[index] != null && board[index].IsMaxStar == false;
 
         // Pending을 index 슬롯에 배치하거나 머지
         // Pending이 없거나, 그 칸에 합칠 수 없는 유닛(다른 종류·다른 성급·★3)이 있으면 실패
@@ -194,28 +185,6 @@ namespace PokerDefense.Game
             if (!board.TryCombine(from, to, expectedFrom, expectedTo, recipe)) return false;
             stage.Stats.RecordUnit(board[to]);
             Placed?.Invoke(to, PlacementResult.Combined);
-            return true;
-        }
-
-        // 승급권(Joker) 1장을 써서 index 유닛의 성급을 짝 없이 1 올림
-        // 승급권이 없거나, 빈 칸이거나, ★3이면 실패
-        // BoardActed에 JokerUsed로 알린 뒤 Placed에도 Merged로 알림 (UI는 머지와 같은 연출을 씀)
-        public bool TryUseJoker(int index)
-        {
-            if (CanUseJokerOn(index) == false)
-            {
-                return false;
-            }
-
-            if (stage.TryUseJoker() == false)
-            {
-                return false;
-            }
-
-            board.TryPromoteAt(index);
-            stage.Stats.RecordUnit(board[index]);
-            BoardActed?.Invoke(BoardAction.JokerUsed);
-            Placed?.Invoke(index, PlacementResult.Merged);
             return true;
         }
 

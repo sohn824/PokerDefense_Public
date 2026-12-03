@@ -17,7 +17,7 @@ namespace PokerDefense.UI
      * 적 - 적 목록에 맞춰 몸통·체력 바·보스 Aura를 만들고 지움
      * 이펙트 - 타격·관통 궤적·Splash 폭발을 Pool에서 꺼내 그림
      * 효과음 - 발사·착탄·처치음
-     * 라벨 - 라이프·승급권·라운드·남은 시간·적 수·전투 결과
+     * 라벨 - 라이프·조커·라운드·남은 시간·적 수·전투 결과
      * 연출 - 라이프 깎이는 연출, 적 경로 Flow 연출
      */
     public sealed class CombatScreen : MonoBehaviour
@@ -468,7 +468,7 @@ namespace PokerDefense.UI
             if (outcome == CombatOutcome.Cleared)
             {
                 lastOutcome = controller.LatestCombatContext.Wave.JokerReward > 0
-                    ? "웨이브 클리어 - 승급권 획득"
+                    ? "웨이브 클리어 - 조커 카드 획득"
                     : "웨이브 클리어";
             }
             else
@@ -1099,7 +1099,7 @@ namespace PokerDefense.UI
 
             if (hasJoker)
             {
-                jokerLabel.text = $"<color=#C9A3FF>★</color> {stage.Jokers}";
+                jokerLabel.text = $"<color=#C9A3FF>조커</color> {stage.Jokers}";
             }
 
             if (stage.IsGameOver)

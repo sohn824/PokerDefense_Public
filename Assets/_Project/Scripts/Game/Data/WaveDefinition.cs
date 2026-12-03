@@ -37,7 +37,7 @@ namespace PokerDefense.Game
         // 제한시간(초)
         [SerializeField] float timeLimit = 30f;
 
-        [Tooltip("이 웨이브를 클리어하면 받는 승급권(Joker) 수")]
+        [Tooltip("이 웨이브를 클리어하면 받는 조커 카드 수")]
         [SerializeField] int jokerReward;
 
         // 이 웨이브의 SpawnEntry 목록

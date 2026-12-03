@@ -10,7 +10,8 @@ namespace PokerDefense.UI
     /**
      * RoundScreen
      *
-     * 손패 교체 단계 화면 - 손패 5장, 족보·유닛 미리보기, 교체·확정 버튼
+     * 손패 교체 단계 화면 - 손패 5장, 족보·유닛 미리보기, 조커·교체·확정 버튼
+     * 조커 넣기 - 카드 1장을 고르고 조커 버튼을 누르면 확인 창에 그 자리의 결과를 보여준 뒤 넣음
      * RoundController 이벤트를 받아 갱신하고, 입력은 RoundController 메서드로만 넘김
      * 손패 크기가 상수 5라 카드 칸을 씬에 고정해 두고 생성하지 않음
      */
@@ -34,6 +35,10 @@ namespace PokerDefense.UI
         [SerializeField] TMP_Text exchangeLabel;
         [SerializeField] Button confirmButton;
         [SerializeField] TMP_Text confirmLabel;
+        [SerializeField] StageController stage;
+        [SerializeField] Button jokerButton;
+        [SerializeField] TMP_Text jokerLabel;
+        [SerializeField] BoardDecisionScreen decision;
 
         RoundPhase phase;
 
@@ -52,6 +57,7 @@ namespace PokerDefense.UI
             }
 
             exchangeButton.onClick.AddListener(OnExchange);
+            jokerButton.onClick.AddListener(OnJoker);
             oddsButton.onClick.AddListener(OpenOdds);
             confirmButton.onClick.AddListener(controller.ConfirmHand);
 
@@ -59,6 +65,7 @@ namespace PokerDefense.UI
             controller.HandChanged += ShowHand;
             controller.Evaluated += ShowResult;
             controller.OddsChanged += Refresh;
+            stage.Changed += Refresh;
         }
 
         void OnDisable()
@@ -82,6 +89,7 @@ namespace PokerDefense.UI
             controller.HandChanged -= ShowHand;
             controller.Evaluated -= ShowResult;
             controller.OddsChanged -= Refresh;
+            stage.Changed -= Refresh;
         }
 
         // 페이즈 전환 반영 - 새 교체 단계에서 결과 문구를 비우고 딜 사운드 재생
@@ -192,6 +200,30 @@ namespace PokerDefense.UI
             AudioManager.Instance?.Play(AudioManager.Sfx.Exchange);
         }
 
+        // 고른 카드 1장 자리에 조커를 넣었을 때의 족보·유닛을 확인 창에 보여주고, 확인하면 넣음
+        void OnJoker()
+        {
+            List<int> indices = SelectedIndices();
+            if (indices.Count != 1 || controller.CanPlaceJoker(indices[0]) == false)
+            {
+                return;
+            }
+
+            int index = indices[0];
+            Card replaced = controller.Hand[index];
+            HandResult preview = controller.PreviewJoker(index);
+            UnitDefinition unit = unitTable.GetDefinition(preview.Category);
+            decision.Open($"{CardText.Of(replaced)} 자리에 조커를 넣을까요?\n↓\n{unit.DisplayName} 소환"
+                + $"\n\n조커 1장을 쓰고 되돌릴 수 없습니다.\n{CardText.Of(replaced)}는 버립니다.", () =>
+            {
+                // 창이 열린 사이 손패가 바뀌었으면 넣지 않음
+                if (controller.Phase == RoundPhase.Exchange && controller.Hand[index] == replaced && controller.PlaceJoker(index))
+                {
+                    AudioManager.Instance?.Play(AudioManager.Sfx.JokerPromote);
+                }
+            }, "조커 넣기 확인");
+        }
+
         // 카드 상태, 조작 가능 여부, 버튼 상태, 안내 문구를 현재 상태에 맞춤
         void Refresh()
         {
@@ -208,10 +240,15 @@ namespace PokerDefense.UI
                 CardView card = cardViews[i];
                 bool locked = controller.IsLocked(i);
 
-                // 교체 단계에서 아직 잠기지 않은 카드만 누를 수 있음
-                card.SetInteractable(exchanging && locked == false);
+                // 교체 단계에서 아직 잠기지 않은 카드만 누를 수 있음 (조커 자리는 CardView가 누르기를 막음)
+                bool joker = controller.IsJoker(i);
+                card.SetInteractable(exchanging && (locked == false || joker));
 
-                if (locked)
+                if (joker)
+                {
+                    card.SetState(CardView.CardState.Joker);
+                }
+                else if (locked)
                 {
                     card.SetState(CardView.CardState.Locked);
                 }
@@ -234,6 +271,7 @@ namespace PokerDefense.UI
             exchangeLabel.text = picked > 0 ? $"교체\n<size=30>선택한 {picked}장 바꾸기</size>"
                 : controller.ExchangeableCount == 0 ? "교체\n<size=30>교체할 카드 없음</size>"
                 : "교체\n<size=30>손패에서 카드 선택</size>";
+            RefreshJoker(exchanging, picked);
 
             if (exchanging == false)
             {
@@ -243,6 +281,17 @@ namespace PokerDefense.UI
             }
 
             ShowPreview(picked);
+        }
+
+        // 조커 버튼 - 카드를 1장만 골랐고 그 자리에 넣을 수 있을 때만 누를 수 있음
+        void RefreshJoker(bool exchanging, int picked)
+        {
+            int held = stage.Stage.Jokers;
+            bool ready = exchanging && picked == 1 && controller.CanPlaceJoker(SelectedIndices()[0]);
+            jokerButton.interactable = ready;
+            jokerLabel.text = controller.HasJoker ? "조커\n<size=30>이번 손패에 넣음</size>"
+                : ready ? $"조커 넣기\n<size=30>보유 {held}장</size>"
+                : $"조커\n<size=30>카드 1장 선택 · {held}장</size>";
         }
 
         // 지금 손패가 스트레이트 이상이면 그 족보를 이룬 키카드에 Foil 연출

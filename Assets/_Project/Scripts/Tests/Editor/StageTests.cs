@@ -11,7 +11,7 @@ namespace PokerDefense.Tests
      * StageTests
      *
      * 스테이지 규칙
-     * 라이프 피해 / 승급권(Joker) 획득·사용 / Run 통계
+     * 라이프 피해 / 조커 카드 획득·사용 / Run 통계
      */
     public class StageTests
     {
@@ -130,7 +130,7 @@ namespace PokerDefense.Tests
             Assert.AreEqual(13, survived.Life);
         }
 
-        // ---------- 승급권(Joker) ----------
+        // ---------- 조커 카드 ----------
 
         [Test]
         public void 보스_웨이브를_클리어해야_Joker를_받는다()
@@ -149,24 +149,19 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void Joker는_있을_때만_쓰고_짝_없이_최대_성급까지_올린다()
+        public void Joker는_있을_때만_쓰고_보상은_상한_없이_쌓인다()
         {
-            var stage = new StageContext(MakeStage(15, 5, MakeWave(1, 0)));
+            var stage = new StageContext(MakeStage(15, 5, MakeWave(1, 1), MakeWave(2, 1), MakeWave(3, 1), MakeWave(4, 0)));
             Assert.IsFalse(stage.TryUseJoker(), "Joker가 없으면 거부한다");
             Assert.AreEqual(0, stage.Jokers);
 
-            var board = new GridBoard();
-            board.TryPlace(4, new UnitInstance(MakeUnit("scout", 10f, 1f)));
+            stage.ApplyResult(CombatOutcome.Cleared, 0, 0);
+            stage.ApplyResult(CombatOutcome.Cleared, 0, 0);
+            stage.ApplyResult(CombatOutcome.Cleared, 0, 0);
+            Assert.AreEqual(3, stage.Jokers, "보유 상한이 없다");
 
-            Assert.IsTrue(board.TryPromoteAt(4));
-            Assert.AreEqual(2, board[4].Star);
-            Assert.AreEqual(20f, board[4].AttackPower);
-            Assert.AreEqual(1, board.OccupiedCount, "짝을 소모하지 않는다");
-
-            board.TryPromoteAt(4);
-            Assert.AreEqual(UnitDefinition.MaxStar, board[4].Star);
-            Assert.IsFalse(board.TryPromoteAt(4), "★3에는 쓸 수 없다");
-            Assert.IsFalse(board.TryPromoteAt(1), "빈 칸에는 쓸 수 없다");
+            Assert.IsTrue(stage.TryUseJoker());
+            Assert.AreEqual(2, stage.Jokers);
         }
 
         // ---------- Run 통계 ----------
@@ -237,7 +232,7 @@ namespace PokerDefense.Tests
             {
                 (0, 0, 0, "라이프 0"),
                 (21, 0, 0, "시작 라이프보다 많은 라이프"),
-                (10, -1, 0, "음수 승급권"),
+                (10, -1, 0, "음수 조커"),
                 (10, 0, 3, "모든 웨이브를 넘긴 번호"),
             };
 

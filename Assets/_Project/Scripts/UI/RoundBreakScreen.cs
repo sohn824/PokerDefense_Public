@@ -60,7 +60,7 @@ namespace PokerDefense.UI
 
             if (s.Cleared)
             {
-                line = s.JokerGained > 0 ? $"적 전멸 · 승급권 +{s.JokerGained}" : "적 전멸";
+                line = s.JokerGained > 0 ? $"적 전멸 · 조커 +{s.JokerGained}" : "적 전멸";
             }
             else
             {

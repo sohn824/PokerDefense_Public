@@ -30,11 +30,15 @@ namespace PokerDefense.UI
             Pick,
 
             // 이번 라운드에 이미 교체한 자리
-            Locked
+            Locked,
+
+            // 조커를 넣은 자리 (잠겼지만 흐리게 하지 않음)
+            Joker
         }
 
         static readonly Color RedSuit = new Color(0.80f, 0.15f, 0.15f);
         static readonly Color BlackSuit = new Color(0.12f, 0.12f, 0.14f);
+        static readonly Color JokerInk = new Color(0.45f, 0.22f, 0.72f);
 
         const float PickScale = 1.08f;
         const float LockedScale = 0.92f;
@@ -67,6 +71,9 @@ namespace PokerDefense.UI
 
         // 카드 바탕 이미지 (Foil 머티리얼을 씌우는 곳)
         Image face;
+
+        // 조커는 숫자·무늬 대신 카드 중앙에 전용 문양을 표시함
+        Image jokerIcon;
 
         Image badgeBg;
         TMP_Text badgeText;
@@ -137,11 +144,49 @@ namespace PokerDefense.UI
 
         public void Show(Card card)
         {
+            bool hasJokerArt = card.IsJoker && visuals != null && visuals.Joker != null;
+            if (hasJokerArt && jokerIcon == null)
+            {
+                BuildJokerIcon();
+            }
+            if (jokerIcon != null)
+            {
+                jokerIcon.enabled = hasJokerArt;
+                if (hasJokerArt) jokerIcon.sprite = visuals.Joker;
+            }
+
+            // 일반 카드로 돌아오면 숫자·무늬를 복구하고, 조커 아트가 없으면 글자로 대체함
+            rankLabel.enabled = hasJokerArt == false;
+            suitIcon.enabled = card.IsJoker == false;
+            if (card.IsJoker)
+            {
+                rankLabel.text = CardText.Of(card);
+                rankLabel.color = JokerInk;
+                return;
+            }
+
             rankLabel.text = CardText.RankOf(card.Rank);
 
             // 무늬는 이미지에 색이 들어 있지만 숫자는 텍스트라 무늬 색(빨강·검정)에 맞춰 글자색을 바꿈
             rankLabel.color = CardText.IsRed(card.Suit) ? RedSuit : BlackSuit;
             suitIcon.sprite = visuals.SuitOf(card.Suit);
+        }
+
+        // 공통 카드 프레임 안에 문양만 얹음 (클릭·선택 테두리·Burn 덮개는 기존 흐름을 따름)
+        void BuildJokerIcon()
+        {
+            GameObject go = new GameObject("JokerIcon", typeof(RectTransform));
+            RectTransform rect = (RectTransform)go.transform;
+            rect.SetParent(transform, false);
+            rect.anchorMin = new Vector2(0.1f, 0.16f);
+            rect.anchorMax = new Vector2(0.9f, 0.84f);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            rect.SetSiblingIndex(suitIcon.transform.GetSiblingIndex() + 1);
+
+            jokerIcon = go.AddComponent<Image>();
+            jokerIcon.preserveAspect = true;
+            jokerIcon.raycastTarget = false;
         }
 
         // 상태를 크기·투명도·테두리·배지 문구로 반영함
@@ -155,6 +200,9 @@ namespace PokerDefense.UI
             stateScale = up ? PickScale : locked ? LockedScale : 1f;
             ApplyScale();
             group.alpha = locked ? LockedAlpha : 1f;
+
+            // 조커 자리는 버튼 비활성 색으로 어두워지지 않게 버튼은 켜 두고 누르기만 막음
+            group.blocksRaycasts = next != CardState.Joker;
             selectionFrame.enabled = up;
 
             string badge = BadgeFor(next);

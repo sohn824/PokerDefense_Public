@@ -16,7 +16,7 @@ namespace PokerDefense.Game
     [Serializable]
     public sealed class RunSaveData
     {
-        public const int FormatVersion = 2;
+        public const int FormatVersion = 3;
 
         public int version = FormatVersion;
         public string ruleset = RunResult.CurrentRuleset;
@@ -101,6 +101,12 @@ namespace PokerDefense.Game
                     return RoundAction.Of((RoundActionType)type);
                 case RoundActionType.Exchange:
                     return RoundAction.Exchange(indices ?? Array.Empty<int>());
+                case RoundActionType.PlaceJoker:
+                    if (indices == null || indices.Length != 1)
+                    {
+                        throw new InvalidOperationException("조커 행동에는 자리가 하나 있어야 함");
+                    }
+                    return RoundAction.Joker(indices[0]);
                 default:
                     throw new InvalidOperationException($"알 수 없는 행동 종류: {type}");
             }

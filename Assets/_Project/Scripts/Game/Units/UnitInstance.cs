@@ -52,7 +52,7 @@ namespace PokerDefense.Game
         // 성급 1~3 (조합 전용은 저장 호환용으로 1을 쓰며 화면 표시·스탯 배수에 쓰지 않음)
         public int Star { get; }
 
-        // ★3 또는 조합 전용이면 true (더 머지하거나 승급권을 쓸 수 없음)
+        // ★3 또는 조합 전용이면 true (더 머지할 수 없음)
         public bool IsMaxStar => Definition.CombinationOnly || Star >= UnitDefinition.MaxStar;
 
         // 화면·로그용 등급 (조합 전용은 별 대신 전용 표기를 씀)

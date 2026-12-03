@@ -10,7 +10,7 @@ namespace PokerDefense.UI
      */
     public static class CardText
     {
-        public static string Of(Card card) => RankOf(card.Rank) + SuitOf(card.Suit);
+        public static string Of(Card card) => card.IsJoker ? "조커" : RankOf(card.Rank) + SuitOf(card.Suit);
 
         public static string RankOf(Rank rank) => rank switch
         {

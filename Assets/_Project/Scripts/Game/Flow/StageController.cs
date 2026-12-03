@@ -9,13 +9,13 @@ namespace PokerDefense.Game
      * StageController
      *
      * StageContext와 RunStats를 씬에서 들고 있음
-     * 승급권 사용과 전투 결과 반영은 여기를 거치고, 상태가 바뀌면 Changed 이벤트를 발생시켜 구독자에게 알림
+     * 조커 사용과 전투 결과 반영은 여기를 거치고, 상태가 바뀌면 Changed 이벤트를 발생시켜 구독자에게 알림
      */
     public sealed class StageController : MonoBehaviour
     {
         [SerializeField] StageDefinition definition;
 
-        // 라이프·승급권이 바뀌면 알림 (BoardScreen이 구독)
+        // 라이프·조커 수가 바뀌면 알림 (ActionBarController·RoundScreen·RunSaver가 구독)
         public event Action Changed;
 
         StageContext stage;
@@ -32,7 +32,7 @@ namespace PokerDefense.Game
         // Run 결과 기록 (최종 결과 화면·결과 전송이 읽음)
         public RunStats Stats { get; } = new RunStats();
 
-        // 승급권(Joker) 하나 사용 (남은 게 없으면 false)
+        // 조커 하나 사용 (남은 게 없으면 false, 호출부는 RoundController.PlaceJoker)
         public bool TryUseJoker()
         {
             if (Stage.TryUseJoker() == false)
@@ -44,7 +44,7 @@ namespace PokerDefense.Game
             return true;
         }
 
-        // 이어하기 - 라이프·승급권·웨이브와 결과 기록을 되돌림 (호출부는 RunSaver)
+        // 이어하기 - 라이프·조커·웨이브와 결과 기록을 되돌림 (호출부는 RunSaver)
         // 값이 범위 밖이면 아무것도 바꾸지 않고 예외
         public void Restore(int life, int jokers, int waveIndex, int summons, HandCategory? bestHand, UnitInstance bestUnit)
         {

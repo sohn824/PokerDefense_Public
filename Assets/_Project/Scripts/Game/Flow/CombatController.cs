@@ -12,7 +12,7 @@ namespace PokerDefense.Game
      *
      * 전투가 끝나면 결과를 StageController에 반영함
      * 시간 초과 - 라이프 감소
-     * 클리어 - 승급권 보상
+     * 클리어 - 조커 보상
      * 어느 쪽이든 다음 웨이브로 넘어감
      */
     public sealed class CombatController : MonoBehaviour

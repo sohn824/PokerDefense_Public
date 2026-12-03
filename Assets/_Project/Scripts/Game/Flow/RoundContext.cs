@@ -12,6 +12,10 @@ namespace PokerDefense.Game
      *
      * 일반 교체 - 고른 자리를 덱의 다음 카드로 바꾸고 그 자리를 잠금
      * 여러 번 나눠 바꿀 수 있지만 한 자리는 라운드당 한 번만 바꿀 수 있음
+ *
+ * 조커 넣기 - 잠기지 않은 자리 하나를 조커로 바꾸고 그 자리를 잠금 (손패당 1장)
+ * 밀려난 카드는 버리고 덱에서 새로 뽑지 않음
+ * 보유 조커 수는 StageContext가 가지므로 여기서는 세지 않음
      *
      * CaptureOdds() - 교체 확률 계산에 넘길 값을 복사해 HandOddsRequest로 만듦
      * 손패 - 지금 손패 5장
@@ -21,6 +25,7 @@ namespace PokerDefense.Game
      *
      * 예) 손패 A·B·C·D·E
      * 일반 교체로 A·D를 바꿈 -> A'·B·C·D'·E (A'·D' 자리는 잠김)
+ * 조커를 B에 넣음 -> A'·Jk·C·D'·E (Jk 자리도 잠김)
      * 손패 확정 -> 족보 판정
      *
      * Actions - 이번 라운드에서 성공한 행동을 순서대로 기록함 (실패한 행동은 남기지 않음)
@@ -34,7 +39,7 @@ namespace PokerDefense.Game
 
         readonly Deck deck; // 이번 라운드의 셔플된 52장 덱 (손패·일반 교체 모두 여기서 뽑음)
         readonly Card[] hand = new Card[HandSize]; // 5장 손패
-        readonly bool[] locked = new bool[HandSize]; // 일반 교체해서 잠긴 자리인지 여부
+        readonly bool[] locked = new bool[HandSize]; // 일반 교체나 조커 넣기로 잠긴 자리인지 여부
 
         // 교체한 총 장수
         int exchangedCount;
@@ -70,6 +75,7 @@ namespace PokerDefense.Game
                     case RoundActionType.Exchange: round.Exchange(action.Indices); break;
                     case RoundActionType.FinishExchange: round.FinishExchange(); break;
                     case RoundActionType.Evaluate: round.Evaluate(); break;
+                    case RoundActionType.PlaceJoker: round.PlaceJoker(action.Indices[0]); break;
                     default:
                         throw new ArgumentOutOfRangeException(nameof(actions), $"알 수 없는 행동: {action.Type}");
                 }
@@ -160,6 +166,25 @@ namespace PokerDefense.Game
 
         public bool IsLocked(int index) => locked[index];
 
+        // 조커를 넣은 자리 (없으면 -1)
+        public int JokerIndex { get; private set; } = -1;
+
+        public bool HasJoker => JokerIndex >= 0;
+
+        // index 자리에 조커를 넣을 수 있는지 (교체 단계, 이번 손패에 조커 없음, 잠기지 않은 자리)
+        public bool CanPlaceJoker(int index)
+            => Phase == RoundPhase.Exchange && HasJoker == false
+            && index >= 0 && index < HandSize && locked[index] == false;
+
+        // index 자리에 조커를 넣었을 때의 족보 (넣을 수 없으면 예외, 손패는 바꾸지 않음)
+        public HandResult PreviewJoker(int index)
+        {
+            RequireJokerSlot(index);
+            Card[] copy = (Card[])hand.Clone();
+            copy[index] = Card.Joker;
+            return HandEvaluator.Evaluate(copy);
+        }
+
         public int UsedExchanges => exchangedCount;
 
         // 아직 일반 교체할 수 있는(잠기지 않은) 자리 수
@@ -221,6 +246,17 @@ namespace PokerDefense.Game
 
             exchangedCount += indices.Count;
             actions.Add(RoundAction.Exchange(indices));
+        }
+
+        // index 자리를 조커로 바꾸고 잠금 (넣을 수 없는 자리면 예외)
+        public void PlaceJoker(int index)
+        {
+            RequireJokerSlot(index);
+
+            hand[index] = Card.Joker;
+            locked[index] = true;
+            JokerIndex = index;
+            actions.Add(RoundAction.Joker(index));
         }
 
         // Exchange Phase를 끝내고 Evaluate Phase로 넘김
@@ -294,6 +330,14 @@ namespace PokerDefense.Game
                         throw new ArgumentException($"같은 인덱스를 두 번 교체할 수 없습니다: {index}", nameof(indices));
                     }
                 }
+            }
+        }
+
+        void RequireJokerSlot(int index)
+        {
+            if (CanPlaceJoker(index) == false)
+            {
+                throw new InvalidOperationException($"조커를 넣을 수 없는 자리입니다: {index}");
             }
         }
 

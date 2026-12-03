@@ -5,8 +5,8 @@ namespace PokerDefense.Game
     /**
      * StageContext
      *
-     * 한 Run의 웨이브 진행(WaveIndex)과 라이프·승급권을 소유함
-     * Joker는 보스 보상 승급권의 내부 이름
+     * 한 Run의 웨이브 진행(WaveIndex)과 라이프·보유 조커 카드 수를 소유함
+     * 조커는 웨이브 클리어 보상으로 받고 손패에 넣어 씀 (넣는 동작은 RoundContext)
      * 손패와 교체 상태는 라운드마다 새로 만드는 RoundContext가 소유함
      */
     public sealed class StageContext
@@ -38,7 +38,7 @@ namespace PokerDefense.Game
         public bool IsCleared => IsAllWavesCleared && IsGameOver == false;
         public WaveDefinition CurrentWave => IsAllWavesCleared ? null : definition.Waves[WaveIndex];
 
-        // 시간 초과면 라이프를 깎고, 클리어면 승급권 보상을 줌 (어느 쪽이든 다음 웨이브로 넘어감)
+        // 시간 초과면 라이프를 깎고, 클리어면 조커 보상을 줌 (어느 쪽이든 다음 웨이브로 넘어감)
         // 깎는 라이프 - 처치하지 못한 적 수만큼 (상한 없음), 보스가 하나라도 남으면 남은 라이프 전부 (패배)
         public void ApplyResult(CombatOutcome outcome, int unresolvedEnemies, int unresolvedBosses)
         {
@@ -70,7 +70,7 @@ namespace PokerDefense.Game
             return true;
         }
 
-        // 이어하기 - 저장해 둔 라이프·승급권·웨이브 번호로 되돌림
+        // 이어하기 - 저장해 둔 라이프·조커·웨이브 번호로 되돌림
         // 끝난 Run(라이프 0, 모든 웨이브 클리어)은 저장하지 않으므로 그런 값이 오면 예외
         public void Restore(int life, int jokers, int waveIndex)
         {
@@ -80,7 +80,7 @@ namespace PokerDefense.Game
             }
             if (jokers < 0)
             {
-                throw new ArgumentOutOfRangeException(nameof(jokers), $"승급권은 0 이상이어야 함: {jokers}");
+                throw new ArgumentOutOfRangeException(nameof(jokers), $"조커는 0장 이상이어야 함: {jokers}");
             }
             if (waveIndex < 0 || waveIndex >= TotalWaves)
             {

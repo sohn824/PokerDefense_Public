@@ -26,7 +26,6 @@ namespace PokerDefense.UI
         const int NoSelection = -1;
 
         [SerializeField] PlacementController placement;
-        [SerializeField] StageController stage;
         [SerializeField] RoundController round;
         [SerializeField] Camera boardCamera;
         [SerializeField] UnitSlotView[] slots;
@@ -34,8 +33,6 @@ namespace PokerDefense.UI
         [SerializeField] Button sellButton;
         [SerializeField] TMP_Text sellLabel;
         [SerializeField] BoardDecisionScreen decision;
-        [SerializeField] Button jokerButton;
-        [SerializeField] TMP_Text jokerLabel;
 
         [Tooltip("고른 유닛·배치 대기 유닛을 초상화와 함께 보여주는 카드")]
         [SerializeField] UnitInfoCard unitCard;
@@ -58,10 +55,7 @@ namespace PokerDefense.UI
 
         LineRenderer rangeRing;
 
-        // 승급권(Joker)으로 성급을 올리는 중인지
-        bool usingJoker;
-
-        // ActionBarController가 퇴장·승급권 버튼 노출을 정할 때 참조
+        // ActionBarController가 퇴장 버튼 노출을 정할 때 참조
         public bool HasSelection => selected != NoSelection;
 
         void Awake()
@@ -72,7 +66,6 @@ namespace PokerDefense.UI
             }
 
             sellButton.onClick.AddListener(OnSell);
-            jokerButton.onClick.AddListener(OnUseJoker);
 
             BuildRangeRing();
 
@@ -80,9 +73,6 @@ namespace PokerDefense.UI
             placement.PendingChanged += OnPendingChanged;
             placement.Placed += OnPlaced;
             placement.BoardChanged += Refresh;
-
-            // StageController 이벤트 구독
-            stage.Changed += Refresh;
 
             // RoundController 이벤트 구독
             round.PhaseChanged += OnPhaseChanged;
@@ -159,7 +149,7 @@ namespace PokerDefense.UI
             Refresh();
         }
 
-        // 슬롯 내용이 배치·교체·칸끼리 머지·승급권·이종 조합으로 바뀌었을 때 호출
+        // 슬롯 내용이 배치·교체·칸끼리 머지·이종 조합으로 바뀌었을 때 호출
         // 결과에 맞는 효과음·연출을 발생시키고, 선택을 해제한 뒤 Refresh
         void OnPlaced(int index, PlacementResult result)
         {
@@ -172,14 +162,10 @@ namespace PokerDefense.UI
             }
             else if (result == PlacementResult.Merged)
             {
-                // 승급권 승급도 Merged로 들어오므로 먼저 구분해 승급 효과음을 내고, 일반 머지는 합쳐진 성급에 맞는 효과음 선택
+                // 합쳐진 성급에 맞는 효과음 선택
                 int star = placement.Board[index] != null ? placement.Board[index].Star : 2;
 
-                if (usingJoker)
-                {
-                    AudioManager.Instance?.Play(AudioManager.Sfx.JokerPromote);
-                }
-                else if (star >= 3)
+                if (star >= 3)
                 {
                     AudioManager.Instance?.Play(AudioManager.Sfx.MergeStar3);
                 }
@@ -188,7 +174,7 @@ namespace PokerDefense.UI
                     AudioManager.Instance?.Play(AudioManager.Sfx.MergeStar2);
                 }
 
-                // 일반 머지·승급권 모두 강해진 칸에 Sweep 연출
+                // 강해진 칸에 Sweep 연출
                 slots[index].PlaySweep();
             }
 
@@ -316,17 +302,6 @@ namespace PokerDefense.UI
             }
         }
 
-        // 고른 유닛에 승급권 사용 (usingJoker로 효과음 구분)
-        void OnUseJoker()
-        {
-            if (selected != NoSelection)
-            {
-                usingJoker = true;
-                placement.TryUseJoker(selected);
-                usingJoker = false;
-            }
-        }
-
         // 슬롯·버튼 라벨·안내 문구·사거리 링을 지금 보드 상태로 다시 그림
         void Refresh()
         {
@@ -442,18 +417,6 @@ namespace PokerDefense.UI
         // 버튼 interactable·라벨 문구·안내 문구 갱신
         void UpdateLabels(UnitInstance pending)
         {
-            // 승급권은 고른 유닛에만 쓸 수 있음
-            bool jokerOffered = pending == null && selected != NoSelection;
-
-            if (jokerOffered)
-            {
-                UnitInstance unit = placement.Board[selected];
-                jokerButton.interactable = placement.CanUseJokerOn(selected);
-                jokerLabel.text = placement.CanUseJokerOn(selected)
-                    ? $"승급권 ★{unit.Star} → ★{unit.Star + 1} · 남은 {stage.Stage.Jokers}회"
-                    : $"승급권 · {JokerBlockReason(unit)}";
-            }
-
             if (pending != null)
             {
                 sellLabel.text = "이번 소환 포기";
@@ -490,22 +453,6 @@ namespace PokerDefense.UI
             }
 
             return $"같은 유닛 ★{unit.Star} 둘이면 ★{unit.Star + 1}";
-        }
-
-        // 승급권 버튼이 비활성인 이유
-        string JokerBlockReason(UnitInstance unit)
-        {
-            if (unit.IsMaxStar)
-            {
-                return unit.Definition.CombinationOnly ? "조합 전용 · 사용 불가" : "이미 최대 성급";
-            }
-
-            if (stage.Stage.Jokers <= 0)
-            {
-                return "승급권 없음";
-            }
-
-            return "사용 불가";
         }
     }
 }

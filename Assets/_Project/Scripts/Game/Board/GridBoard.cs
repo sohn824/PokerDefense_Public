@@ -13,7 +13,7 @@ namespace PokerDefense.Game
         // 빈 칸에 새로 놓음
         Placed,
 
-        // 같은 종류 + 같은 성급 유닛과 합침 (슬롯끼리 머지, 승급권 사용도 이 값)
+        // 같은 종류 + 같은 성급 유닛과 합침 (슬롯끼리 머지도 이 값)
         Merged,
 
         // 놓거나 합칠 수 없음 (그 칸에 다른 종류·다른 성급·★3 유닛이 있음)
@@ -30,7 +30,7 @@ namespace PokerDefense.Game
      * GridBoard
      *
      * 15칸(5열 × 3행) 보드에 놓인 유닛을 갖고, 보드 규칙을 검사·실행하는 객체
-     * 보드 규칙 - 배치, 머지, 이종 조합, 이동, 자리 교환, 교체, 퇴장, 승급
+     * 보드 규칙 - 배치, 머지, 이종 조합, 이동, 자리 교환, 교체, 퇴장
      *
      * 쓰는 곳
      * PlacementController - 하나 만들어 Run 동안 들고 있으며 보드를 바꿈
@@ -304,24 +304,6 @@ namespace PokerDefense.Game
             UnitInstance temp = slots[from];
             slots[from] = slots[to];
             slots[to] = temp;
-            return true;
-        }
-
-        // 승급권(Joker)을 쓸 때 index 유닛의 성급을 짝 없이 1 올림
-        // 빈 칸이거나 ★3이면 실패
-        public bool TryPromoteAt(int index)
-        {
-            if (index < 0 || index >= SlotCount)
-            {
-                throw new ArgumentOutOfRangeException(nameof(index), $"슬롯 범위를 벗어남: {index}");
-            }
-
-            if (slots[index] == null || slots[index].IsMaxStar)
-            {
-                return false;
-            }
-
-            slots[index] = slots[index].Promoted();
             return true;
         }
 

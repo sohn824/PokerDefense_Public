@@ -27,6 +27,7 @@ namespace PokerDefense.Game
             // hand:족보
             // combat:start, combat:전투 결과(Cleared·TimedOut)
             // board:배치 결과(PlacementResult), board:보드 조작(BoardAction)
+            // round:joker(조커를 넣음, 손패에 Jk로 보임)
             // round:start, run:finished, run:resumed(이어하기로 시작한 기록의 첫 줄)
             public string action;
 
@@ -79,8 +80,6 @@ namespace PokerDefense.Game
         float elapsed;
         string fileName;
 
-        // 승급권 사용 직후 Merged 인자로 오는 Placed를 건너뛸지 (board:JokerUsed와 중복 기록 방지)
-        bool skipJokerMerge;
         // run:resumed를 이미 남겼는지
         bool resumeRecorded;
 
@@ -89,6 +88,7 @@ namespace PokerDefense.Game
             journal = new Journal { startedUtc = DateTime.UtcNow.ToString("O"), trackLength = GridBoard.TrackLength };
             fileName = "run-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + ".json";
             round.Evaluated += OnEvaluated;
+            round.JokerPlaced += OnJokerPlaced;
             flow.FlowChanged += OnFlow;
             combat.CombatStarted += OnCombat;
             combat.CombatFinished += OnFinished;
@@ -124,20 +124,9 @@ namespace PokerDefense.Game
         void OnEvaluated(HandResult result) => Record("hand:" + result.Category);
         void OnCombat(CombatContext context) => Record("combat:start");
         void OnFinished(CombatOutcome outcome, int unresolved) => Record("combat:" + outcome);
-        void OnPlaced(int index, PlacementResult result)
-        {
-            if (skipJokerMerge)
-            {
-                skipJokerMerge = false;
-                return;
-            }
-            Record("board:" + result);
-        }
-        void OnBoardActed(BoardAction action)
-        {
-            skipJokerMerge = action == BoardAction.JokerUsed;
-            Record("board:" + action);
-        }
+        void OnJokerPlaced(int index) => Record("round:joker");
+        void OnPlaced(int index, PlacementResult result) => Record("board:" + result);
+        void OnBoardActed(BoardAction action) => Record("board:" + action);
         void OnFlow()
         {
             // 이어하기로 복원할 때 오는 첫 FlowChanged는 새 라운드가 아니라 이어서 시작한 것임
@@ -180,6 +169,7 @@ namespace PokerDefense.Game
         void OnDestroy()
         {
             round.Evaluated -= OnEvaluated;
+            round.JokerPlaced -= OnJokerPlaced;
             flow.FlowChanged -= OnFlow;
             combat.CombatStarted -= OnCombat;
             combat.CombatFinished -= OnFinished;

@@ -161,7 +161,7 @@ namespace PokerDefense.Editor
             }
         }
 
-        const string HelpText = "<b>손패로 유닛을 만드세요</b>\n바꿀 카드를 선택하고 교체합니다.\n자리마다 한 번, 비용 없이 바꿀 수 있습니다.\n\n<b>보드를 완성하세요</b>\n같은 유닛·같은 성급을 합치면 승급합니다.\n다른 유닛 칸에는 확인 후 새 유닛을 놓습니다.\n보스 보상 승급권으로도 한 단계 올릴 수 있습니다.\n\n<b>전투를 보고 배치를 바꾸세요</b>\n적의 특성과 사거리를 확인하세요.\n전투 중에도 유닛을 이동·합칠 수 있습니다.";
+        const string HelpText = "<b>손패로 유닛을 만드세요</b>\n바꿀 카드를 선택하고 교체합니다.\n자리마다 한 번, 비용 없이 바꿀 수 있습니다.\n5웨이브마다 받는 조커는 카드 1장을 골라 넣으며,\n가장 좋은 족보가 되는 카드로 판정됩니다.\n\n<b>보드를 완성하세요</b>\n같은 유닛·같은 성급을 합치면 승급합니다.\n다른 유닛 칸에는 확인 후 새 유닛을 놓습니다.\n\n<b>전투를 보고 배치를 바꾸세요</b>\n적의 특성과 사거리를 확인하세요.\n전투 중에도 유닛을 이동·합칠 수 있습니다.";
 
         // InstallHandLoop - 유닛 변경 확인창(DecisionCanvas)과 라운드 화면의 ExchangeOdds 패널 설치
         // BoardDecisionScreen을 만들어 BoardScreen에 연결하고, RoundScreen에 ExchangeOdds 패널·라벨 연결
@@ -190,7 +190,7 @@ namespace PokerDefense.Editor
             safe.gameObject.AddComponent<SafeAreaFitter>();
             RectTransform page = Page("BoardDecision", safe);
             page.sizeDelta = new Vector2(940f, 1000f);
-            Label("Title", page, "유닛 변경 확인", new Vector2(0f, 350f), new Vector2(850f, 100f), 56f);
+            Set(decision, "title", Label("Title", page, "유닛 변경 확인", new Vector2(0f, 350f), new Vector2(850f, 100f), 56f));
             Set(decision, "message", Label("Message", page, "", new Vector2(0f, 90f), new Vector2(820f, 350f), UiStyle.BodySize));
             Set(decision, "confirm", Button("DecisionConfirm", page, "확인 · 실행하기", -190f, UiStyle.ButtonDanger));
             Set(decision, "cancel", Button("DecisionCancel", page, "취소 · 그대로 두기", -345f, UiStyle.ButtonSecondary));
@@ -198,6 +198,7 @@ namespace PokerDefense.Editor
             overlay.gameObject.SetActive(false);
             Set(UnityEngine.Object.FindAnyObjectByType<BoardScreen>(), "decision", decision);
             RoundScreen roundScreen = UnityEngine.Object.FindAnyObjectByType<RoundScreen>();
+            Set(roundScreen, "decision", decision);
             Transform previous = roundScreen.transform.Find("ExchangeOdds");
             if (previous != null) UnityEngine.Object.DestroyImmediate(previous.gameObject);
             RectTransform goalPanel = Rect("ExchangeOdds", roundScreen.transform, new Vector2(0f, 340f), new Vector2(1000f, 104f));
@@ -229,7 +230,8 @@ namespace PokerDefense.Editor
             Set(speed, "label", button.GetComponentInChildren<TMP_Text>());
         }
 
-        // InstallActionBar - 화면 아래 행동 버튼 줄(교체·손패 확정)의 크기를 맞추고 RunJournal(없으면 추가)의 참조 연결
+        // InstallActionBar - 화면 아래 행동 버튼 줄(조커·교체·손패 확정)의 크기를 맞추고 RunJournal(없으면 추가)과 조커 버튼의 참조 연결
+        // 조커 확인 창(decision)은 InstallHandLoop가 새로 만들 때 연결함
         static void InstallActionBar()
         {
             RoundController round = UnityEngine.Object.FindAnyObjectByType<RoundController>();
@@ -245,7 +247,18 @@ namespace PokerDefense.Editor
             Set(journal, "placement", UnityEngine.Object.FindAnyObjectByType<PlacementController>());
             Transform actionBar = GameObject.Find("BottomActionArea").transform;
             ((RectTransform)actionBar).sizeDelta = new Vector2(1040f, 160f);
-            foreach (Transform button in new[] { actionBar.Find("ExchangeButton"), actionBar.Find("ConfirmButton") })
+
+            // 조커 버튼은 예전 승급권 버튼(JokerButton)을 손패 화면용으로 씀
+            StageController stage = UnityEngine.Object.FindAnyObjectByType<StageController>();
+            RoundScreen screen = UnityEngine.Object.FindAnyObjectByType<RoundScreen>();
+            Transform joker = actionBar.Find("JokerButton");
+            Set(round, "stage", stage);
+            Set(screen, "stage", stage);
+            Set(screen, "jokerButton", joker.GetComponent<Button>());
+            Set(screen, "jokerLabel", joker.GetComponentInChildren<TMP_Text>(true));
+            Set(UnityEngine.Object.FindAnyObjectByType<ActionBarController>(), "stage", stage);
+
+            foreach (Transform button in new[] { joker, actionBar.Find("ExchangeButton"), actionBar.Find("ConfirmButton") })
             {
                 LayoutElement layout = button.GetComponent<LayoutElement>();
                 if (layout == null)
@@ -255,8 +268,24 @@ namespace PokerDefense.Editor
                 layout.preferredWidth = 300f;
                 layout.flexibleWidth = 1f;
                 layout.preferredHeight = 140f;
-                button.GetComponentInChildren<TMP_Text>().fontSize = UiStyle.ActionSize;
+                button.GetComponentInChildren<TMP_Text>(true).fontSize = UiStyle.ActionSize;
             }
+
+            // 편집 화면의 기본 글자와 켜짐 상태를 첫 교체 단계(교체·손패 확정)에 맞춤
+            // Play 중 글자와 버튼 노출은 RoundScreen·BoardScreen·ActionBarController가 정함
+            SetIdleLabel(actionBar.Find("SellButton"), "소환 포기", false);
+            SetIdleLabel(joker, "조커", false);
+            SetIdleLabel(actionBar.Find("ExchangeButton"), "교체", true);
+            SetIdleLabel(actionBar.Find("ConfirmButton"), "손패 확정", true);
+            SetIdleLabel(actionBar.Find("StartCombatButton"), "전투 시작", false);
+        }
+
+        static void SetIdleLabel(Transform button, string text, bool active)
+        {
+            TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+            label.text = text;
+            EditorUtility.SetDirty(label);
+            button.gameObject.SetActive(active);
         }
 
         // InstallMenuButtonCanvas - 메뉴 버튼 전용 캔버스 설치, 버튼을 넣을 SafeArea를 반환함

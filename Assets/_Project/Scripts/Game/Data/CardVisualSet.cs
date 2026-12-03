@@ -6,7 +6,7 @@ namespace PokerDefense.Game
     /**
      * CardVisualSet
      *
-     * 카드 무늬 4종의 스프라이트와 Foil·Burn 머티리얼을 담는 ScriptableObject
+     * 카드 무늬 4종·조커 문양 스프라이트와 Foil·Burn 머티리얼을 담는 ScriptableObject
      * (Data/CardVisualSet.asset 하나를 모든 카드가 함께 씀)
      * 52장을 따로 그리지 않고, 카드 프리팹 바탕 위에 무늬 스프라이트와 숫자 텍스트를 얹어 그림
      */
@@ -18,6 +18,12 @@ namespace PokerDefense.Game
         [SerializeField] Sprite heart;
         [SerializeField] Sprite diamond;
         [SerializeField] Sprite club;
+
+        [Header("조커")]
+        [SerializeField] Sprite joker;
+
+        // 조커 카드 중앙 문양 (없으면 CardView가 글자로 표시함)
+        public Sprite Joker => joker;
 
         [Header("연출")]
         [Tooltip("스트레이트 이상 족보를 이룬 카드 바탕에 쓸 머티리얼 (CardFoil.mat)\nCardFoil 셰이더용")]

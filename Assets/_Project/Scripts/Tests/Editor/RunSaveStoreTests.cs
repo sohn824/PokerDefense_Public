@@ -36,6 +36,7 @@ namespace PokerDefense.Tests
             round.Draw();
             round.Exchange(new[] { 1, 3 });
             round.Exchange(new[] { 0 });
+            round.PlaceJoker(2);
 
             var data = new RunSaveData
             {
@@ -105,7 +106,8 @@ namespace PokerDefense.Tests
             var restored = RoundContext.Replay(loaded.roundSeed, loaded.roundActions.Select(a => a.ToAction()).ToList());
 
             CollectionAssert.AreEqual(original.Hand, restored.Hand);
-            Assert.AreEqual(2, restored.ExchangeableCount); // 0·1·3번 자리가 잠김
+            Assert.AreEqual(1, restored.ExchangeableCount); // 0·1·3번은 교체, 2번은 조커로 잠김
+            Assert.AreEqual(2, restored.JokerIndex);
         }
 
         [Test]

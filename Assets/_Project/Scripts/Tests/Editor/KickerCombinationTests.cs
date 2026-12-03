@@ -74,7 +74,6 @@ namespace PokerDefense.Tests
             Assert.Throws<InvalidOperationException>(() => unit.Promoted());
             var board = new GridBoard();
             board.TryPlace(0, unit);
-            Assert.IsFalse(board.TryPromoteAt(0));
             Assert.AreEqual(PlacementResult.Rejected, board.TryPlace(0, new UnitInstance(kicker)));
             Assert.IsFalse(unit.GradeLabel.Contains("★"));
             Assert.IsTrue(kicker.HasArt);

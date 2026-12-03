@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using PokerDefense.Game;
+using PokerDefense.Poker;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -20,6 +22,7 @@ namespace PokerDefense.UI
         [SerializeField] CombatController combat;
         [SerializeField] GameFlowController flow;
         [SerializeField] BoardScreen board;
+        [SerializeField] StageController stage;
 
         [Header("행동 버튼")]
         [SerializeField] GameObject confirmButton;
@@ -28,6 +31,8 @@ namespace PokerDefense.UI
 
         // 소환 포기·퇴장 버튼 (이름은 예전 판매 기능에서 남음)
         [SerializeField] GameObject sellButton;
+
+        // 조커 넣기 버튼 (교체 단계에서 조커가 있거나 이번 손패에 넣었을 때만)
         [SerializeField] GameObject jokerButton;
 
         [Header("상황 카드")]
@@ -47,6 +52,8 @@ namespace PokerDefense.UI
         void Awake()
         {
             round.PhaseChanged += OnPhase;
+            round.HandChanged += OnHand;
+            stage.Changed += Apply;
             placement.PendingChanged += OnPending;
             placement.Placed += OnPlaced;
             placement.BoardChanged += Apply;
@@ -63,6 +70,8 @@ namespace PokerDefense.UI
         void OnDestroy()
         {
             round.PhaseChanged -= OnPhase;
+            round.HandChanged -= OnHand;
+            stage.Changed -= Apply;
             placement.PendingChanged -= OnPending;
             placement.Placed -= OnPlaced;
             placement.BoardChanged -= Apply;
@@ -81,6 +90,7 @@ namespace PokerDefense.UI
         }
 
         void OnPhase(RoundPhase phase) => Apply();
+        void OnHand(IReadOnlyList<Card> hand) => Apply();
         void OnPending(UnitInstance unit) => Apply();
         void OnPlaced(int index, PlacementResult result) => Apply();
         void OnCombatStarted(CombatContext context) => Apply();
@@ -91,7 +101,7 @@ namespace PokerDefense.UI
         {
             lastSelection = board.HasSelection;
             Stage stage = Resolve();
-            // 유닛을 골랐으면 배치 완료 단계와 전투 중에도 퇴장·승급권 버튼을 보여 줌
+            // 유닛을 골랐으면 배치 완료 단계와 전투 중에도 퇴장 버튼을 보여 줌
             bool combatEdit = (stage == Stage.PlaceReady || stage == Stage.Combat) && lastSelection;
 
             SetActive(confirmButton, stage == Stage.Exchange);
@@ -99,7 +109,7 @@ namespace PokerDefense.UI
             SetActive(startCombatButton, stage == Stage.PlaceReady);
             // 소환 포기·퇴장 버튼은 Pending이 있거나 유닛을 골랐을 때 보여 줌
             SetActive(sellButton, placement.Pending != null || combatEdit);
-            SetActive(jokerButton, combatEdit);
+            SetActive(jokerButton, stage == Stage.Exchange && (this.stage.Stage.Jokers > 0 || round.HasJoker));
 
             // 유닛 정보 카드가 보이는 동안에는 상황 카드의 다른 라벨을 숨김 (선택을 풀면 되돌아옴)
             bool showUnit = stage != Stage.Result && (placement.Pending != null || lastSelection);

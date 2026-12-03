@@ -9,7 +9,7 @@ namespace PokerDefense.UI
      * RoundRecap
      *
      * 교체·배치 단계에서 직전 전투 결과를 접이식 한 줄로 보여주는 클래스
-     * 탭하면 남은 적·승급권 상세를 펼치고, 전투 중에는 숨기면서 접힌 상태로 되돌림
+     * 탭하면 남은 적·조커 상세를 펼치고, 전투 중에는 숨기면서 접힌 상태로 되돌림
      * GameFlowController.LastRound를 읽어 표시함
      */
     public sealed class RoundRecap : MonoBehaviour
@@ -89,7 +89,7 @@ namespace PokerDefense.UI
 
                 if (s.JokerGained > 0)
                 {
-                    line += $"\n<size=76%>승급권 +{s.JokerGained}</size>";
+                    line += $"\n<size=76%>조커 +{s.JokerGained}</size>";
                 }
             }
 

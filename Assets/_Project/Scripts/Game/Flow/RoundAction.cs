@@ -18,6 +18,7 @@ namespace PokerDefense.Game
         Exchange,
         FinishExchange,
         Evaluate,
+        PlaceJoker,
     }
 
     /**
@@ -27,7 +28,7 @@ namespace PokerDefense.Game
      * 같은 시드로 만든 RoundContext에 같은 순서로 재현하면 손패·덱이 원래와 같아짐
      * 이어하기에서 라운드를 복원하는 데 씀
      *
-     * Indices - Exchange에서 바꾼 자리들 (다른 종류는 빈 목록)
+     * Indices - Exchange에서 바꾼 자리들, PlaceJoker에서 조커를 넣은 자리 하나 (다른 종류는 빈 목록)
      */
     public readonly struct RoundAction
     {
@@ -54,5 +55,7 @@ namespace PokerDefense.Game
 
             return new RoundAction(RoundActionType.Exchange, copy);
         }
+
+        public static RoundAction Joker(int index) => new RoundAction(RoundActionType.PlaceJoker, new[] { index });
     }
 }
