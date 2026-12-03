@@ -279,7 +279,7 @@ namespace PokerDefense.Tests
             // 기존 에셋에 [SerializeField] 필드를 새로 넣으면 C# 초기값이 아니라 0이 들어감
             string[] guids = AssetDatabase.FindAssets("t:UnitDefinition");
 
-            Assert.AreEqual(14, guids.Length, "족보 유닛 13종과 조합 전용 키커 1종");
+            Assert.AreEqual(15, guids.Length, "족보 유닛 13종과 조합 전용 키커·스플릿 팟 2종");
 
             foreach (string guid in guids)
             {

@@ -161,19 +161,24 @@ namespace PokerDefense.Game
             return unitTable.FindCombination(board[from], board[to]);
         }
 
-        // 정보 카드용 첫 레시피 또는 조합 전용 안내 (현재 조합 가능 여부와는 무관함)
+        // 정보 카드용 전체 레시피 또는 조합 전용 안내 (현재 조합 가능 여부와는 무관함)
         // 조합에 참여하지 않는 유닛이면 null
         public string CombinationHint(UnitInstance unit)
         {
             if (unit.Definition.CombinationOnly) return "조합 전용 · 성급 없음 · 승급 불가";
             if (unit.Definition.Special) return "특수 족보 · 성급 없음 · 승급 불가";
+            string hint = null;
             foreach (HandUnitTable.Combination recipe in unitTable.Combinations)
             {
                 UnitDefinition other = recipe.first == unit.Definition ? recipe.second
                     : recipe.second == unit.Definition ? recipe.first : null;
-                if (other != null) return $"조합: 이 유닛 ★3 + {other.DisplayName} ★3 → {recipe.result.DisplayName}";
+                if (other != null)
+                {
+                    if (hint != null) hint += "\n";
+                    hint += $"<size=80%>양쪽 ★3 + {other.DisplayName} → {recipe.result.DisplayName}</size>";
+                }
             }
-            return null;
+            return hint;
         }
 
         // 확인 창을 열 때의 두 재료가 그대로 있으면 소비하고 to에 결과를 놓음

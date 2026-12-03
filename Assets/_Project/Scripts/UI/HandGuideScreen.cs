@@ -127,6 +127,7 @@ namespace PokerDefense.UI
         void Fill()
         {
             int count = units != null ? units.Entries.Count : 0;
+            float top = 0f;
 
             for (int i = 0; i < rows.Length; i++)
             {
@@ -136,8 +137,31 @@ namespace PokerDefense.UI
                 if (used)
                 {
                     FillRow(i, units.Entries[i].category, units.Entries[i].unit);
+                    top += FitRow(i, top);
                 }
             }
+            scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, top);
+        }
+
+        // 조합 안내가 여러 줄이면 상세 영역과 행 높이를 함께 늘려 다음 족보와 겹치지 않게 함
+        float FitRow(int index, float top)
+        {
+            RectTransform row = (RectTransform)rows[index].transform;
+            RectTransform detail = details[index].rectTransform;
+            float needed = details[index].GetPreferredValues(details[index].text, detail.rect.width, Mathf.Infinity).y;
+            float extra = Mathf.Max(0f, needed - detail.rect.height);
+            float height = row.rect.height + extra;
+            foreach (RectTransform child in row)
+            {
+                child.anchoredPosition += new Vector2(0f, extra * 0.5f);
+            }
+            detail.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, detail.rect.height + extra);
+            detail.anchoredPosition -= new Vector2(0f, extra * 0.5f);
+            RectTransform divider = (RectTransform)row.Find("Divider");
+            divider.anchoredPosition = new Vector2(divider.anchoredPosition.x, -height * 0.5f);
+            row.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+            row.anchoredPosition = new Vector2(row.anchoredPosition.x, -top - height * 0.5f);
+            return height;
         }
 
         void FillRow(int index, HandCategory category, UnitDefinition unit)
