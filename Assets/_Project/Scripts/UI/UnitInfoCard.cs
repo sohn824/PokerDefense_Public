@@ -42,7 +42,9 @@ namespace PokerDefense.UI
             {
                 kind = $"{HandCategoryNames.Of(category)} · {kind}";
             }
-            nameLabel.text = $"<b>{displayName}</b> <color=#FFD76B>{unit.GradeLabel}</color>  <size=70%><color=#9AA0B0>{kind}</color></size>";
+            // 이름은 희귀도 색으로 칠하고 족보 앞에 희귀도를 붙임
+            string rarity = UnitRarityNames.HexOf(definition.Rarity);
+            nameLabel.text = $"<b><color={rarity}>{displayName}</color></b> <color=#FFD76B>{unit.GradeLabel}</color>  <size=70%>{UnitRarityNames.Tag(definition.Rarity)} <color=#9AA0B0>· {kind}</color></size>";
 
             float power = unit.AttackPower;
             string body = $"공격력 {power:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · DPS {power * unit.AttacksPerSecond:0} · 사거리 {unit.Range:0.#}";

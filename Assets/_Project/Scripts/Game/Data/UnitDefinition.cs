@@ -26,6 +26,24 @@ namespace PokerDefense.Game
     }
 
     /**
+     * UnitRarity
+     *
+     * 유닛 희귀도 6단계 (표시 전용이라 스탯에는 영향 없음)
+     * 족보 유닛 - 게임의 족보 순서(HandRarity)를 따름 (높은 족보가 낮은 등급이 되지 않게 함)
+     * 조합 유닛 - 재료 중 높은 등급보다 두 단계 위 (★3 두 기를 만드는 수고, 최대 신화)
+     * 에셋에 정수로 저장되므로 새 등급은 맨 뒤에 추가함
+     */
+    public enum UnitRarity
+    {
+        Common,
+        Uncommon,
+        Rare,
+        Epic,
+        Legendary,
+        Mythic,
+    }
+
+    /**
      * AimDirection
      *
      * 유닛이 겨누는 방향
@@ -67,6 +85,8 @@ namespace PokerDefense.Game
         [SerializeField] bool combinationOnly;
         // 성급·머지·승급 없이 기본 스탯을 그대로 쓰는 특수 족보 유닛인지 (마운틴·백스트레이트 계열·로열)
         [SerializeField] bool special;
+        // 화면에 보여주는 희귀도 (UnitRarity 참고)
+        [SerializeField] UnitRarity rarity;
 
         [Header("기본 스탯 (족보 유닛은 ★1, 조합 전용·특수는 고정값)")]
         [SerializeField] float attackPower = 10f;
@@ -134,6 +154,7 @@ namespace PokerDefense.Game
         public string Id => id;
         public bool CombinationOnly => combinationOnly;
         public bool Special => special;
+        public UnitRarity Rarity => rarity;
 
         // 성급(★1~★3)과 성급 배수를 쓰는 유닛인지 (조합 전용·특수는 false)
         public bool HasStars => combinationOnly == false && special == false;

@@ -18,9 +18,8 @@ namespace PokerDefense.Poker
      */
     public static class HandRarity
     {
-        // 확률이 같은 족보들(Mountain/BackStraight, RoyalStraightFlush/BackStraightFlush)은
-        // 순서를 임의로 정했으므로
-        // 둘 사이의 RankOf 비교 결과에는 의미가 없음
+        // 확률이 같은 족보 둘(BackStraight/Mountain, BackStraightFlush/RoyalStraightFlush)은
+        // A-K-Q-J-10 쪽(마운틴·로열)을 더 높은 족보로 두려고 뒤에 둠
         static readonly HandCategory[] CommonFirst =
         {
             HandCategory.HighCard,
@@ -30,12 +29,12 @@ namespace PokerDefense.Poker
             HandCategory.Straight,
             HandCategory.Flush,
             HandCategory.FullHouse,
-            HandCategory.Mountain,
             HandCategory.BackStraight,
+            HandCategory.Mountain,
             HandCategory.FourOfAKind,
             HandCategory.StraightFlush,
-            HandCategory.RoyalStraightFlush,
             HandCategory.BackStraightFlush,
+            HandCategory.RoyalStraightFlush,
         };
 
         // 족보의 희귀도 등수 (표에서의 위치 0~12, 희귀할수록 큼)

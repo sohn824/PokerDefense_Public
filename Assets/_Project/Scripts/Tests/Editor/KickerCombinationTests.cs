@@ -68,7 +68,7 @@ namespace PokerDefense.Tests
         public void KickerIsFixedPowerAndCannotMergeOrPromote()
         {
             var unit = new UnitInstance(kicker);
-            Assert.AreEqual(140f, unit.AttackPower * unit.AttacksPerSecond);
+            Assert.AreEqual(300f, unit.AttackPower * unit.AttacksPerSecond);
             Assert.AreEqual(2.5f, unit.Range);
             Assert.IsFalse(unit.CanMergeWith(new UnitInstance(kicker)));
             Assert.Throws<InvalidOperationException>(() => unit.Promoted());
@@ -90,7 +90,7 @@ namespace PokerDefense.Tests
             var loaded = JsonUtility.FromJson<RunSaveData>(JsonUtility.ToJson(save));
             var restored = UnitInstance.Restore(table.FindById(loaded.boardUnitIds[4]), loaded.boardStars[4]);
             Assert.AreSame(kicker, restored.Definition);
-            Assert.AreEqual(140f, restored.AttackPower * restored.AttacksPerSecond);
+            Assert.AreEqual(300f, restored.AttackPower * restored.AttacksPerSecond);
             Assert.IsFalse(table.TryGetCategory(kicker, out _));
             Assert.AreEqual(UnitInstance.NoStar, restored.Star);
             Assert.AreEqual(UnitInstance.NoStar, UnitInstance.Restore(kicker, 1).Star, "예전 저장의 성급 1도 이어서 씀");

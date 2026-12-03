@@ -159,7 +159,7 @@ namespace PokerDefense.UI
             string unitName = visual != null && string.IsNullOrEmpty(visual.displayName) == false
                 ? visual.displayName
                 : unit.DisplayName;
-            titles[index].text = $"<color=#EBC787>{HandCategoryNames.Of(category)}</color>  <b>{unitName}</b>";
+            titles[index].text = $"<color=#EBC787>{HandCategoryNames.Of(category)}</color>  <b><color={UnitRarityNames.HexOf(unit.Rarity)}>{unitName}</color></b>  <size=75%>{UnitRarityNames.Tag(unit.Rarity)}</size>";
 
             details[index].text =
                 $"<color=#9AA0B0>{HandCategoryNames.RuleOf(category)}</color>\n" +

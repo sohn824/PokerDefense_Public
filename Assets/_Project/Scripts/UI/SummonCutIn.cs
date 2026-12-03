@@ -99,7 +99,8 @@ namespace PokerDefense.UI
             }
 
             portraitImage.sprite = current.portrait;
-            categoryLabel.text = category;
+            // 족보 이름 앞에 희귀도를 등급색으로 붙임 (족보 이름은 유닛 강조색)
+            categoryLabel.text = $"{UnitRarityNames.Tag(unit.Rarity)} · {category}";
             categoryLabel.color = current.accent;
             nameLabel.text = string.IsNullOrWhiteSpace(current.displayName) ? unit.DisplayName : current.displayName;
             subtitleLabel.text = current.subtitle;
