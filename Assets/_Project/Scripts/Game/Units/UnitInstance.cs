@@ -17,21 +17,30 @@ namespace PokerDefense.Game
      */
     public sealed class UnitInstance
     {
-        // 새 유닛의 내부 Star는 1로 시작함 (조합 전용에는 성급 의미가 없고, definition이 null이면 예외)
-        public UnitInstance(UnitDefinition definition) : this(definition, 1)
+        // 새 유닛은 ★1로 시작함 (성급 없는 유닛은 0, definition이 null이면 예외)
+        public UnitInstance(UnitDefinition definition)
+            : this(definition, definition != null && definition.HasStars == false ? NoStar : 1)
         {
         }
 
+        // 성급 없는 유닛(조합 전용·특수)의 Star 값
+        public const int NoStar = 0;
+
         // 이어하기 - 저장해 둔 종류·성급으로 유닛을 다시 만듦
-        // 성급이 1~MaxStar 밖이거나 조합 전용의 저장값이 1이 아니면 예외
+        // 성급 있는 유닛은 1~MaxStar 밖이면 예외
+        // 성급 없는 유닛은 0~MaxStar 밖이면 예외이고, 값은 버리고 NoStar로 만듦
+        // (예전 저장의 조합 전용 1, 특수 족보 1~3도 이어서 씀)
         public static UnitInstance Restore(UnitDefinition definition, int star)
         {
-            if (star < 1 || star > UnitDefinition.MaxStar || (definition != null && definition.CombinationOnly && star != 1))
+            bool hasStars = definition == null || definition.HasStars;
+            int min = hasStars ? 1 : NoStar;
+
+            if (star < min || star > UnitDefinition.MaxStar)
             {
-                throw new ArgumentOutOfRangeException(nameof(star), $"성급은 1~{UnitDefinition.MaxStar}이어야 함: {star}");
+                throw new ArgumentOutOfRangeException(nameof(star), $"성급은 {min}~{UnitDefinition.MaxStar}이어야 함: {star}");
             }
 
-            return new UnitInstance(definition, star);
+            return new UnitInstance(definition, hasStars ? star : NoStar);
         }
 
         // 내부 Star를 지정하는 생성자 (기본 생성자·Promoted·Restore가 씀)
@@ -49,36 +58,39 @@ namespace PokerDefense.Game
         // 유닛 종류 (에셋)
         public UnitDefinition Definition { get; }
 
-        // 성급 1~3 (조합 전용은 저장 호환용으로 1을 쓰며 화면 표시·스탯 배수에 쓰지 않음)
+        // 성급 1~3 (성급 없는 유닛은 NoStar)
         public int Star { get; }
 
-        // ★3 또는 조합 전용이면 true (더 머지할 수 없음)
-        public bool IsMaxStar => Definition.CombinationOnly || Star >= UnitDefinition.MaxStar;
+        // 성급이 있는 족보 유닛인지 (조합 전용·특수는 false)
+        public bool HasStars => Definition.HasStars;
 
-        // 화면·로그용 등급 (조합 전용은 별 대신 전용 표기를 씀)
-        public string GradeLabel => Definition.CombinationOnly ? "조합 전용" : new string('★', Star);
+        // 머지로 성급을 올릴 수 있는지 (성급 없는 유닛과 ★3은 false)
+        public bool CanPromote => HasStars && Star < UnitDefinition.MaxStar;
+
+        // 화면·로그용 등급 (조합 전용·특수는 별 대신 전용 표기를 씀)
+        public string GradeLabel => Definition.CombinationOnly ? "조합 전용" : Definition.Special ? "특수" : new string('★', Star);
         public string DisplayLabel => Definition.DisplayName + " " + GradeLabel;
 
         // 공격력과 초당 공격 횟수에 둘 다 성급 배수를 곱하므로 DPS는 배수의 제곱만큼 오름
         // 예) ★3 배수가 2.25면 DPS는 2.25 × 2.25 ≈ 5.06배
-        // 조합 전용은 성급 배수를 무시하고 정의된 고정 스탯을 씀
-        public float AttackPower => Definition.AttackPower * (Definition.CombinationOnly ? 1f : Definition.MultiplierFor(Star));
-        public float AttacksPerSecond => Definition.AttacksPerSecond * (Definition.CombinationOnly ? 1f : Definition.MultiplierFor(Star));
+        // 성급 없는 유닛은 배수 없이 정의된 고정 스탯을 씀
+        public float AttackPower => Definition.AttackPower * (HasStars ? Definition.MultiplierFor(Star) : 1f);
+        public float AttacksPerSecond => Definition.AttacksPerSecond * (HasStars ? Definition.MultiplierFor(Star) : 1f);
 
         // 사거리는 성급과 무관
         public float Range => Definition.Range;
 
-        // other와 종류·성급이 같고, ★3이나 조합 전용이 아니면 true (other가 null이면 false)
+        // other와 종류·성급이 같고 더 올릴 수 있으면 true (other가 null이면 false)
         public bool CanMergeWith(UnitInstance other)
             => other != null
                && other.Definition == Definition
                && other.Star == Star
-               && IsMaxStar == false;
+               && CanPromote;
 
-        // 성급이 1 높은 새 객체를 돌려줌 (이 객체는 그대로, ★3·조합 전용이면 예외)
+        // 성급이 1 높은 새 객체를 돌려줌 (이 객체는 그대로, 올릴 수 없으면 예외)
         public UnitInstance Promoted()
         {
-            if (IsMaxStar) throw new InvalidOperationException("더 승급할 수 없는 유닛");
+            if (CanPromote == false) throw new InvalidOperationException("더 승급할 수 없는 유닛");
             return new UnitInstance(Definition, Star + 1);
         }
 

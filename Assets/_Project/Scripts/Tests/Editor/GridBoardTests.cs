@@ -125,6 +125,41 @@ namespace PokerDefense.Tests
         }
 
         [Test]
+        public void 특수_유닛은_성급_없이_고정_스탯을_쓰고_머지하지_않는다()
+        {
+            var crown = MakeDefinition("crown", 10f);
+            var so = new UnityEditor.SerializedObject(crown);
+            so.FindProperty("special").boolValue = true;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            try
+            {
+                var unit = new UnitInstance(crown);
+                Assert.IsFalse(unit.HasStars);
+                Assert.AreEqual(UnitInstance.NoStar, unit.Star);
+                Assert.AreEqual(10f, unit.AttackPower, "성급 배수 없이 기본 스탯을 쓴다");
+                Assert.AreEqual("특수", unit.GradeLabel);
+                Assert.IsFalse(unit.CanPromote);
+                Assert.Throws<InvalidOperationException>(() => unit.Promoted());
+
+                var board = new GridBoard();
+                board.TryPlace(0, unit);
+                Assert.AreEqual(PlacementResult.Rejected, board.TryPlace(0, new UnitInstance(crown)), "같은 특수 유닛도 머지하지 않는다");
+                Assert.AreEqual(PlacementResult.Placed, board.TryPlace(1, new UnitInstance(crown)), "빈 칸에는 한 기 더 놓는다");
+                Assert.IsFalse(board.CanMergeSlots(1, 0));
+
+                // 예전 저장의 성급 값(1~3)은 버리고 성급 없이 이어서 씀
+                Assert.AreEqual(UnitInstance.NoStar, UnitInstance.Restore(crown, 3).Star);
+                Assert.AreEqual(UnitInstance.NoStar, UnitInstance.Restore(crown, UnitInstance.NoStar).Star);
+                Assert.Throws<ArgumentOutOfRangeException>(() => UnitInstance.Restore(crown, UnitDefinition.MaxStar + 1));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(crown);
+            }
+        }
+
+        [Test]
         public void 머지할_수_없는_배치는_거부되고_보드를_바꾸지_않는다()
         {
             var board = new GridBoard();

@@ -39,6 +39,7 @@ namespace PokerDefense.Game
         public List<RoundActionData> roundActions = new List<RoundActionData>();
 
         // 보드 - 칸 번호 순서, 빈 칸은 빈 문자열과 성급 0
+        // 성급 없는 유닛(조합 전용·특수)도 성급 0으로 저장함
         public string[] boardUnitIds = NewIds();
         public int[] boardStars = new int[GridBoard.SlotCount];
 

@@ -50,7 +50,7 @@ namespace PokerDefense.Game
      * UnitDefinition
      *
      * 유닛 종류 하나의 데이터를 담는 ScriptableObject (에셋 파일 하나 = 유닛 종류 하나)
-     * 담는 값 - 기본 스탯, 성급 배수, 조합 전용 여부, 공격 패턴, 아트, 연출
+     * 담는 값 - 기본 스탯, 성급 배수, 조합 전용·특수 여부, 공격 패턴, 아트, 연출
      * HandUnitTable에서 족보 13종의 유닛과 별도 조합 결과 유닛을 연결함
      * 보드 위 유닛 1기는 UnitInstance가 이 에셋과 성급을 묶어 표현
      */
@@ -65,8 +65,10 @@ namespace PokerDefense.Game
         [SerializeField] string displayName;
         // 성급·머지·승급 없이 기본 스탯을 그대로 쓰는 조합 결과 유닛인지
         [SerializeField] bool combinationOnly;
+        // 성급·머지·승급 없이 기본 스탯을 그대로 쓰는 특수 족보 유닛인지 (마운틴·백스트레이트 계열·로열)
+        [SerializeField] bool special;
 
-        [Header("기본 스탯 (족보 유닛은 ★1, 조합 전용은 고정값)")]
+        [Header("기본 스탯 (족보 유닛은 ★1, 조합 전용·특수는 고정값)")]
         [SerializeField] float attackPower = 10f;
         [SerializeField] float attacksPerSecond = 1f;
         [SerializeField] float range = 2f;
@@ -131,6 +133,10 @@ namespace PokerDefense.Game
 
         public string Id => id;
         public bool CombinationOnly => combinationOnly;
+        public bool Special => special;
+
+        // 성급(★1~★3)과 성급 배수를 쓰는 유닛인지 (조합 전용·특수는 false)
+        public bool HasStars => combinationOnly == false && special == false;
         public string DisplayName => displayName;
         public float AttackPower => attackPower;
         public float AttacksPerSecond => attacksPerSecond;

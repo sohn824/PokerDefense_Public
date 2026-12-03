@@ -84,15 +84,17 @@ namespace PokerDefense.Tests
         {
             var save = new RunSaveData();
             save.boardUnitIds[4] = kicker.Id;
-            save.boardStars[4] = 1;
+            save.boardStars[4] = UnitInstance.NoStar;
             save.bestUnitId = kicker.Id;
-            save.bestUnitStar = 1;
+            save.bestUnitStar = UnitInstance.NoStar;
             var loaded = JsonUtility.FromJson<RunSaveData>(JsonUtility.ToJson(save));
             var restored = UnitInstance.Restore(table.FindById(loaded.boardUnitIds[4]), loaded.boardStars[4]);
             Assert.AreSame(kicker, restored.Definition);
             Assert.AreEqual(140f, restored.AttackPower * restored.AttacksPerSecond);
             Assert.IsFalse(table.TryGetCategory(kicker, out _));
-            Assert.Throws<ArgumentOutOfRangeException>(() => UnitInstance.Restore(kicker, 2));
+            Assert.AreEqual(UnitInstance.NoStar, restored.Star);
+            Assert.AreEqual(UnitInstance.NoStar, UnitInstance.Restore(kicker, 1).Star, "예전 저장의 성급 1도 이어서 씀");
+            Assert.Throws<ArgumentOutOfRangeException>(() => UnitInstance.Restore(kicker, -1));
         }
     }
 }

@@ -390,7 +390,7 @@ namespace PokerDefense.EditorTools
             GridBoard board = placement.Board;
             int star1 = 0, star2 = 0, star3 = 0, occupied = 0;
 
-            // 보드의 유닛 수를 성급별로 셈
+            // 보드의 유닛 수를 성급별로 셈 (성급 없는 유닛은 occupied에만 셈)
             for (int i = 0; i < GridBoard.SlotCount; i++)
             {
                 UnitInstance u = board[i];
@@ -398,7 +398,7 @@ namespace PokerDefense.EditorTools
                 occupied++;
                 if (u.Star == 1) star1++;
                 else if (u.Star == 2) star2++;
-                else star3++;
+                else if (u.Star == 3) star3++;
             }
 
             // 값 순서가 EnsureHeader의 열 이름 순서와 같아야 하므로 열을 바꾸면 FinalizeRun까지 세 곳을 함께 고침

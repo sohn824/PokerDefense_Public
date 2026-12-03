@@ -166,6 +166,7 @@ namespace PokerDefense.Game
         public string CombinationHint(UnitInstance unit)
         {
             if (unit.Definition.CombinationOnly) return "조합 전용 · 성급 없음 · 승급 불가";
+            if (unit.Definition.Special) return "특수 족보 · 성급 없음 · 승급 불가";
             foreach (HandUnitTable.Combination recipe in unitTable.Combinations)
             {
                 UnitDefinition other = recipe.first == unit.Definition ? recipe.second

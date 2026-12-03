@@ -435,7 +435,9 @@ namespace PokerDefense.UI
             if (pending != null)
             {
                 sellLabel.text = "이번 소환 포기";
-                unitCard.Show(pending, $"같은 유닛·성급 칸에 겹치면 ★{pending.Star + 1}");
+                unitCard.Show(pending, pending.HasStars == false
+                    ? placement.CombinationHint(pending)
+                    : $"같은 유닛·성급 칸에 겹치면 ★{pending.Star + 1}");
                 return;
             }
 
@@ -457,7 +459,7 @@ namespace PokerDefense.UI
             string combination = placement.CombinationHint(unit);
             if (combination != null) return combination;
 
-            if (unit.IsMaxStar)
+            if (unit.CanPromote == false)
             {
                 return "최대 성급 - 더 못 올림";
             }

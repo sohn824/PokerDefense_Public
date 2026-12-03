@@ -74,6 +74,12 @@ namespace PokerDefense.UI
         const int RingTextureSize = 128;
         static Sprite promoteRingSprite;
 
+        // 특수·조합 전용 유닛의 별 하나에 흐르는 홀로그램 색
+        // 네 모서리에 색상환을 조금씩 어긋나게 넣고 시간에 따라 돌림
+        const string HoloStar = "★";
+        const float HoloCyclesPerSecond = 0.25f;
+        const float HoloSaturation = 0.55f;
+
         // 최고 성급 Rim 연출용 프로퍼티
         static readonly int RimAmountId = Shader.PropertyToID("_RimAmount");
 
@@ -96,6 +102,10 @@ namespace PokerDefense.UI
         TextMeshPro actionHint;
 
         UnitInstance current;
+
+        // 홀로그램 별을 쓰는 동안 바꾼 starLabel 색을 되돌릴 원래 색
+        Color starBaseColor;
+        bool holoStar;
 
         // 현재 아트 스프라이트를 칸에 맞춘 기준 배율 (좁은 유닛은 ArtScale 그대로)
         float artFitScale = ArtScale;
@@ -139,6 +149,7 @@ namespace PokerDefense.UI
             // 유닛 아트(sortingOrder 3)에 가리지 않도록 더 위로 올림
             starLabel.sortingOrder = 6;
             starLabel.transform.localPosition = new Vector3(0f, StarTopY, 0f);
+            starBaseColor = starLabel.color;
             sharedMuzzleSprite = muzzle.sprite;
         }
 
@@ -279,14 +290,19 @@ namespace PokerDefense.UI
                 Debug.LogWarning($"{unit.Definition.DisplayName}에 4방향 아트가 없음");
             }
 
-            starLabel.text = unit.Definition.CombinationOnly ? string.Empty : unit.GradeLabel;
+            // 성급 없는 유닛(특수·조합 전용)은 성급 대신 홀로그램 별 하나를 보여줌
+            holoStar = unit.HasStars == false;
+            starLabel.text = holoStar ? HoloStar : unit.GradeLabel;
+            starLabel.enableVertexGradient = holoStar;
+            starLabel.color = holoStar ? Color.white : starBaseColor;
+            ApplyHoloStar();
             art.enabled = true;
             art.sprite = unit.Definition.ArtFor(AimDirection.Down);
             FitArtToCell();
             ApplyArtTransform(0f);
 
-            // ★3 또는 성급 없는 조합 전용 유닛이면 Rim 연출을 켜고 아니면 끔
-            SetArtValue(RimAmountId, unit.IsMaxStar ? 1f : 0f);
+            // ★3 또는 성급 없는 유닛이면 Rim 연출을 켜고 아니면 끔
+            SetArtValue(RimAmountId, unit.CanPromote ? 0f : 1f);
         }
 
         // 슬롯에 있는 유닛의 조준 방향과 발사 반동 갱신 (BoardScreen.UpdateSlotArt가 매 프레임 호출)
@@ -322,7 +338,23 @@ namespace PokerDefense.UI
             ApplySweep();
             ApplyAppear();
             ApplyPromote();
+            ApplyHoloStar();
         }
+
+        // 홀로그램 별의 네 모서리 색을 지금 시각에 맞춰 바꿈 (Show와 SetAim에서 호출)
+        void ApplyHoloStar()
+        {
+            if (holoStar == false)
+            {
+                return;
+            }
+
+            float hue = Time.time * HoloCyclesPerSecond;
+            starLabel.colorGradient = new VertexGradient(
+                HoloColor(hue), HoloColor(hue + 0.15f), HoloColor(hue + 0.35f), HoloColor(hue + 0.5f));
+        }
+
+        static Color HoloColor(float hue) => Color.HSVToRGB(Mathf.Repeat(hue, 1f), HoloSaturation, 1f);
 
         // 배치·교체로 이 칸에 새 유닛이 들어왔을 때 BoardScreen이 호출하여 Appear 연출을 시작
         // 첫 프레임에 다 보였다가 사라지지 않게 바로 0을 넣음
@@ -363,7 +395,7 @@ namespace PokerDefense.UI
         // 아트가 크게 튀고, 뒤로 빛 고리가 퍼지고, 승급 문구가 떠오르고, 별 표시가 커졌다 돌아옴
         public void PlayPromote(UnitInstance unit)
         {
-            bool max = unit.IsMaxStar;
+            bool max = unit.Star >= UnitDefinition.MaxStar;
             promoteColor = max ? PromoteMaxColor : PromoteColor;
             promoteSize = max ? PromoteMaxSize : 1f;
             promoteText.text = $"{unit.GradeLabel} 승급!";
