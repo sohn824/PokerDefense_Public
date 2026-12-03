@@ -176,7 +176,8 @@ namespace PokerDefense.EditorTools
 
         // 소환된 유닛을 보드에 놓고, 놓을 자리가 없으면 버림
         // 합치기 -> 첫 빈 칸 -> 소환 포기 순으로 처리
-        // 교체는 사용하지 않음
+        // 놓은 뒤 보드 안에서 합칠 수 있는 유닛을 합침
+        // 교체·이동·키커 조합은 사용하지 않음
         static void DoPlacement()
         {
             GridBoard board = placement.Board;
@@ -214,6 +215,33 @@ namespace PokerDefense.EditorTools
             else
             {
                 placement.TryDiscardPending();
+            }
+
+            MergeBoardPairs();
+        }
+
+        // 보드에서 합칠 수 있는 두 유닛(같은 종류·같은 성급)을 더 없을 때까지 앞 칸으로 합침
+        // 합쳐서 오른 성급끼리 다시 합칠 수 있으므로 처음부터 다시 찾음
+        static void MergeBoardPairs()
+        {
+            GridBoard board = placement.Board;
+            bool merged = true;
+
+            while (merged)
+            {
+                merged = false;
+
+                for (int to = 0; to < GridBoard.SlotCount && merged == false; to++)
+                {
+                    for (int from = to + 1; from < GridBoard.SlotCount; from++)
+                    {
+                        if (board.CanMergeSlots(from, to) && placement.TryMergeSlots(from, to))
+                        {
+                            merged = true;
+                            break;
+                        }
+                    }
+                }
             }
         }
 
