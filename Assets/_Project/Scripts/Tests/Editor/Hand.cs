@@ -4,7 +4,7 @@ using PokerDefense.Poker;
 
 namespace PokerDefense.Tests
 {
-    // 테스트에서 핸드를 "As Ks Qs Js Ts" 표기로 쓰기 위한 헬퍼 (테스트 전용)
+    // 테스트에서 핸드를 "As Ks Qs Js Ts" 표기로 쓰기 위한 헬퍼 (테스트 전용, 조커는 "Jk")
     static class Hand
     {
         public static Card[] Of(string notation)
@@ -14,6 +14,11 @@ namespace PokerDefense.Tests
 
         static Card Parse(string token)
         {
+            if (token == "Jk")
+            {
+                return Card.Joker;
+            }
+
             Rank rank = token[0] switch
             {
                 'T' => Rank.Ten,

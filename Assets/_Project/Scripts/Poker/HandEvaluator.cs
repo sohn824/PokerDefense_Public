@@ -19,6 +19,10 @@ namespace PokerDefense.Poker
      * 랭크 비트마스크 = int의 n번 비트로 "랭크 n이 손패에 있음"을 표시한 값
      * Rank enum 값 2~14를 빼기 없이 그대로 비트 번호로 쓰므로 2~14번 비트만 사용
      * 예) A·K·5·3·3 -> 14·13·5·3번 비트가 켜짐 (3이 두 장이어도 비트는 하나)
+     *
+     * 조커(Card.Joker)가 있으면 조커 자리에 다른 카드를 넣어 보고 HandRarity로 가장 희귀한 족보를 고름
+     * 손패의 다른 카드와 같은 카드는 넣지 않으므로 파이브 카드 같은 새 족보는 생기지 않음
+     * 조커는 손패에 한 장까지 (RoundContext가 보장함)
      */
     public static class HandEvaluator
     {
@@ -40,6 +44,12 @@ namespace PokerDefense.Poker
             if (hand == null || hand.Count != HandSize)
             {
                 throw new ArgumentException($"HandSize 오류: 핸드는 정확히 {HandSize}장이어야 함", nameof(hand));
+            }
+
+            int joker = IndexOfJoker(hand);
+            if (joker >= 0)
+            {
+                return EvaluateWithJoker(hand, joker);
             }
 
             // 플러시, 스트레이트류 먼저 처리
@@ -109,6 +119,13 @@ namespace PokerDefense.Poker
             if (hand == null || hand.Count != HandSize)
             {
                 throw new ArgumentException("핸드는 정확히 5장이어야 함", nameof(hand));
+            }
+
+            int joker = IndexOfJoker(hand);
+            if (joker >= 0)
+            {
+                BestSubstitute(hand, joker, out HandCategory best);
+                return best;
             }
 
             int rankMask = 0;      // 손패에 있는 랭크 집합 (비트마스크) - 중복·백스트레이트 판정용
@@ -195,6 +212,174 @@ namespace PokerDefense.Poker
             }
 
             return pairCards == 2 ? HandCategory.OnePair : HandCategory.HighCard;
+        }
+
+        // 조커 자리에 넣어 볼 카드를 담는 버퍼 (확률 계산이 여러 스레드에서 부르므로 스레드마다 따로 둠)
+        [ThreadStatic] static Card[] wildBuffer;
+
+        // 조커 자리 번호 (없으면 -1, 두 장 이상이면 예외)
+        static int IndexOfJoker(IReadOnlyList<Card> hand)
+        {
+            int found = -1;
+            for (int i = 0; i < hand.Count; i++)
+            {
+                if (hand[i].IsJoker)
+                {
+                    if (found >= 0)
+                    {
+                        throw new ArgumentException("조커는 손패에 한 장까지만 쓸 수 있음", nameof(hand));
+                    }
+                    found = i;
+                }
+            }
+            return found;
+        }
+
+        // 조커를 대신할 카드 중 가장 희귀한 족보(HandRarity)를 만드는 카드
+        // 숫자마다 무늬 하나만 넣어 봄 - 나머지 네 장이 모두 같은 무늬면 그 무늬, 아니면 손패와 겹치지 않는 첫 무늬
+        // 네 장이 같은 무늬여도 그 무늬의 같은 카드가 이미 있으면 다른 무늬로 넣음 (같은 카드 두 장 금지)
+        static Card BestSubstitute(IReadOnlyList<Card> hand, int joker, out HandCategory best)
+        {
+            Card[] buffer = wildBuffer ??= new Card[HandSize];
+            for (int i = 0; i < HandSize; i++)
+            {
+                buffer[i] = hand[i];
+            }
+
+            int firstOther = joker == 0 ? 1 : 0;
+            Suit flushSuit = hand[firstOther].Suit;
+            bool othersFlush = true;
+            int othersMask = 0; // 조커를 뺀 네 장의 랭크 집합 (비트마스크)
+            int groupRank = 0;  // 네 장 중 가장 많이 겹친 숫자 (장 수가 같으면 낮은 숫자)
+            int groupSize = 0;
+            for (int i = 0; i < HandSize; i++)
+            {
+                if (i == joker)
+                {
+                    continue;
+                }
+
+                othersFlush &= hand[i].Suit == flushSuit;
+                othersMask |= 1 << (int)hand[i].Rank;
+                int count = 0;
+                for (int j = 0; j < HandSize; j++)
+                {
+                    if (j != joker && hand[j].Rank == hand[i].Rank)
+                    {
+                        count++;
+                    }
+                }
+
+                int rank = (int)hand[i].Rank;
+                if (count > groupSize || (count == groupSize && rank < groupRank))
+                {
+                    groupSize = count;
+                    groupRank = rank;
+                }
+            }
+
+            best = HandCategory.HighCard;
+            int bestRarity = -1;
+            Card bestCard = default;
+            bool isAbsentTried = false;
+            for (int rank = (int)Rank.Two; rank <= (int)Rank.Ace; rank++)
+            {
+                // 확률 계산이 조합마다 이 메소드를 부르므로 결과를 바꿀 수 있는 숫자만 넣어 봄
+                int bit = 1 << rank;
+                if ((othersMask & bit) != 0)
+                {
+                    // 손패에 있는 숫자는 가장 큰 묶음에 겹칠 때가 가장 희귀하므로 그 숫자만 넣어 봄
+                    if (rank != groupRank)
+                    {
+                        continue;
+                    }
+                }
+                else if (MakesStraight(othersMask | bit) == false)
+                {
+                    // 손패에 없고 스트레이트도 만들지 않는 숫자는 어느 것을 넣어도 족보가 같으므로 가장 낮은 하나만 넣어 봄
+                    if (isAbsentTried)
+                    {
+                        continue;
+                    }
+                    isAbsentTried = true;
+                }
+
+                Card candidate = othersFlush ? new Card((Rank)rank, flushSuit) : default;
+                if ((othersFlush == false || Contains(hand, candidate))
+                    && TryFreeCard(hand, (Rank)rank, out candidate) == false)
+                {
+                    // 그 숫자의 네 무늬가 모두 손패에 있으면 넣을 카드가 없음
+                    continue;
+                }
+
+                buffer[joker] = candidate;
+                HandCategory category = CategoryOf(buffer);
+                int rarity = HandRarity.RankOf(category);
+                if (rarity > bestRarity)
+                {
+                    bestRarity = rarity;
+                    best = category;
+                    bestCard = candidate;
+                }
+            }
+            return bestCard;
+        }
+
+        // 랭크 집합에 다섯 숫자가 이어진 구간이 있는지 (A는 1로도 봐서 백스트레이트 포함)
+        static bool MakesStraight(int rankMask)
+        {
+            if ((rankMask & (1 << (int)Rank.Ace)) != 0)
+            {
+                rankMask |= 1 << 1;
+            }
+
+            const int FiveInRow = 0b11111;
+            for (int low = 1; low <= (int)Rank.Ten; low++)
+            {
+                if (((rankMask >> low) & FiveInRow) == FiveInRow)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // rank인 카드 중 손패와 겹치지 않는 첫 카드 (네 무늬가 모두 손패에 있으면 false)
+        static bool TryFreeCard(IReadOnlyList<Card> hand, Rank rank, out Card card)
+        {
+            for (int suit = (int)Suit.Spade; suit <= (int)Suit.Club; suit++)
+            {
+                card = new Card(rank, (Suit)suit);
+                if (Contains(hand, card) == false)
+                {
+                    return true;
+                }
+            }
+            card = default;
+            return false;
+        }
+
+        static bool Contains(IReadOnlyList<Card> hand, Card card)
+        {
+            for (int i = 0; i < hand.Count; i++)
+            {
+                if (hand[i] == card)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // 가장 희귀한 족보를 만드는 카드로 바꿔 판정하고, KeyCards에서 그 카드를 조커로 되돌림
+        static HandResult EvaluateWithJoker(IReadOnlyList<Card> hand, int joker)
+        {
+            Card substitute = BestSubstitute(hand, joker, out _);
+            Card[] filled = hand.ToArray();
+            filled[joker] = substitute;
+            HandResult result = Evaluate(filled);
+            Card[] keys = result.KeyCards.Select(c => c == substitute ? Card.Joker : c).ToArray();
+            return new HandResult(result.Category, keys);
         }
 
         static HandCategory StraightCategory(StraightKind kind, bool isFlush) => kind switch

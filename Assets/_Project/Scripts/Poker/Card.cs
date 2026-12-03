@@ -34,9 +34,16 @@ namespace PokerDefense.Poker
      * 카드 한 장을 나타내는 값 타입 (Rank + Suit)
      * 덱 검색·손패 비교처럼 카드끼리 비교할 일이 많아 IEquatable<Card>를 직접 구현함
      * (구현하지 않으면 List.IndexOf 같은 비교가 boxing을 거쳐 느려짐)
+     * 조커는 덱 52장에 없고 보스 보상으로만 손패에 들어오는 와일드 카드 (Rank 값 0)
      */
     public readonly struct Card : IEquatable<Card>
     {
+        // 조커의 Rank 값 (Rank enum의 2~14와 겹치지 않음)
+        const Rank JokerRank = 0;
+
+        // 아무 카드로나 쓸 수 있는 와일드 카드 (판정은 HandEvaluator가 대신할 카드를 골라서 함)
+        public static readonly Card Joker = new Card(JokerRank, Suit.Spade);
+
         public readonly Rank Rank;
         public readonly Suit Suit;
 
@@ -45,6 +52,8 @@ namespace PokerDefense.Poker
             Rank = rank;
             Suit = suit;
         }
+
+        public bool IsJoker => Rank == JokerRank;
 
         // 카드 숫자와 모양이 모두 같으면 Equal 판정
         public bool Equals(Card other) => Rank == other.Rank && Suit == other.Suit;
@@ -64,7 +73,7 @@ namespace PokerDefense.Poker
         public static bool operator !=(Card left, Card right) => !left.Equals(right);
 
         // 카드를 "As", "Th", "2c"등의 형태로 문자열로 표현 (DebugLog용)
-        public override string ToString() => RankSymbol + SuitSymbol;
+        public override string ToString() => IsJoker ? "Jk" : RankSymbol + SuitSymbol;
 
         string RankSymbol => Rank switch
         {
