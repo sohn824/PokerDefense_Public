@@ -189,9 +189,9 @@ namespace PokerDefense.UI
         {
             List<int> indices = SelectedIndices();
 
-            // 고른 카드가 없으면 아무것도 하지 않음
+            // 고른 카드가 없거나 교체 완료한 카드가 섞여 있으면 아무것도 하지 않음
             // 같은 프레임에 두 번 눌리면 두 번째는 선택이 이미 풀려 빈 교체가 기록되기 때문
-            if (indices.Count == 0)
+            if (indices.Count == 0 || indices.Exists(controller.IsLocked))
             {
                 return;
             }
@@ -234,19 +234,30 @@ namespace PokerDefense.UI
             bool exchanging = phase == RoundPhase.Exchange;
             goalPanel.SetActive(exchanging);
             int picked = 0;
+            // 고른 카드 중 교체해서 잠긴 카드 수 (조커로만 바꿀 수 있음)
+            int lockedPicked = 0;
+            bool jokerReady = stage.Stage.Jokers > 0 && controller.HasJoker == false;
 
             for (int i = 0; i < cardViews.Length; i++)
             {
                 CardView card = cardViews[i];
                 bool locked = controller.IsLocked(i);
-
-                // 교체 단계에서 아직 잠기지 않은 카드만 누를 수 있음 (조커 자리는 CardView가 누르기를 막음)
                 bool joker = controller.IsJoker(i);
-                card.SetInteractable(exchanging && (locked == false || joker));
+                bool jokerTarget = locked && joker == false && jokerReady;
+
+                // 교체 단계에서 잠기지 않은 카드를 누를 수 있고, 조커를 넣을 수 있으면 교체 완료한 카드도 누를 수 있음
+                // 조커 자리는 CardView가 누르기를 막음
+                card.SetInteractable(exchanging && (locked == false || joker || jokerTarget));
 
                 if (joker)
                 {
                     card.SetState(CardView.CardState.Joker);
+                }
+                else if (jokerTarget && card.Selected)
+                {
+                    card.SetState(CardView.CardState.JokerPick);
+                    picked++;
+                    lockedPicked++;
                 }
                 else if (locked)
                 {
@@ -267,8 +278,9 @@ namespace PokerDefense.UI
 
             confirmButton.interactable = exchanging;
 
-            exchangeButton.interactable = exchanging && picked > 0;
-            exchangeLabel.text = picked > 0 ? $"교체\n<size=30>선택한 {picked}장 바꾸기</size>"
+            exchangeButton.interactable = exchanging && picked > 0 && lockedPicked == 0;
+            exchangeLabel.text = lockedPicked > 0 ? "교체\n<size=30>교체 완료 카드 포함</size>"
+                : picked > 0 ? $"교체\n<size=30>선택한 {picked}장 바꾸기</size>"
                 : controller.ExchangeableCount == 0 ? "교체\n<size=30>교체할 카드 없음</size>"
                 : "교체\n<size=30>손패에서 카드 선택</size>";
             RefreshJoker(exchanging, picked);
@@ -280,7 +292,7 @@ namespace PokerDefense.UI
                 return;
             }
 
-            ShowPreview(picked);
+            ShowPreview(picked, lockedPicked);
         }
 
         // 조커 버튼 - 카드를 1장만 골랐고 그 자리에 넣을 수 있을 때만 누를 수 있음
@@ -326,17 +338,18 @@ namespace PokerDefense.UI
         }
 
         // 교체 단계 미리보기 - 지금 확정하면 나올 족보와 유닛, 카드를 골랐으면 그 교체의 확률 요약을 보여줌
-        void ShowPreview(int picked)
+        void ShowPreview(int picked, int lockedPicked)
         {
             HandResult preview = controller.PreviewHand();
             UnitDefinition unit = unitTable.GetDefinition(preview.Category);
             categoryLabel.text = HandCategoryNames.Of(preview.Category);
             confirmLabel.text = "손패 확정\n<size=30>유닛 소환</size>";
-            statusLabel.text = picked > 0 ? $"선택한 {picked}장을 새 카드로 바꿉니다"
+            statusLabel.text = lockedPicked > 0 ? "교체 완료한 카드는 조커로만 바꿀 수 있습니다"
+                : picked > 0 ? $"선택한 {picked}장을 새 카드로 바꿉니다"
                 : $"확정하면 {unit.DisplayName} 소환 · 교체 가능 {controller.ExchangeableCount}장";
 
-            // 카드를 골랐을 때만 그 교체의 확률을 보여줌 (고르기 전에 족보를 추천하지는 않음)
-            bool showOdds = picked > 0 && picked <= HandOdds.MaxSlots;
+            // 교체할 수 있는 카드만 골랐을 때 그 교체의 확률을 보여줌 (고르기 전에 족보를 추천하지는 않음)
+            bool showOdds = picked > 0 && picked <= HandOdds.MaxSlots && lockedPicked == 0;
             goalPanel.SetActive(showOdds);
 
             if (showOdds)

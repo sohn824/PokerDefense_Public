@@ -13,7 +13,8 @@ namespace PokerDefense.Game
      * 일반 교체 - 고른 자리를 덱의 다음 카드로 바꾸고 그 자리를 잠금
      * 여러 번 나눠 바꿀 수 있지만 한 자리는 라운드당 한 번만 바꿀 수 있음
  *
- * 조커 넣기 - 잠기지 않은 자리 하나를 조커로 바꾸고 그 자리를 잠금 (손패당 1장)
+ * 조커 넣기 - 자리 하나를 조커로 바꾸고 그 자리를 잠금 (손패당 1장)
+ * 교체와 별개 행동이라 이미 교체해서 잠긴 자리에도 넣을 수 있음
  * 밀려난 카드는 버리고 덱에서 새로 뽑지 않음
  * 보유 조커 수는 StageContext가 가지므로 여기서는 세지 않음
      *
@@ -171,10 +172,10 @@ namespace PokerDefense.Game
 
         public bool HasJoker => JokerIndex >= 0;
 
-        // index 자리에 조커를 넣을 수 있는지 (교체 단계, 이번 손패에 조커 없음, 잠기지 않은 자리)
+        // index 자리에 조커를 넣을 수 있는지 (교체 단계, 이번 손패에 조커 없음, 손패 범위 안)
         public bool CanPlaceJoker(int index)
             => Phase == RoundPhase.Exchange && HasJoker == false
-            && index >= 0 && index < HandSize && locked[index] == false;
+            && index >= 0 && index < HandSize;
 
         // index 자리에 조커를 넣었을 때의 족보 (넣을 수 없으면 예외, 손패는 바꾸지 않음)
         public HandResult PreviewJoker(int index)

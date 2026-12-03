@@ -33,7 +33,10 @@ namespace PokerDefense.UI
             Locked,
 
             // 조커를 넣은 자리 (잠겼지만 흐리게 하지 않음)
-            Joker
+            Joker,
+
+            // 교체해서 잠긴 자리를 조커 넣을 곳으로 고른 카드
+            JokerPick
         }
 
         static readonly Color RedSuit = new Color(0.80f, 0.15f, 0.15f);
@@ -62,7 +65,7 @@ namespace PokerDefense.UI
         public event Action<CardView> Clicked;
 
         // 교체 대상으로 골라져 있는지 (RoundScreen이 고른 자리를 모을 때 씀)
-        public bool Selected => state == CardState.Pick;
+        public bool Selected => state == CardState.Pick || state == CardState.JokerPick;
 
         CardVisualSet visuals;
         CardState state = CardState.Normal;
@@ -194,7 +197,7 @@ namespace PokerDefense.UI
         {
             state = next;
 
-            bool up = next == CardState.Pick;
+            bool up = next == CardState.Pick || next == CardState.JokerPick;
             bool locked = next == CardState.Locked;
 
             stateScale = up ? PickScale : locked ? LockedScale : 1f;
@@ -344,6 +347,7 @@ namespace PokerDefense.UI
             {
                 case CardState.Pick: return "교체";
                 case CardState.Locked: return "교체 완료";
+                case CardState.JokerPick: return "조커 자리";
                 default: return string.Empty;
             }
         }
