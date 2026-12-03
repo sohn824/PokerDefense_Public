@@ -260,5 +260,23 @@ namespace PokerDefense.Game
             PendingChanged?.Invoke(null);
             return true;
         }
+
+#if UNITY_EDITOR
+        // 지금 DevSummon을 쓸 수 있는지 (손패 확정 뒤 전투 전, HandCheatWindow 버튼 표시용)
+        public bool CanDevSummon => round.Phase == RoundPhase.Place && combat != null && combat.IsFighting == false
+            && flow != null && flow.IsWaitingForBreak == false && flow.IsFinished == false;
+
+        // DevSummon으로 대기 유닛을 바꿨을 때 발생 (구독 - SummonCutIn, 조합 컷인을 재생함)
+        public event Action<UnitDefinition> DevSummoned;
+
+        // 개발 전용 - 배치 대기 유닛을 unit으로 바꿈 (족보로 나오지 않는 조합 유닛 확인용)
+        // 대기 유닛이 있으면 덮어쓰고, 이미 배치했으면 새로 대기시킴
+        public void DevSummon(UnitDefinition unit)
+        {
+            Pending = new UnitInstance(unit);
+            PendingChanged?.Invoke(Pending);
+            DevSummoned?.Invoke(unit);
+        }
+#endif // UNITY_EDITOR
     }
 }

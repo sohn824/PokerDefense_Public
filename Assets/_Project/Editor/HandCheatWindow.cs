@@ -12,6 +12,7 @@ namespace PokerDefense.EditorTools
      * 원하는 족보로 손패를 바꾸는 에디터 창 (개발 전용)
      * 손패만 바꾸며 라운드는 다시 열지 않음
      * 바꾼 뒤에는 평소대로 손패 확정을 눌러 소환
+     * 족보로 나오지 않는 조합 유닛은 창 아래에 따로 두고, 고르면 손패와 상관없이 바로 배치 단계로 넘어감
      */
     public sealed class HandCheatWindow : EditorWindow
     {
@@ -21,7 +22,7 @@ namespace PokerDefense.EditorTools
         [MenuItem("DevMode/족보 소환")]
         static void Open()
         {
-            GetWindow<HandCheatWindow>("족보 소환").minSize = new Vector2(300f, 320f);
+            GetWindow<HandCheatWindow>("족보 소환").minSize = new Vector2(300f, 420f);
         }
 
         void Update()
@@ -59,6 +60,59 @@ namespace PokerDefense.EditorTools
                     }
                 }
             }
+
+            DrawCombinations(round);
+        }
+
+        // 창 아래에 따로 두는 조합 유닛 소환 버튼
+        // 교체 단계면 손패를 그대로 확정해 배치 단계로 넘긴 뒤 배치 대기 유닛을 조합 유닛으로 바꿈
+        void DrawCombinations(RoundController round)
+        {
+            HandUnitTable table = Table();
+            if (table == null || table.Combinations.Count == 0)
+            {
+                return;
+            }
+
+            PlacementController placement = Application.isPlaying ? FindAnyObjectByType<PlacementController>() : null;
+            string blocked = round == null || placement == null ? "플레이 중인 Game 씬에서만 쓸 수 있습니다."
+                : round.CanForceHand == false && placement.CanDevSummon == false ? "교체 단계나 전투 전 배치 단계에서만 소환할 수 있습니다."
+                : GameSession.IsPaused ? "일시정지 중에는 소환할 수 없습니다."
+                : null;
+
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                EditorGUILayout.LabelField("조합 유닛 (손패와 상관없이 바로 배치)", EditorStyles.boldLabel);
+
+                if (blocked != null)
+                {
+                    EditorGUILayout.HelpBox(blocked, MessageType.Info);
+                }
+
+                using (new EditorGUI.DisabledScope(blocked != null))
+                {
+                    foreach (HandUnitTable.Combination recipe in table.Combinations)
+                    {
+                        if (recipe.result != null && GUILayout.Button(recipe.result.DisplayName, GUILayout.Height(24f)))
+                        {
+                            SummonCombination(round, placement, recipe.result);
+                        }
+                    }
+                }
+            }
+        }
+
+        static void SummonCombination(RoundController round, PlacementController placement, UnitDefinition unit)
+        {
+            if (round.Phase == RoundPhase.Exchange)
+            {
+                round.ConfirmHand();
+            }
+
+            if (placement.CanDevSummon)
+            {
+                placement.DevSummon(unit);
+            }
         }
 
         // 버튼을 누를 수 없는 이유를 문자열로 반환
@@ -94,6 +148,24 @@ namespace PokerDefense.EditorTools
 
         UnitDefinition UnitFor(HandCategory category)
         {
+            if (Table() == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                return unitTable.GetDefinition(category);
+            }
+            catch (System.InvalidOperationException)
+            {
+                return null;
+            }
+        }
+
+        // 프로젝트의 HandUnitTable 에셋 (처음 한 번만 찾음, 없으면 null)
+        HandUnitTable Table()
+        {
             if (unitTable == null)
             {
                 string[] found = AssetDatabase.FindAssets($"t:{nameof(HandUnitTable)}");
@@ -107,14 +179,7 @@ namespace PokerDefense.EditorTools
                     AssetDatabase.GUIDToAssetPath(found[0]));
             }
 
-            try
-            {
-                return unitTable.GetDefinition(category);
-            }
-            catch (System.InvalidOperationException)
-            {
-                return null;
-            }
+            return unitTable;
         }
     }
 }

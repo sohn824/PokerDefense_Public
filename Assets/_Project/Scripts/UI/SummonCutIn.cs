@@ -16,6 +16,7 @@ namespace PokerDefense.UI
      *
      * 구독 - RoundController.Evaluated(족보 확정), PhaseChanged(새 라운드에서 닫음)
      * PlacementController.Placed(Combined일 때만 조합 컷인을 재생함)
+     * PlacementController.DevSummoned(에디터 전용, DevMode 조합 유닛 소환)
      */
     public sealed class SummonCutIn : MonoBehaviour
     {
@@ -55,6 +56,9 @@ namespace PokerDefense.UI
             round.Evaluated += OnEvaluated;
             if (placement != null) placement.Placed += OnPlaced;
             round.PhaseChanged += OnPhaseChanged;
+#if UNITY_EDITOR
+            if (placement != null) placement.DevSummoned += OnDevSummoned;
+#endif
         }
 
         void OnDisable()
@@ -62,6 +66,9 @@ namespace PokerDefense.UI
             round.Evaluated -= OnEvaluated;
             if (placement != null) placement.Placed -= OnPlaced;
             round.PhaseChanged -= OnPhaseChanged;
+#if UNITY_EDITOR
+            if (placement != null) placement.DevSummoned -= OnDevSummoned;
+#endif
             Close();
         }
 
@@ -88,6 +95,14 @@ namespace PokerDefense.UI
                 ShowUnit(placement.Board[index].Definition, "조합 소환");
             }
         }
+
+#if UNITY_EDITOR
+        // DevMode 조합 유닛 소환 - 손패 확정으로 뜬 족보 컷인을 조합 컷인으로 바꿈
+        void OnDevSummoned(UnitDefinition unit)
+        {
+            ShowUnit(unit, "조합 소환");
+        }
+#endif
 
         // 족보 소환과 조합 소환이 같은 원화·배너 연출을 사용함
         void ShowUnit(UnitDefinition unit, string category)
