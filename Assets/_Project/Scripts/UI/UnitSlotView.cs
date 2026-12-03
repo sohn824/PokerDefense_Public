@@ -52,6 +52,28 @@ namespace PokerDefense.UI
         const float SweepSeconds = 0.9f;
         static readonly int SweepProgressId = Shader.PropertyToID("_SweepProgress");
 
+        // 승급 연출용 상수 (아트 튀기·빛 고리·승급 문구·별 강조)
+        const float PromoteSeconds = 1.1f;
+        const float PromotePopSeconds = 0.35f;
+        const float PromotePunch = 0.3f;
+        const float PromoteRingSeconds = 0.6f;
+        const float PromoteRingFrom = 0.4f;
+        const float PromoteRingTo = 1.7f;
+        const float PromoteRingY = 0f;
+        const float PromoteTextY = 0.55f;
+        const float PromoteTextRise = 0.45f;
+        const float PromoteTextFadeStart = 0.7f;
+        const float PromoteStarPop = 0.8f;
+        static readonly Color PromoteColor = new Color(0.6f, 0.95f, 1f);
+
+        // ★3이 되면 금색으로 더 크게 보여줌
+        static readonly Color PromoteMaxColor = new Color(1f, 0.82f, 0.25f);
+        const float PromoteMaxSize = 1.3f;
+
+        // 빛 고리 텍스처 크기 (코드로 한 번 만들어 모든 칸이 같이 씀)
+        const int RingTextureSize = 128;
+        static Sprite promoteRingSprite;
+
         // 최고 성급 Rim 연출용 프로퍼티
         static readonly int RimAmountId = Shader.PropertyToID("_RimAmount");
 
@@ -90,6 +112,17 @@ namespace PokerDefense.UI
 
         // Appear 연출을 시작한 Time.time (재생 중이 아니면 -1)
         float appearStartedAt = -1f;
+
+        // 승급 연출의 빛 고리와 문구
+        SpriteRenderer promoteRing;
+        TextMeshPro promoteText;
+
+        // 승급 연출을 시작한 Time.time (재생 중이 아니면 -1)
+        float promoteStartedAt = -1f;
+
+        // 이번 승급 연출의 색과 크기 배율 (★3이면 금색·더 큼)
+        Color promoteColor;
+        float promoteSize = 1f;
 
         // 이 칸만 빛나게 하려고 Sweep 진행도·Rim 세기·Appear 진행도를 머티리얼 대신 여기에 넣음
         // (UnitSprite.shader의 _SweepProgress·_RimAmount·_AppearProgress 프로퍼티)
@@ -141,7 +174,69 @@ namespace PokerDefense.UI
             if (actionHint == null)
             {
                 BuildActionHint();
+                BuildPromote();
             }
+        }
+
+        // Bind에서 처음 한 번 호출
+        // 아트 뒤에 퍼지는 빛 고리와, starLabel을 복제한 승급 문구를 만듦
+        void BuildPromote()
+        {
+            GameObject ring = new GameObject("PromoteRing", typeof(SpriteRenderer));
+            ring.transform.SetParent(transform, false);
+            ring.transform.localPosition = new Vector3(0f, PromoteRingY, 0f);
+            promoteRing = ring.GetComponent<SpriteRenderer>();
+            promoteRing.sprite = PromoteRingSprite();
+            promoteRing.sortingLayerID = art.sortingLayerID;
+            // 유닛 아트 바로 뒤에 그림
+            promoteRing.sortingOrder = art.sortingOrder - 1;
+            promoteRing.enabled = false;
+
+            promoteText = Instantiate(starLabel, transform);
+            promoteText.name = "PromoteText";
+            promoteText.fontSize = starLabel.fontSize * 1.3f;
+            promoteText.rectTransform.sizeDelta = new Vector2(2.4f, 0.5f);
+            promoteText.alignment = TextAlignmentOptions.Center;
+            promoteText.textWrappingMode = TextWrappingModes.NoWrap;
+            promoteText.outlineColor = new Color32(0, 0, 0, 255);
+            promoteText.outlineWidth = 0.3f;
+            promoteText.sortingOrder = 9;
+            promoteText.text = string.Empty;
+            promoteText.gameObject.SetActive(false);
+        }
+
+        // 가운데가 은은하게 밝고 가장자리에 밝은 띠가 있는 원형 빛 고리 스프라이트 (처음 쓸 때 한 번 만듦)
+        static Sprite PromoteRingSprite()
+        {
+            if (promoteRingSprite != null)
+            {
+                return promoteRingSprite;
+            }
+
+            Texture2D texture = new Texture2D(RingTextureSize, RingTextureSize, TextureFormat.RGBA32, false);
+            texture.wrapMode = TextureWrapMode.Clamp;
+            float half = RingTextureSize * 0.5f;
+
+            for (int y = 0; y < RingTextureSize; y++)
+            {
+                for (int x = 0; x < RingTextureSize; x++)
+                {
+                    // 중심에서의 거리 (0 중심 -> 1 가장자리)
+                    float d = new Vector2(x + 0.5f - half, y + 0.5f - half).magnitude / half;
+                    float band = (d - 0.8f) / 0.09f;
+                    float ring = Mathf.Exp(-band * band);
+                    float glow = 0.3f * Mathf.Clamp01(1f - d);
+                    float alpha = d >= 1f ? 0f : Mathf.Clamp01(ring + glow);
+                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            }
+
+            texture.Apply();
+
+            // 1유닛 크기 스프라이트 (칸 높이와 같음)
+            promoteRingSprite = Sprite.Create(texture, new Rect(0f, 0f, RingTextureSize, RingTextureSize),
+                new Vector2(0.5f, 0.5f), RingTextureSize);
+            return promoteRingSprite;
         }
 
         // 빈 문자열이면 문구를 숨김
@@ -175,6 +270,7 @@ namespace PokerDefense.UI
                     SetArtValue(AppearProgressId, 1f);
                 }
 
+                StopPromote();
                 return;
             }
 
@@ -225,6 +321,7 @@ namespace PokerDefense.UI
             ApplyMuzzle(direction, secondsSinceShot, shotCount, artScale / artFitScale);
             ApplySweep();
             ApplyAppear();
+            ApplyPromote();
         }
 
         // 배치·교체로 이 칸에 새 유닛이 들어왔을 때 BoardScreen이 호출하여 Appear 연출을 시작
@@ -260,6 +357,81 @@ namespace PokerDefense.UI
         public void PlaySweep()
         {
             sweepStartedAt = Time.time;
+        }
+
+        // 머지로 성급이 오른 순간 BoardScreen이 호출하여 승급 연출을 시작 (Sweep과 함께 재생)
+        // 아트가 크게 튀고, 뒤로 빛 고리가 퍼지고, 승급 문구가 떠오르고, 별 표시가 커졌다 돌아옴
+        public void PlayPromote(UnitInstance unit)
+        {
+            bool max = unit.IsMaxStar;
+            promoteColor = max ? PromoteMaxColor : PromoteColor;
+            promoteSize = max ? PromoteMaxSize : 1f;
+            promoteText.text = $"{unit.GradeLabel} 승급!";
+            promoteText.gameObject.SetActive(true);
+            promoteRing.enabled = true;
+            promoteStartedAt = Time.time;
+            ApplyPromote();
+        }
+
+        // 승급 연출 진행 (SetAim에서 매 프레임 호출, 아트 튀기는 ApplyArtTransform이 PromotePop으로 반영)
+        void ApplyPromote()
+        {
+            if (promoteStartedAt < 0f)
+            {
+                return;
+            }
+
+            float elapsed = Time.time - promoteStartedAt;
+
+            if (elapsed >= PromoteSeconds)
+            {
+                StopPromote();
+                return;
+            }
+
+            // 빛 고리 - PromoteRingSeconds 동안 커지며 흐려짐
+            float ringT = Mathf.Clamp01(elapsed / PromoteRingSeconds);
+            float ringEase = 1f - (1f - ringT) * (1f - ringT);
+            float ringScale = Mathf.Lerp(PromoteRingFrom, PromoteRingTo, ringEase) * promoteSize;
+            promoteRing.transform.localScale = new Vector3(ringScale, ringScale, 1f);
+            promoteRing.color = new Color(promoteColor.r, promoteColor.g, promoteColor.b, 1f - ringT);
+
+            // 승급 문구 - 위로 떠오르고 끝에서 흐려짐
+            float t = elapsed / PromoteSeconds;
+            float fade = 1f - Mathf.Clamp01((t - PromoteTextFadeStart) / (1f - PromoteTextFadeStart));
+            promoteText.transform.localPosition = new Vector3(0f, PromoteTextY + PromoteTextRise * (1f - (1f - t) * (1f - t)), 0f);
+            promoteText.color = new Color(promoteColor.r, promoteColor.g, promoteColor.b, fade);
+            float textScale = promoteSize * (1f + 0.3f * PromotePop(elapsed));
+            promoteText.transform.localScale = new Vector3(textScale, textScale, 1f);
+
+            // 별 표시 - 아트와 같이 커졌다 돌아옴
+            float starScale = 1f + PromoteStarPop * PromotePop(elapsed);
+            starLabel.transform.localScale = new Vector3(starScale, starScale, 1f);
+        }
+
+        // 시작 후 PromotePopSeconds 동안 0 -> 1 -> 0으로 오르내리는 튀기 세기 (재생 중이 아니면 0)
+        float PromotePop(float elapsed)
+        {
+            if (promoteStartedAt < 0f || elapsed >= PromotePopSeconds)
+            {
+                return 0f;
+            }
+
+            return Mathf.Sin(Mathf.PI * elapsed / PromotePopSeconds);
+        }
+
+        // 승급 연출을 끝내고 빛 고리·문구를 숨기며 별 표시 크기를 되돌림
+        void StopPromote()
+        {
+            if (promoteRing == null)
+            {
+                return;
+            }
+
+            promoteStartedAt = -1f;
+            promoteRing.enabled = false;
+            promoteText.gameObject.SetActive(false);
+            starLabel.transform.localScale = Vector3.one;
         }
 
         // Sweep 진행도(0 -> 1)를 셰이더에 넣음 (SetAim에서 매 프레임 호출)
@@ -440,8 +612,11 @@ namespace PokerDefense.UI
             // 호흡 상수를 time에 따라 Sin으로 흔들어서 아트가 살짝 커졌다 작아졌다 하도록 함
             float breath = Mathf.Sin(Time.time * BreathSpeed) * BreathAmount;
 
-            // 호흡과 반동(punch)을 합쳐서 스케일을 계산 (둘의 계수를 합쳐서 아트를 그만큼 키움)
-            float scale = artFitScale * (1f + punch + breath);
+            // 승급 순간에는 아트가 크게 튀었다 돌아옴
+            float promote = PromotePunch * promoteSize * PromotePop(Time.time - promoteStartedAt);
+
+            // 호흡과 반동(punch)·승급 튀기를 합쳐서 스케일을 계산 (계수를 합쳐서 아트를 그만큼 키움)
+            float scale = artFitScale * (1f + punch + breath + promote);
             art.transform.localPosition = new Vector3(0f, ArtBottomY, 0f);
             art.transform.localScale = new Vector3(scale, scale, 1f);
 

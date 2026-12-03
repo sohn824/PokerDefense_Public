@@ -14,9 +14,26 @@ namespace PokerDefense.UI
      * 조커 넣기 - 카드 1장을 고르고 조커 버튼을 누르면 확인 창에 그 자리의 결과를 보여준 뒤 넣음
      * RoundController 이벤트를 받아 갱신하고, 입력은 RoundController 메서드로만 넘김
      * 손패 크기가 상수 5라 카드 칸을 씬에 고정해 두고 생성하지 않음
+     * 교체·조커로 족보가 오르면 손패 위에 족보 상승 배너를 잠깐 띄움 (배너는 Awake에서 코드로 만듦)
      */
     public sealed class RoundScreen : MonoBehaviour
     {
+        // 족보 상승 배너 연출용 상수
+        const float RankUpSeconds = 1.4f;
+        const float RankUpPopSeconds = 0.2f;
+        const float RankUpFadeStart = 1.0f;
+        const float RankUpPopScale = 1.25f;
+        const float RankUpLabelPopScale = 1.35f;
+        // 손패 카드 위에 겹쳐 띄움 (위의 안내 문구를 가리지 않게)
+        static readonly Vector2 RankUpBannerPosition = new Vector2(0f, -420f);
+        static readonly Vector2 RankUpBannerSize = new Vector2(720f, 128f);
+        static readonly Color RankUpPlateColor = new Color(0.04f, 0.06f, 0.09f, 0.88f);
+        static readonly Color RankUpColor = new Color(0.45f, 1f, 0.55f);
+
+        // 스트레이트 이상으로 오르면 금색으로 더 크게 보여줌
+        static readonly Color RankUpStrongColor = new Color(1f, 0.84f, 0.28f);
+        const float RankUpStrongScale = 1.15f;
+
         [SerializeField] RoundController controller;
 
         // 고른 카드를 교체할 때의 확률 요약 (이름은 예전 목표 족보 표시 기능에서 남음)
@@ -48,8 +65,28 @@ namespace PokerDefense.UI
         // 새 손패를 받는 중인지 (이때 바뀐 카드는 교체가 아니라 Burn 연출을 하지 않음)
         bool dealing;
 
+        // 지금 화면의 손패 족보 (교체·조커 전후를 비교해 족보 상승을 찾음)
+        HandCategory shownCategory;
+
+        // 족보 상승 배너 (판·문구)
+        RectTransform rankUpBanner;
+        CanvasGroup rankUpGroup;
+        TextMeshProUGUI rankUpLabel;
+
+        // 족보 상승 연출을 시작한 Time.time (재생 중이 아니면 -1)
+        float rankUpStartedAt = -1f;
+
+        // 이번 족보 상승 배너의 최대 배율 (스트레이트 이상이면 더 큼)
+        float rankUpScale = 1f;
+
+        // 족보 이름 글자의 원래 색 (족보 상승 때 잠깐 바꿨다가 되돌림)
+        Color categoryColor;
+
         void Awake()
         {
+            categoryColor = categoryLabel.color;
+            BuildRankUpBanner();
+
             for (int i = 0; i < cardViews.Length; i++)
             {
                 cardViews[i].Bind(cardVisuals);
@@ -72,6 +109,7 @@ namespace PokerDefense.UI
         {
             controller.CancelOdds();
             goalPanel.SetActive(false);
+            StopRankUp();
         }
 
         void OnEnable()
@@ -107,6 +145,11 @@ namespace PokerDefense.UI
                 // 바로 이어서 오는 ShowHand는 새 손패라 Burn 연출을 하지 않음
                 dealing = true;
             }
+            else
+            {
+                // 손패를 확정하면 족보 상승 배너는 소환 컷인과 겹치지 않게 바로 닫음
+                StopRankUp();
+            }
 
             Refresh();
         }
@@ -125,6 +168,9 @@ namespace PokerDefense.UI
                 shownHand = new Card[cardViews.Length];
             }
 
+            // 조커를 넣어 바뀐 손패인지 (조커는 넣을 때 자체 효과음이 있어 족보 상승 효과음을 겹치지 않음)
+            bool jokerPlaced = false;
+
             for (int i = 0; i < cardViews.Length; i++)
             {
                 cardViews[i].Show(hand[i]);
@@ -133,6 +179,7 @@ namespace PokerDefense.UI
                 if (exchanged && hand[i] != shownHand[i])
                 {
                     cardViews[i].PlayBurn();
+                    jokerPlaced |= controller.IsJoker(i);
                 }
                 else if (newHand)
                 {
@@ -142,7 +189,116 @@ namespace PokerDefense.UI
                 shownHand[i] = hand[i];
             }
 
+            // 교체·조커 전후 족보를 비교해 올랐으면 족보 상승 연출
+            HandCategory before = shownCategory;
+            shownCategory = controller.PreviewHand().Category;
+
+            if (exchanged && HandRarity.RankOf(shownCategory) > HandRarity.RankOf(before))
+            {
+                PlayRankUp(before, shownCategory, jokerPlaced == false);
+            }
+
             Refresh();
+        }
+
+        // 족보 상승 배너를 만듦 (어두운 판 위에 두 줄 문구, 누르기를 막지 않음)
+        void BuildRankUpBanner()
+        {
+            GameObject banner = new GameObject("RankUpBanner", typeof(RectTransform), typeof(CanvasGroup), typeof(Image));
+            rankUpBanner = (RectTransform)banner.transform;
+            rankUpBanner.SetParent(transform, false);
+            rankUpBanner.anchorMin = new Vector2(0.5f, 0.5f);
+            rankUpBanner.anchorMax = new Vector2(0.5f, 0.5f);
+            rankUpBanner.anchoredPosition = RankUpBannerPosition;
+            rankUpBanner.sizeDelta = RankUpBannerSize;
+
+            Image plate = banner.GetComponent<Image>();
+            plate.color = RankUpPlateColor;
+            plate.raycastTarget = false;
+
+            rankUpGroup = banner.GetComponent<CanvasGroup>();
+            rankUpGroup.blocksRaycasts = false;
+            rankUpGroup.interactable = false;
+
+            GameObject text = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            RectTransform textRect = (RectTransform)text.transform;
+            textRect.SetParent(rankUpBanner, false);
+            textRect.anchorMin = Vector2.zero;
+            textRect.anchorMax = Vector2.one;
+            textRect.offsetMin = Vector2.zero;
+            textRect.offsetMax = Vector2.zero;
+
+            // 글꼴은 족보 이름 글자와 같은 것을 씀
+            rankUpLabel = text.GetComponent<TextMeshProUGUI>();
+            rankUpLabel.font = categoryLabel.font;
+            rankUpLabel.fontSharedMaterial = categoryLabel.fontSharedMaterial;
+            rankUpLabel.fontSize = 34f;
+            rankUpLabel.alignment = TextAlignmentOptions.Center;
+            rankUpLabel.textWrappingMode = TextWrappingModes.NoWrap;
+            rankUpLabel.raycastTarget = false;
+
+            banner.SetActive(false);
+        }
+
+        // 족보 상승 배너를 띄우고 족보 이름 글자를 강조함
+        void PlayRankUp(HandCategory before, HandCategory after, bool playSound)
+        {
+            bool strong = HandRarity.RankOf(after) >= HandRarity.RankOf(HandCategory.Straight);
+            Color color = strong ? RankUpStrongColor : RankUpColor;
+            rankUpScale = strong ? RankUpStrongScale : 1f;
+
+            rankUpLabel.color = color;
+            rankUpLabel.text = $"더 높은 족보!\n<size=52>{HandCategoryNames.Of(before)} → {HandCategoryNames.Of(after)}</size>";
+            rankUpBanner.SetAsLastSibling();
+            rankUpBanner.gameObject.SetActive(true);
+            rankUpStartedAt = Time.time;
+            ApplyRankUp();
+
+            if (playSound)
+            {
+                AudioManager.Instance?.Play(strong ? AudioManager.Sfx.MergeStar3 : AudioManager.Sfx.MergeStar2);
+            }
+        }
+
+        void Update()
+        {
+            ApplyRankUp();
+        }
+
+        // 족보 상승 연출 진행 - 배너와 족보 이름 글자가 커졌다 돌아오고, 배너는 끝에서 흐려짐
+        void ApplyRankUp()
+        {
+            if (rankUpStartedAt < 0f)
+            {
+                return;
+            }
+
+            float elapsed = Time.time - rankUpStartedAt;
+
+            if (elapsed >= RankUpSeconds)
+            {
+                StopRankUp();
+                return;
+            }
+
+            // 처음 RankUpPopSeconds 동안 크게 튀었다가 원래 크기로 돌아옴
+            float pop = Mathf.Sin(Mathf.PI * Mathf.Clamp01(elapsed / RankUpPopSeconds));
+            float scale = rankUpScale * (1f + (RankUpPopScale - 1f) * pop);
+            rankUpBanner.localScale = new Vector3(scale, scale, 1f);
+            rankUpGroup.alpha = 1f - Mathf.Clamp01((elapsed - RankUpFadeStart) / (RankUpSeconds - RankUpFadeStart));
+
+            float labelScale = 1f + (RankUpLabelPopScale - 1f) * pop;
+            categoryLabel.transform.localScale = new Vector3(labelScale, labelScale, 1f);
+            categoryLabel.color = Color.Lerp(rankUpLabel.color, categoryColor, elapsed / RankUpSeconds);
+        }
+
+        // 족보 상승 연출을 끝내고 배너를 숨기며 족보 이름 글자를 원래대로 되돌림
+        void StopRankUp()
+        {
+            rankUpStartedAt = -1f;
+            rankUpBanner.gameObject.SetActive(false);
+            categoryLabel.transform.localScale = Vector3.one;
+            categoryLabel.color = categoryColor;
         }
 
         // 족보 확정 결과 표시와 등급별 효과음 재생

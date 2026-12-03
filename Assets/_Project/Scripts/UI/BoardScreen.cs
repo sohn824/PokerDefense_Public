@@ -51,7 +51,13 @@ namespace PokerDefense.UI
         const float RingWidth = 0.08f;
         static readonly Color RingColor = new Color(1f, 0.95f, 0.6f, 0.7f);
 
+        // ★3 승급 때 카메라를 살짝 흔드는 세기·시간
+        const float ShakePromoteMax = 0.06f;
+        const float ShakePromoteMaxSeconds = 0.3f;
+
         int selected = NoSelection;
+
+        ScreenShake shake;
 
         LineRenderer rangeRing;
 
@@ -68,6 +74,7 @@ namespace PokerDefense.UI
             sellButton.onClick.AddListener(OnSell);
 
             BuildRangeRing();
+            shake = new ScreenShake(boardCamera != null ? boardCamera.transform : null);
 
             // PlacementController 이벤트 구독
             placement.PendingChanged += OnPendingChanged;
@@ -100,6 +107,7 @@ namespace PokerDefense.UI
         void Update()
         {
             UpdateSlotArt();
+            shake.Tick();
 
             if (GameSession.IsPaused || Pointer.current == null || Pointer.current.press.wasPressedThisFrame == false)
             {
@@ -163,19 +171,26 @@ namespace PokerDefense.UI
             else if (result == PlacementResult.Merged)
             {
                 // 합쳐진 성급에 맞는 효과음 선택
-                int star = placement.Board[index] != null ? placement.Board[index].Star : 2;
+                UnitInstance merged = placement.Board[index];
+                int star = merged != null ? merged.Star : 2;
 
                 if (star >= 3)
                 {
                     AudioManager.Instance?.Play(AudioManager.Sfx.MergeStar3);
+                    shake.Add(ShakePromoteMax, ShakePromoteMaxSeconds);
                 }
                 else
                 {
                     AudioManager.Instance?.Play(AudioManager.Sfx.MergeStar2);
                 }
 
-                // 강해진 칸에 Sweep 연출
+                // 강해진 칸에 Sweep·승급 연출
                 slots[index].PlaySweep();
+
+                if (merged != null)
+                {
+                    slots[index].PlayPromote(merged);
+                }
             }
 
             selected = NoSelection;
