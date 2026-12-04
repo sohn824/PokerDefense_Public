@@ -320,13 +320,13 @@ namespace PokerDefense.UI
 
             if (secondsSinceShot >= 0f && attacksPerSecond > 0f)
             {
-                float duration = Mathf.Min(RecoilMaxSeconds, RecoilIntervalRatio / attacksPerSecond);
+                float duration = Mathf.Min(current.Definition.StraightPierce ? 0.16f : RecoilMaxSeconds, RecoilIntervalRatio / attacksPerSecond);
 
                 if (secondsSinceShot < duration)
                 {
                     // 쏘는 순간 커졌다가 원래 크기로 되돌아옴
                     float remain = 1f - (secondsSinceShot / duration);
-                    punch = RecoilAmount * remain * remain;
+                    punch = (current.Definition.StraightPierce ? 0.10f : RecoilAmount) * remain * remain;
                 }
             }
 

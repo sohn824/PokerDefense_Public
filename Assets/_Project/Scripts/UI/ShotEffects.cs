@@ -70,15 +70,25 @@ namespace PokerDefense.UI
         readonly Sprite glowSprite;
         readonly Sprite streakSprite;
         readonly Sprite dotSprite;
+        readonly Sprite impactSprite;
 
         readonly Tracer[] tracers = new Tracer[TracerPoolSize];
         int tracerCursor;
 
         readonly Beam[] beams = new Beam[BeamPoolSize];
         int beamCursor;
-        readonly LineRenderer[] trackTrails = new LineRenderer[BeamPoolSize];
-        readonly float[] trackBorn = new float[BeamPoolSize];
-        int trackCursor;
+        readonly Impact[] impacts = new Impact[32];
+        int impactCursor;
+        static readonly TracerStyle SniperTracer = new TracerStyle(0.10f, 0.09f, new Color(1f, 0.93f, 0.76f, 1f));
+
+        sealed class Impact
+        {
+            public SpriteRenderer Core;
+            public SpriteRenderer[] Sparks;
+            public Vector2 Position;
+            public float BornAt = float.NegativeInfinity;
+            public float Size;
+        }
 
         // 총구에서 적까지 날아가는 Tracer 1개
         sealed class Tracer
@@ -114,6 +124,16 @@ namespace PokerDefense.UI
                 return (1f - r) * (1f - r);
             });
 
+            impactSprite = MakeSprite(128, 128, (x, y) =>
+            {
+                float dx = (x - 0.5f) * 2f, dy = (y - 0.5f) * 2f;
+                float angle = Mathf.Atan2(dy, dx);
+                float radius = Mathf.Sqrt(dx * dx + dy * dy);
+                float edge = 0.12f + 0.7f * Mathf.Pow(Mathf.Abs(Mathf.Cos(angle * 3f + 0.35f)), 18f)
+                    + 0.13f * Mathf.Pow(Mathf.Abs(Mathf.Sin(angle * 5f)), 8f);
+                return Mathf.Clamp01((edge - radius) * 35f);
+            });
+
             for (int i = 0; i < tracers.Length; i++)
             {
                 tracers[i] = new Tracer { Renderer = MakeRenderer("Tracer", parent, streakSprite, additive) };
@@ -130,19 +150,14 @@ namespace PokerDefense.UI
                     BornAt = float.NegativeInfinity,
                 };
 
-                var go = new GameObject("TrackPierceTrail");
-                go.transform.SetParent(parent, false);
-                var line = go.AddComponent<LineRenderer>();
-                line.useWorldSpace = false;
-                line.sharedMaterial = additive != null ? additive : tracers[0].Renderer.sharedMaterial;
-                line.startWidth = line.endWidth = 0.09f;
-                line.numCornerVertices = 3;
-                line.enabled = false;
-                trackTrails[i] = line;
-                trackBorn[i] = float.NegativeInfinity;
-
                 // 꼬리는 적 쪽이 밝고 끝으로 갈수록 투명해야 하므로 Streak을 뒤집어 씀
                 beams[i].Tail.flipX = true;
+            }
+            for (int i = 0; i < impacts.Length; i++)
+            {
+                var impact = new Impact { Core = MakeRenderer("SniperImpactCore", parent, impactSprite, additive), Sparks = new SpriteRenderer[6] };
+                for (int j = 0; j < impact.Sparks.Length; j++) impact.Sparks[j] = MakeRenderer("SniperImpactSpark", parent, streakSprite, additive);
+                impacts[i] = impact;
             }
         }
 
@@ -176,20 +191,21 @@ namespace PokerDefense.UI
         }
 
         // 관통 1발의 Beam을 그림 (유닛에 궤적 스프라이트가 없으면 그리지 않음)
-        public void SpawnBeam(UnitDefinition source, Vector2 origin, AimDirection direction, Vector2 target, float targetProgress = 0f)
+        public void SpawnBeam(UnitDefinition source, Vector2 origin, AimDirection direction, Vector2 target)
         {
-            if (source != null && source.PierceFollowsTrack)
+            if (source != null && source.StraightPierce)
             {
-                int index = trackCursor;
-                trackCursor = (trackCursor + 1) % trackTrails.Length;
-                var line = trackTrails[index];
-                var points = TrackPiercePoints(origin + MuzzleOffsetOf(source, direction), targetProgress, source.PierceLength);
-                line.positionCount = points.Length;
-                line.SetPositions(points);
-                line.sortingOrder = OrderFor(direction, 0);
-                line.startColor = line.endColor = new Color(1f, 0.8f, 0.42f, 1f);
-                trackBorn[index] = Time.time;
-                line.enabled = true;
+                var muzzle = PierceGeometry.Muzzle(source, origin, direction);
+                var tracer = tracers[tracerCursor];
+                tracerCursor = (tracerCursor + 1) % tracers.Length;
+                tracer.From = muzzle;
+                tracer.To = PierceGeometry.End(muzzle, target, source.PierceLength);
+                tracer.Style = SniperTracer;
+                tracer.BornAt = Time.time;
+                tracer.Renderer.sortingOrder = OrderFor(direction, 0);
+                tracer.Renderer.enabled = true;
+                TickTracer(tracer);
+                SpawnSniperImpact(muzzle, 0.55f, OrderFor(direction, 1));
                 return;
             }
             Sprite core = source == null ? null : source.PierceTrailEffect;
@@ -223,27 +239,49 @@ namespace PokerDefense.UI
             TickBeam(beam);
         }
 
-        // 실제 관통 판정과 같은 누적 진행도 기준으로 뒤쪽 트랙을 샘플링함.
-        public static Vector3[] TrackPiercePoints(Vector2 muzzle, float targetProgress, float length)
+        // 짧은 백색 충격과 흩어지는 황동색 파편. 원형 마법진이나 지속 광선은 사용하지 않는다.
+        public void SpawnSniperImpact(Vector2 position, float size = 1f, int order = FrontOrder + 2)
         {
-            float distance = Mathf.Min(Mathf.Max(0f, length), Mathf.Max(0f, targetProgress) * GridBoard.TrackLength);
-            int segments = Mathf.Max(1, Mathf.CeilToInt(distance / 0.15f));
-            var points = new Vector3[segments + 2];
-            points[0] = muzzle;
-            for (int i = 0; i <= segments; i++)
-                points[i + 1] = GridBoard.TrackPosition(targetProgress - distance * i / segments / GridBoard.TrackLength);
-            return points;
+            var impact = impacts[impactCursor];
+            impactCursor = (impactCursor + 1) % impacts.Length;
+            impact.Position = position;
+            impact.Size = size;
+            impact.BornAt = Time.time;
+            impact.Core.sortingOrder = order;
+            foreach (var spark in impact.Sparks) spark.sortingOrder = order;
+            TickImpact(impact);
+        }
+
+        static void TickImpact(Impact impact)
+        {
+            float t = (Time.time - impact.BornAt) / 0.24f;
+            bool visible = t >= 0 && t < 1;
+            impact.Core.enabled = visible && t < 0.38f;
+            if (impact.Core.enabled)
+            {
+                impact.Core.transform.localPosition = impact.Position;
+                impact.Core.transform.localScale = Vector3.one * impact.Size * Mathf.Lerp(0.6f, 0.2f, t);
+                impact.Core.color = new Color(1f, 0.94f, 0.8f, 1 - t / 0.38f);
+            }
+            for (int i = 0; i < impact.Sparks.Length; i++)
+            {
+                var spark = impact.Sparks[i];
+                spark.enabled = visible;
+                if (!visible) continue;
+                float angle = (i * 137.5f + 15f) * Mathf.Deg2Rad;
+                var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                float distance = impact.Size * (0.08f + 0.65f * t);
+                float length = impact.Size * (0.23f - 0.16f * t);
+                var head = impact.Position + direction * distance;
+                Stretch(spark, head, head + direction * length, 0.045f * impact.Size * (1-t));
+                spark.color = new Color(1f, 0.65f + 0.2f * (1-t), 0.32f, (1-t)*(1-t));
+            }
         }
 
         // 살아 있는 Tracer·Beam을 시간에 맞춰 다시 그림
         public void Tick()
         {
-            for (int i = 0; i < trackTrails.Length; i++)
-            {
-                float t = (Time.time - trackBorn[i]) / BeamSeconds;
-                trackTrails[i].enabled = t < 1f;
-                if (t < 1f) trackTrails[i].startColor = trackTrails[i].endColor = new Color(1f, 0.8f, 0.42f, 1f - t);
-            }
+            foreach (var impact in impacts) TickImpact(impact);
             for (int i = 0; i < tracers.Length; i++)
             {
                 TickTracer(tracers[i]);
@@ -258,10 +296,11 @@ namespace PokerDefense.UI
         // 새 전투를 시작할 때 남은 연출을 모두 끔
         public void Clear()
         {
-            for (int i = 0; i < trackTrails.Length; i++)
+            foreach (var impact in impacts)
             {
-                trackBorn[i] = float.NegativeInfinity;
-                trackTrails[i].enabled = false;
+                impact.BornAt = float.NegativeInfinity;
+                impact.Core.enabled = false;
+                foreach (var spark in impact.Sparks) spark.enabled = false;
             }
             foreach (Tracer tracer in tracers)
             {

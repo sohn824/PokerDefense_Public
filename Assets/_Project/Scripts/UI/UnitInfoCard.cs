@@ -87,7 +87,7 @@ namespace PokerDefense.UI
                 case AttackPattern.Splash:
                     return $"{name} 반경 {definition.SplashRadius:0.#}";
                 case AttackPattern.Pierce:
-                    return $"{name} 길이 {definition.PierceLength:0.#}";
+                    return $"{(definition.StraightPierce ? "직선 관통" : name)} 길이 {definition.PierceLength:0.#}";
                 default:
                     return name;
             }

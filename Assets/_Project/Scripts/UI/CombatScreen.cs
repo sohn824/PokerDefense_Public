@@ -563,6 +563,8 @@ namespace PokerDefense.UI
                     }
 
                     Spawn(recent[i].Position, recent[i].Source);
+                    if (recent[i].Source != null && recent[i].Source.StraightPierce)
+                        shotEffects.SpawnSniperImpact(recent[i].Position);
                     anyNewHit = true;
 
                     // 범위 공격은 맞은 적마다가 아니라 한 발에 한 번 착탄 지점으로 Tracer를 그림 (SpawnSplash)
@@ -642,7 +644,8 @@ namespace PokerDefense.UI
                         continue;
                     }
 
-                    shotEffects.SpawnBeam(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Target, recent[i].TargetProgress);
+                    shotEffects.SpawnBeam(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Target);
+                    if (recent[i].Source.StraightPierce) shake.Add(0.035f, 0.10f);
                 }
 
                 lastPierceSeen = combat.ElapsedTime;
@@ -745,6 +748,7 @@ namespace PokerDefense.UI
         // 공격 방식별 타격 이펙트 크기
         static float HitScaleOf(UnitDefinition source)
         {
+            if (source != null && source.StraightPierce) return 0.9f;
             switch (source != null ? source.Pattern : AttackPattern.Rapid)
             {
                 case AttackPattern.Heavy:

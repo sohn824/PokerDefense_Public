@@ -10,7 +10,7 @@ namespace PokerDefense.Tests
     /**
      * CheckRaiseCombinationTests
      *
-     * 체크레이즈의 조합·저장·트랙 관통 피해와 궤적을 검사함
+     * 체크레이즈의 조합·저장·직선 관통 피해와 궤적을 검사함
      */
     public class CheckRaiseCombinationTests
     {
@@ -62,13 +62,13 @@ namespace PokerDefense.Tests
             var visuals = AssetDatabase.LoadAssetAtPath<SummonVisualTable>("Assets/_Project/Data/SummonVisualTable.asset");
             Assert.IsTrue(visuals.TryGet(checkRaise, out _));
             Assert.AreEqual(AttackPattern.Pierce, checkRaise.Pattern);
-            Assert.IsTrue(checkRaise.PierceFollowsTrack);
+            Assert.IsTrue(checkRaise.StraightPierce);
             Assert.Greater(checkRaise.PierceLength, table.FindById("straight_flush").PierceLength);
             Assert.Less(checkRaise.AttacksPerSecond, table.FindById("three_of_a_kind").AttacksPerSecond);
         }
 
         [Test]
-        public void PierceDamagesLongQueueButNotEnemiesBeyondItsLength()
+        public void PierceHitsAlignedEnemiesButNotAroundTrackCorner()
         {
             var enemy = ScriptableObject.CreateInstance<EnemyDefinition>();
             var wave = ScriptableObject.CreateInstance<WaveDefinition>();
@@ -91,8 +91,8 @@ namespace PokerDefense.Tests
                 var combat = new CombatContext(board, wave);
                 combat.Tick(0.01f);
                 combat.Enemies[0].Move(8);
-                combat.Enemies[1].Move(4);
-                combat.Enemies[2].Move(1);
+                combat.Enemies[1].Move(7.85f);
+                combat.Enemies[2].Move(4);
                 int closest = 0;
                 for (int i = 1; i < GridBoard.SlotCount; i++)
                     if (Vector2.Distance(GridBoard.SlotToLocalPosition(i), combat.Enemies[0].Position)
@@ -103,23 +103,25 @@ namespace PokerDefense.Tests
                 Assert.AreEqual(10000 - checkRaise.AttackPower, combat.Enemies[1].Hp);
                 Assert.AreEqual(10000, combat.Enemies[2].Hp);
                 Assert.AreEqual(1, combat.RecentPierces.Count);
-                Assert.AreEqual(combat.Enemies[0].Progress, combat.RecentPierces[0].TargetProgress);
                 combat.Tick(1);
                 Assert.AreEqual(10000 - checkRaise.AttackPower, combat.Enemies[0].Hp, "발사 공백 유지");
             }
             finally { UnityEngine.Object.DestroyImmediate(wave); UnityEngine.Object.DestroyImmediate(enemy); }
         }
 
-        [TestCase(0.1f)]
-        [TestCase(1.1f)]
-        public void TrailEndsAtDamageIntervalAndDoesNotWrapBeforeSpawn(float progress)
+        [TestCase(0f)]
+        [TestCase(90f)]
+        [TestCase(180f)]
+        public void BulletContinuesStraightBeyondTarget(float angle)
         {
-            var points = ShotEffects.TrackPiercePoints(Vector2.zero, progress, checkRaise.PierceLength);
-            Assert.AreEqual((Vector3)GridBoard.TrackPosition(progress), points[1]);
-            float end = Mathf.Max(0, progress - checkRaise.PierceLength / GridBoard.TrackLength);
-            Assert.That(Vector3.Distance(GridBoard.TrackPosition(end), points[points.Length - 1]), Is.LessThan(0.0001f));
-            for (int i = 2; i < points.Length; i++)
-                Assert.LessOrEqual(Vector3.Distance(points[i - 1], points[i]), 0.151f);
+            var muzzle = new Vector2(0.3f, -0.2f);
+            var direction = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
+            var target = muzzle + direction * 2f;
+            var end = PierceGeometry.End(muzzle, target, checkRaise.PierceLength);
+            Assert.That(Vector2.Distance(end, target + direction * checkRaise.PierceLength), Is.LessThan(0.0001f));
+            Assert.IsTrue(PierceGeometry.Contains(muzzle, end, target + direction));
+            var side = new Vector2(-direction.y, direction.x);
+            Assert.IsFalse(PierceGeometry.Contains(muzzle, end, target + side));
         }
     }
 }

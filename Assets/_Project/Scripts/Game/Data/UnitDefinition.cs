@@ -111,10 +111,10 @@ namespace PokerDefense.Game
         [Tooltip("Splash 전용\n착탄 지점 반경")]
         [SerializeField] float splashRadius = 1f;
 
-        [Tooltip("Pierce 전용\n타겟 뒤로 관통하는 트랙 길이")]
+        [Tooltip("Pierce 전용\n타겟 뒤로 관통하는 길이 (직선 관통은 목표 너머 직선 거리)")]
         [SerializeField] float pierceLength = 2f;
-        [Tooltip("관통 궤적을 실제 피해 구간인 트랙 뒤쪽에 표시")]
-        [SerializeField] bool pierceFollowsTrack;
+        [Tooltip("총구에서 목표를 향한 직선 위의 적만 관통하며 실탄 연출을 사용")]
+        [SerializeField] bool straightPierce;
 
         [Header("산탄 공격")]
         [SerializeField, Range(1, 15)] int pelletCount = 5;
@@ -179,7 +179,7 @@ namespace PokerDefense.Game
         public float MultiSpread => multiSpread;
         public float SplashRadius => splashRadius;
         public float PierceLength => pierceLength;
-        public bool PierceFollowsTrack => pierceFollowsTrack;
+        public bool StraightPierce => straightPierce;
         public int PelletCount => Mathf.Clamp(pelletCount, 1, 15);
         public float ConeAngle => Mathf.Clamp(coneAngle, 1f, 120f);
         public int MaxPelletsPerTarget => Mathf.Clamp(maxPelletsPerTarget, 1, PelletCount);
