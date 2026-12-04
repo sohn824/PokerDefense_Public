@@ -16,6 +16,9 @@ namespace PokerDefense.UI
      */
     public sealed class ResultScreen : MonoBehaviour
     {
+        // 마지막 전투 딜미터 줄 수 (아래 버튼과 겹치지 않는 만큼)
+        const int MeterRows = 5;
+
         [SerializeField] GameFlowController flow;
         [SerializeField] StageController stage;
         [SerializeField] GameObject panel;
@@ -79,6 +82,17 @@ namespace PokerDefense.UI
             {
                 body.AppendLine();
                 body.Append(ranking);
+            }
+
+            // 마지막 전투의 딜미터 (본문 줄 간격이 넓어 이 부분만 줄 높이를 줄임)
+            if (flow.LastRound.HasValue)
+            {
+                string meter = DamageMeterText.Lines(flow.LastRound.Value.Damage, MeterRows);
+                if (meter.Length > 0)
+                {
+                    body.AppendLine();
+                    body.Append($"<size=60%><line-height=110%>\n마지막 전투 유닛별 피해\n{meter}</line-height></size>");
+                }
             }
 
             bodyLabel.text = body.ToString();
