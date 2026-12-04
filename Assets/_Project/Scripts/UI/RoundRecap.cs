@@ -1,5 +1,4 @@
 using PokerDefense.Game;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,33 +7,30 @@ namespace PokerDefense.UI
     /**
      * RoundRecap
      *
-     * 교체·배치 단계에서 직전 전투 결과를 접이식 한 줄로 보여주는 클래스
-     * 탭하면 남은 적·조커·유닛별 피해(딜미터) 상세를 펼치고, 전투 중에는 숨기면서 접힌 상태로 되돌림
+     * 교체·배치 단계에 직전 전투의 "딜미터" 버튼을 보여주는 클래스 (직전 전투가 없거나 전투 중이면 숨김)
+     * 누르면 라운드 결과 화면(RoundBreakScreen)을 다시 열어 남은 적·조커·유닛별 피해(딜미터) 전체를 보여줌
      * GameFlowController.LastRound를 읽어 표시함
      */
     public sealed class RoundRecap : MonoBehaviour
     {
         [SerializeField] GameFlowController flow;
         [SerializeField] CombatController combat;
+        [SerializeField] RoundBreakScreen breakScreen;
 
-        [Tooltip("켜고 끌 줄 전체")]
-        [SerializeField] GameObject root;
-        [SerializeField] TMP_Text label;
-
-        [Tooltip("줄을 탭하면 상세를 펼치고 접음")]
-        [SerializeField] Button toggle;
-
-        bool expanded;
+        [Tooltip("메뉴 버튼 아래의 딜미터 버튼")]
+        [SerializeField] Button button;
 
         void Awake()
         {
-            toggle.onClick.AddListener(Toggle);
+            button.onClick.AddListener(Open);
         }
 
-        void Toggle()
+        void Open()
         {
-            expanded = !expanded;
-            Render();
+            if (flow.LastRound.HasValue)
+            {
+                breakScreen.ShowReview(flow.LastRound.Value);
+            }
         }
 
         void Update()
@@ -43,64 +39,10 @@ namespace PokerDefense.UI
                         && combat.IsFighting == false
                         && flow.IsFinished == false;
 
-            // 숨길 때는 접힌 상태로 되돌림
-            if (show == false)
+            if (button.gameObject.activeSelf != show)
             {
-                expanded = false;
+                button.gameObject.SetActive(show);
             }
-
-            if (root.activeSelf != show)
-            {
-                root.SetActive(show);
-            }
-
-            if (show)
-            {
-                Render();
-            }
-        }
-
-        void Render()
-        {
-            if (flow.LastRound.HasValue == false)
-            {
-                return;
-            }
-
-            GameFlowController.RoundSummary s = flow.LastRound.Value;
-
-            string line = s.Cleared
-                ? $"직전 전투 · 웨이브 {s.Wave} 클리어"
-                : $"직전 전투 · 웨이브 {s.Wave} 시간 초과 · 라이프 -{s.LifeLost}";
-
-            line += expanded ? "  ▲" : "  ▼";
-
-            if (expanded)
-            {
-                if (s.Cleared == false)
-                {
-                    string left = EnemyTypeNames.Unresolved(s.Unresolved);
-
-                    if (string.IsNullOrEmpty(left) == false)
-                    {
-                        line += $"\n<size=76%>남은 적: {left}</size>";
-                    }
-                }
-
-                if (s.JokerGained > 0)
-                {
-                    line += $"\n<size=76%>조커 +{s.JokerGained}</size>";
-                }
-
-                // 딜미터 - 보드 유닛 전부
-                string meter = DamageMeterText.Lines(s.Damage, GridBoard.SlotCount);
-                if (meter.Length > 0)
-                {
-                    line += $"\n<size=76%>유닛별 피해\n{meter}</size>";
-                }
-            }
-
-            label.text = line;
         }
     }
 }
