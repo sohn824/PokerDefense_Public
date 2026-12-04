@@ -16,6 +16,7 @@ namespace PokerDefense.UI
             AttackPattern.Multi => "다중",
             AttackPattern.Splash => "범위",
             AttackPattern.Pierce => "관통",
+            AttackPattern.Shotgun => "산탄",
             _ => pattern.ToString(),
         };
     }

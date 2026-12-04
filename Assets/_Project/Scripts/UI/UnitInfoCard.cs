@@ -49,6 +49,9 @@ namespace PokerDefense.UI
             float power = unit.AttackPower;
             string body = $"공격력 {power:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · DPS {power * unit.AttacksPerSecond:0} · 사거리 {unit.Range:0.#}";
 
+            if (definition.Pattern == AttackPattern.Shotgun)
+                body = $"산탄당 {power:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · 단일 최대 DPS {power * definition.MaxPelletsPerTarget * unit.AttacksPerSecond:0} · 사거리 {unit.Range:0.#}";
+
             if (string.IsNullOrEmpty(hint) == false)
             {
                 body += $"\n<color=#EBC787>{hint}</color>";
@@ -77,6 +80,8 @@ namespace PokerDefense.UI
 
             switch (definition.Pattern)
             {
+                case AttackPattern.Shotgun:
+                    return $"{name} {definition.PelletCount}발 · {definition.ConeAngle:0}° · 대상당 최대 {definition.MaxPelletsPerTarget}발";
                 case AttackPattern.Multi:
                     return $"{name} {definition.MultiTargets}명";
                 case AttackPattern.Splash:

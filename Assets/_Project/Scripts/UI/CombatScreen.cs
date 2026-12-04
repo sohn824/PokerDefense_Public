@@ -224,6 +224,7 @@ namespace PokerDefense.UI
 
         float lastHitSeen;
         float lastPierceSeen;
+        float lastPelletSeen;
         float lastSplashSeen;
 
         string lastOutcome = string.Empty;
@@ -422,6 +423,7 @@ namespace PokerDefense.UI
             // 새 전투는 ElapsedTime이 0부터 다시 흐르므로 마지막으로 본 기록 시각을 되돌림
             lastHitSeen = -1f;
             lastPierceSeen = -1f;
+            lastPelletSeen = -1f;
             lastSplashSeen = -1f;
 
             for (int i = 0; i < hitPool.Length; i++)
@@ -564,7 +566,8 @@ namespace PokerDefense.UI
                     anyNewHit = true;
 
                     // 범위 공격은 맞은 적마다가 아니라 한 발에 한 번 착탄 지점으로 Tracer를 그림 (SpawnSplash)
-                    if (recent[i].Source != null && recent[i].Source.Pattern != AttackPattern.Splash)
+                    if (recent[i].Source != null && recent[i].Source.Pattern != AttackPattern.Splash
+                        && recent[i].Source.Pattern != AttackPattern.Shotgun)
                     {
                         shotEffects.SpawnTracer(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Position);
                     }
@@ -643,6 +646,13 @@ namespace PokerDefense.UI
                 }
 
                 lastPierceSeen = combat.ElapsedTime;
+                foreach (var pellet in combat.RecentPellets)
+                {
+                    if (pellet.Time <= lastPelletSeen) continue;
+                    shotEffects.SpawnTracer(pellet.Source, pellet.Origin, pellet.Direction, pellet.Target);
+                    AudioManager.Instance?.Play(AudioManager.FireCue(pellet.Source));
+                }
+                lastPelletSeen = combat.ElapsedTime;
             }
 
             shotEffects.Tick();

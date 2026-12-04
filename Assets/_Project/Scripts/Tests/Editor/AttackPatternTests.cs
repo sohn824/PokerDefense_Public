@@ -9,7 +9,7 @@ namespace PokerDefense.Tests
     /**
      * AttackPatternTests
      *
-     * 공격 패턴 5종이 때릴 적을 제대로 고르는지 검증함
+     * 공격 패턴 6종이 때릴 적을 제대로 고르는지 검증함
      * 다루는 것 - 패턴별 대상 선택, 적 타입 값, 에셋 값 누락
      */
     public class AttackPatternTests
@@ -258,6 +258,94 @@ namespace PokerDefense.Tests
         }
 
         // ---------- 적 타입 ----------
+
+        CombatContext ShotgunScene(params float[] distances)
+        {
+            var combat = new CombatContext(new GridBoard(),
+                MakeWave(MakeEnemy(1000f, 1f), distances.Length, 0f, 100f));
+            combat.Tick(0f);
+            for (int i = 0; i < distances.Length; i++) combat.Enemies[i].Move(distances[i]);
+            return combat;
+        }
+
+        static void FireAt(CombatContext combat, UnitInstance unit, Vector2 origin, int target = 0)
+        {
+            typeof(CombatContext).GetMethod("Fire", System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.NonPublic).Invoke(combat,
+                    new object[] { origin, unit, combat.Enemies[target] });
+        }
+
+        [Test]
+        public void Shotgun은_5발을_쏘고_동일_대상은_3발까지만_맞는다()
+        {
+            var combat = ShotgunScene(2f);
+            var unit = new UnitInstance(MakeUnit(AttackPattern.Shotgun, 12f, 1f, 2.1f));
+            FireAt(combat, unit, combat.Enemies[0].Position - Vector2.up * 0.5f);
+            Assert.AreEqual(964f, combat.Enemies[0].Hp);
+            Assert.AreEqual(5, combat.RecentPellets.Count);
+            Assert.AreEqual(1, combat.RecentHits.Count);
+            Assert.AreEqual(0, combat.RecentPierces.Count);
+            combat.Tick(0.6f);
+            Assert.AreEqual(0, combat.RecentPellets.Count);
+        }
+
+        [Test]
+        public void Shotgun은_부채꼴_안의_여러_적을_맞히고_바깥은_제외한다()
+        {
+            // 트랙 위쪽 직선: x=0, -0.35, +0.35, +0.8
+            var combat = ShotgunScene(2f, 1.65f, 2.35f, 2.8f);
+            var unit = new UnitInstance(MakeUnit(AttackPattern.Shotgun, 12f, 1f, 2.1f));
+            FireAt(combat, unit, combat.Enemies[0].Position - Vector2.up);
+            Assert.Less(combat.Enemies[0].Hp, 1000f);
+            Assert.Less(combat.Enemies[1].Hp, 1000f);
+            Assert.Less(combat.Enemies[2].Hp, 1000f);
+            Assert.AreEqual(1000f, combat.Enemies[3].Hp);
+            float damage = 0f;
+            foreach (var enemy in combat.Enemies) damage += 1000f - enemy.Hp;
+            Assert.LessOrEqual(damage, 60f);
+        }
+
+        [Test]
+        public void Shotgun은_가까운_적을_관통하지_않는다()
+        {
+            var combat = ShotgunScene(1f, 2f);
+            var unit = new UnitInstance(MakeUnit(AttackPattern.Shotgun, 12f, 1f, 2.1f));
+            FireAt(combat, unit, combat.Enemies[0].Position - Vector2.right * 0.4f, 1);
+            Assert.AreEqual(964f, combat.Enemies[0].Hp);
+            Assert.AreEqual(1000f, combat.Enemies[1].Hp);
+        }
+
+        [Test]
+        public void Shotgun은_사거리_밖과_후방을_맞히지_않는다()
+        {
+            var combat = ShotgunScene(2f, 1f);
+            var unit = new UnitInstance(MakeUnit(AttackPattern.Shotgun, 12f, 1f, 0.5f));
+            FireAt(combat, unit, combat.Enemies[0].Position - Vector2.right * 0.6f);
+            Assert.AreEqual(0, HitCount(combat));
+        }
+
+        [Test]
+        public void Shotgun은_성급_피해량을_적용한다()
+        {
+            var combat = ShotgunScene(2f);
+            var unit = UnitInstance.Restore(MakeUnit(AttackPattern.Shotgun, 12f, 1f, 2.1f), 2);
+            FireAt(combat, unit, combat.Enemies[0].Position - Vector2.up * 0.5f);
+            Assert.AreEqual(928f, combat.Enemies[0].Hp);
+        }
+
+        [Test]
+        public void 스트레이트는_산탄_밸런스를_사용한다()
+        {
+            var unit = AssetDatabase.LoadAssetAtPath<UnitDefinition>("Assets/_Project/Data/Units/Unit_Breacher.asset");
+            Assert.AreEqual("straight", unit.Id);
+            Assert.AreEqual("스트레이트 브리처", unit.DisplayName);
+            Assert.AreEqual(AttackPattern.Shotgun, unit.Pattern);
+            Assert.AreEqual(28f, unit.AttackPower);
+            Assert.AreEqual(1.5f, unit.AttacksPerSecond);
+            Assert.AreEqual(5, unit.PelletCount);
+            Assert.AreEqual(3, unit.MaxPelletsPerTarget);
+            Assert.Greater(unit.Range, GridBoard.TrackHalfHeight);
+        }
 
         [Test]
         public void 적_타입에_Runner와_Tank가_있다()

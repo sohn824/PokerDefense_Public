@@ -153,6 +153,8 @@ namespace PokerDefense.Game
 
         // 최근 관통 기록 (EffectMemorySeconds보다 오래된 것은 Tick마다 버림)
         readonly List<PierceEvent> pierces = new List<PierceEvent>();
+        readonly List<PierceEvent> pellets = new List<PierceEvent>();
+        readonly Dictionary<EnemyInstance, int> pelletHits = new Dictionary<EnemyInstance, int>();
 
         // 최근 Splash 폭발 기록 (EffectMemorySeconds보다 오래된 것은 Tick마다 버림)
         readonly List<SplashEvent> splashes = new List<SplashEvent>();
@@ -424,6 +426,7 @@ namespace PokerDefense.Game
         public IReadOnlyList<HitEvent> RecentHits => hits;
 
         public IReadOnlyList<PierceEvent> RecentPierces => pierces;
+        public IReadOnlyList<PierceEvent> RecentPellets => pellets;
 
         public IReadOnlyList<SplashEvent> RecentSplashes => splashes;
 
@@ -494,6 +497,10 @@ namespace PokerDefense.Game
 
             switch (unit.Definition.Pattern)
             {
+                case AttackPattern.Shotgun:
+                    CollectShotgun(slotPosition, unit, target, aim);
+                    break;
+
                 case AttackPattern.Multi:
                     CollectMulti(slotPosition, unit, target);
                     break;
@@ -541,7 +548,9 @@ namespace PokerDefense.Game
             {
                 // HP는 0 아래로 내려가지 않으므로 줄어든 HP만큼이 실제로 넣은 피해임
                 float before = shotTargets[i].Hp;
-                shotTargets[i].TakeDamage(power);
+                float hitPower = unit.Definition.Pattern == AttackPattern.Shotgun
+                    ? power * pelletHits[shotTargets[i]] : power;
+                shotTargets[i].TakeDamage(hitPower);
                 dealt += before - shotTargets[i].Hp;
                 hits.Add(new HitEvent
                 {
@@ -593,6 +602,14 @@ namespace PokerDefense.Game
             pierces.RemoveRange(keepIndex, pierces.Count - keepIndex);
 
             keepIndex = 0;
+            for (int i = 0; i < pellets.Count; i++)
+            {
+                if (pellets[i].Time >= minKeepTime)
+                    pellets[keepIndex++] = pellets[i];
+            }
+            pellets.RemoveRange(keepIndex, pellets.Count - keepIndex);
+
+            keepIndex = 0;
 
             for (int i = 0; i < splashes.Count; i++)
             {
@@ -604,6 +621,51 @@ namespace PokerDefense.Game
             }
 
             splashes.RemoveRange(keepIndex, splashes.Count - keepIndex);
+        }
+
+        // 각 산탄은 부채꼴 안에서 가장 가까운 적에게 소모됨. 중복 피해 상한에 도달해도 관통하지 않음.
+        void CollectShotgun(Vector2 origin, UnitInstance unit, EnemyInstance target, AimDirection aim)
+        {
+            shotTargets.Clear();
+            pelletHits.Clear();
+            UnitDefinition definition = unit.Definition;
+            Vector2 forward = (target.Position - origin).normalized;
+            if (forward.sqrMagnitude < 0.0001f) forward = Vector2.up;
+            float radius = definition.PelletHitRadius;
+            for (int p = 0; p < definition.PelletCount; p++)
+            {
+                float angle = definition.PelletCount == 1 ? 0f
+                    : Mathf.Lerp(-definition.ConeAngle * 0.5f, definition.ConeAngle * 0.5f,
+                        p / (float)(definition.PelletCount - 1));
+                float radians = angle * Mathf.Deg2Rad;
+                Vector2 ray = new Vector2(forward.x * Mathf.Cos(radians) - forward.y * Mathf.Sin(radians),
+                    forward.x * Mathf.Sin(radians) + forward.y * Mathf.Cos(radians));
+                EnemyInstance nearest = null;
+                float nearestDistance = unit.Range;
+                foreach (EnemyInstance enemy in enemies)
+                {
+                    if (!enemy.IsAlive) continue;
+                    Vector2 delta = enemy.Position - origin;
+                    if (delta.magnitude > unit.Range || Vector2.Angle(forward, delta) > definition.ConeAngle * 0.5f + 0.001f)
+                        continue;
+                    float along = Vector2.Dot(delta, ray);
+                    float perpendicularSquared = Mathf.Max(0f, delta.sqrMagnitude - along * along);
+                    if (along < 0f || perpendicularSquared > radius * radius) continue;
+                    float entry = Mathf.Max(0f, along - Mathf.Sqrt(radius * radius - perpendicularSquared));
+                    if (entry < nearestDistance)
+                    {
+                        nearest = enemy;
+                        nearestDistance = entry;
+                    }
+                }
+                pellets.Add(new PierceEvent { Origin = origin, Target = origin + ray * nearestDistance,
+                    Direction = aim, Time = ElapsedTime, Source = definition });
+                if (nearest == null) continue;
+                pelletHits.TryGetValue(nearest, out int count);
+                if (count >= definition.MaxPelletsPerTarget) continue;
+                if (count == 0) shotTargets.Add(nearest);
+                pelletHits[nearest] = count + 1;
+            }
         }
 
         // Multi - 사거리 안이면서 첫 타겟 근처(MultiSpread 안)에 있는 적을, 트랙을 많이 간 적부터 최대 MultiTargets기 수집

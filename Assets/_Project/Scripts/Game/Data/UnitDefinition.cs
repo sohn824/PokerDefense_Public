@@ -5,7 +5,7 @@ namespace PokerDefense.Game
     /**
      * AttackPattern
      *
-     * 족보 유닛과 조합 전용 유닛이 나눠 쓰는 공격 방식 5종 (CombatContext.Fire가 AttackPattern에 따라 때릴 적을 고름)
+     * 족보 유닛과 조합 전용 유닛이 나눠 쓰는 공격 방식 6종 (CombatContext.Fire가 AttackPattern에 따라 때릴 적을 고름)
      */
     public enum AttackPattern
     {
@@ -23,6 +23,9 @@ namespace PokerDefense.Game
 
         // 관통 공격 - 타겟과, 그 뒤로 PierceLength 거리 안에서 따라오는 적을 모두 때림
         Pierce,
+
+        // 부채꼴 산탄 - 각 탄은 가장 가까운 적에게만 명중
+        Shotgun,
     }
 
     /**
@@ -111,6 +114,13 @@ namespace PokerDefense.Game
         [Tooltip("Pierce 전용\n타겟 뒤로 관통하는 트랙 길이")]
         [SerializeField] float pierceLength = 2f;
 
+        [Header("산탄 공격")]
+        [SerializeField, Range(1, 15)] int pelletCount = 5;
+        [SerializeField, Range(1f, 120f)] float coneAngle = 40f;
+        [SerializeField, Min(1)] int maxPelletsPerTarget = 3;
+        [Tooltip("산탄 명중 판정에 사용하는 적의 반지름 (보드 단위)")]
+        [SerializeField, Min(0.01f)] float pelletHitRadius = 0.3f;
+
         [Header("유닛 아트 (아래·위·왼쪽·오른쪽 4방향 모두 필요)")]
         [SerializeField] Sprite artDown;
         [SerializeField] Sprite artUp;
@@ -167,6 +177,10 @@ namespace PokerDefense.Game
         public float MultiSpread => multiSpread;
         public float SplashRadius => splashRadius;
         public float PierceLength => pierceLength;
+        public int PelletCount => Mathf.Clamp(pelletCount, 1, 15);
+        public float ConeAngle => Mathf.Clamp(coneAngle, 1f, 120f);
+        public int MaxPelletsPerTarget => Mathf.Clamp(maxPelletsPerTarget, 1, PelletCount);
+        public float PelletHitRadius => Mathf.Max(0.01f, pelletHitRadius);
 
         // direction 방향을 볼 때 불을 뿜을 총구 오프셋 배열
         // Left는 muzzlesLeft가 있으면 우선 사용하고, 없으면 Right와 같은 muzzlesSide를 돌려줌

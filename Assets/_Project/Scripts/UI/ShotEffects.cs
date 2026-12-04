@@ -327,6 +327,7 @@ namespace PokerDefense.UI
         {
             switch (pattern)
             {
+                case AttackPattern.Shotgun:
                 case AttackPattern.Heavy:
                     return HeavyTracer;
                 case AttackPattern.Multi:
