@@ -1,4 +1,3 @@
-using System.Collections;
 using PokerDefense.Game;
 using TMPro;
 using UnityEngine;
@@ -10,12 +9,10 @@ namespace PokerDefense.UI
      * RoundBreakScreen
      *
      * 전투가 끝나면 라운드 결과 화면을 띄우고, 닫힐 때 다음 라운드로 넘기는 클래스
+     * 딜미터를 읽을 수 있게 자동으로 닫지 않고 탭해야 닫힘
      */
     public sealed class RoundBreakScreen : MonoBehaviour
     {
-        // 탭하지 않아도 닫히는 시간
-        const float AutoAdvanceSeconds = 1.8f;
-
         // 결과 화면에 보여줄 딜미터 줄 수
         const int MeterRows = 3;
 
@@ -25,8 +22,6 @@ namespace PokerDefense.UI
         [SerializeField] TMP_Text titleLabel;
         [SerializeField] TMP_Text bodyLabel;
         [SerializeField] TMP_Text hintLabel;
-
-        Coroutine autoAdvance;
 
         void Awake()
         {
@@ -47,13 +42,6 @@ namespace PokerDefense.UI
             hintLabel.text = "탭하여 계속";
 
             panel.SetActive(true);
-
-            if (autoAdvance != null)
-            {
-                StopCoroutine(autoAdvance);
-            }
-
-            autoAdvance = StartCoroutine(AutoAdvance());
         }
 
         // 라운드 결과 화면의 본문 문구를 만듦 (전투 결과 요약, 다음 Act 예고, 딜미터 상위 3기)
@@ -110,24 +98,12 @@ namespace PokerDefense.UI
             }
         }
 
-        IEnumerator AutoAdvance()
-        {
-            yield return new WaitForSeconds(AutoAdvanceSeconds);
-            Proceed();
-        }
-
-        // 패널을 닫고 DismissBreak로 다음 라운드 시작 (자동 타이머와 탭 중 먼저 온 쪽만 처리)
+        // 패널을 닫고 DismissBreak로 다음 라운드 시작 (이미 닫혔으면 무시)
         void Proceed()
         {
             if (panel.activeSelf == false)
             {
                 return;
-            }
-
-            if (autoAdvance != null)
-            {
-                StopCoroutine(autoAdvance);
-                autoAdvance = null;
             }
 
             panel.SetActive(false);
