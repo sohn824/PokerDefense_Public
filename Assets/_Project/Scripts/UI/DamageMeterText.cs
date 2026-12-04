@@ -9,6 +9,7 @@ namespace PokerDefense.UI
      * DamageMeterText
      *
      * 직전 전투에서 유닛마다 넣은 피해를 막대와 수치로 적은 문구 (라운드 결과 화면·직전 전투 줄이 사용)
+     * 같은 유닛·같은 성급은 한 줄로 합쳐 ×N으로 적음
      * 막대는 가장 많이 넣은 유닛을 꽉 찬 칸으로 두고 나머지를 비율대로 채움
      * 막대 색은 유닛 희귀도 색, 괄호 안은 전체 피해 중 비율
      */
@@ -26,7 +27,7 @@ namespace PokerDefense.UI
         // 문구 왼쪽 여백 (문구 폭의 비율, 줄들이 대략 가운데에 오도록 맞춘 값)
         const string LeftMargin = "18%";
 
-        // damage의 앞에서부터 최대 limit기를 한 줄씩 적음 (유닛이 없으면 빈 문자열)
+        // damage의 앞에서부터 최대 limit줄을 적음 (유닛이 없으면 빈 문자열)
         public static string Lines(IReadOnlyList<CombatContext.UnitDamage> damage, int limit)
         {
             if (damage == null || damage.Count == 0)
@@ -61,6 +62,7 @@ namespace PokerDefense.UI
 
                 int percent = total > 0f ? Mathf.RoundToInt(100f * entry.Amount / total) : 0;
                 string star = definition.HasStars ? $" ★{entry.Unit.Star}" : "";
+                string copies = entry.Count > 1 ? $" ×{entry.Count}" : "";
 
                 if (i > 0)
                 {
@@ -69,7 +71,7 @@ namespace PokerDefense.UI
 
                 text.Append($"<color={UnitRarityNames.HexOf(definition.Rarity)}>{new string(Cell, filled)}</color>");
                 text.Append($"<color={EmptyColor}>{new string(Cell, BarCells - filled)}</color>");
-                text.Append($" {definition.DisplayName}{star}  {entry.Amount:N0} ({percent}%)");
+                text.Append($" {definition.DisplayName}{star}{copies}  {entry.Amount:N0} ({percent}%)");
             }
 
             text.Append("</margin></align>");

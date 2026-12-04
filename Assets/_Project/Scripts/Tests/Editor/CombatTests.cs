@@ -256,6 +256,36 @@ namespace PokerDefense.Tests
         }
 
         [Test]
+        public void 딜미터는_같은_유닛_같은_성급을_한_줄로_합친다()
+        {
+            // 같은 종류 ★1 두 기는 합치고, 성급이 다른 ★2는 따로 둠
+            UnitDefinition definition = MakeUnit(10f, attacksPerSecond: 1f, range: 100f);
+            var first = UnitInstance.Restore(definition, 1);
+            var second = UnitInstance.Restore(definition, 1);
+            var promoted = UnitInstance.Restore(definition, 2);
+            var board = new GridBoard();
+            board.TryPlace(0, first);
+            board.TryPlace(3, second);
+            board.TryPlace(7, promoted);
+
+            var wave = MakeWave(MakeEnemy(1000f, 0f), count: 1, interval: 0f, timeLimit: 100f);
+            var combat = new CombatContext(board, wave);
+
+            Run(combat, 1.05f);
+
+            List<CombatContext.UnitDamage> damage = combat.CollectDamage();
+            Assert.AreEqual(2, damage.Count, "같은 유닛·같은 성급이 합쳐지지 않았다");
+
+            CombatContext.UnitDamage pair = damage.Find(d => d.Unit.Star == 1);
+            CombatContext.UnitDamage single = damage.Find(d => d.Unit.Star == 2);
+            Assert.AreEqual(2, pair.Count);
+            Assert.AreSame(first, pair.Unit, "앞 칸 유닛이 대표가 돼야 한다");
+            Assert.AreEqual(combat.ShotCountOf(first) * first.AttackPower + combat.ShotCountOf(second) * second.AttackPower, pair.Amount, 0.001f);
+            Assert.AreEqual(1, single.Count);
+            Assert.AreEqual(combat.ShotCountOf(promoted) * promoted.AttackPower, single.Amount, 0.001f);
+        }
+
+        [Test]
         public void 피격_기록은_때린_유닛을_함께_남긴다()
         {
             // 유닛마다 타격 이펙트가 다를 수 있어 누가 때렸는지가 필요함

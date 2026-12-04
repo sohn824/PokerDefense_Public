@@ -112,13 +112,16 @@ namespace PokerDefense.Game
         }
 
         /**
-         * 보드 유닛 1기가 이번 전투에서 넣은 피해 (CollectDamage가 만들고, 딜미터가 보여줌)
+         * 같은 유닛·같은 성급인 보드 유닛들이 이번 전투에서 넣은 피해 합 (CollectDamage가 만들고, 딜미터가 보여줌)
+         * Unit - 묶인 유닛 중 가장 앞 칸의 유닛 (이름·성급·희귀도 표시용)
          * Amount - 실제로 깎은 HP 합 (적의 남은 HP보다 큰 피해는 남은 HP만큼만 셈)
+         * Count - 묶인 유닛 수
          */
         public struct UnitDamage
         {
             public UnitInstance Unit;
             public float Amount;
+            public int Count;
         }
 
         // 이펙트 기록을 들고 있는 시간 (화면의 타격 이펙트 수명보다 길어야 함)
@@ -261,7 +264,7 @@ namespace PokerDefense.Game
             return result;
         }
 
-        // 지금 보드에 있는 유닛마다 이번 전투에서 넣은 피해를 모아 큰 순서로 정렬함 (같으면 칸 번호 순)
+        // 지금 보드에 있는 유닛이 이번 전투에서 넣은 피해를 같은 유닛·같은 성급끼리 합쳐 큰 순서로 정렬함 (같으면 칸 번호 순)
         // 전투 중 퇴장한 유닛은 빠지고, 한 발도 못 쏜 유닛은 0으로 들어감
         // 전투가 끝난 뒤 GameFlowController가 결과 화면용 기록을 만들 때 사용
         public List<UnitDamage> CollectDamage()
@@ -276,7 +279,19 @@ namespace PokerDefense.Game
                 {
                     float amount;
                     damageDealt.TryGetValue(unit, out amount);
-                    result.Add(new UnitDamage { Unit = unit, Amount = amount });
+
+                    int index = result.FindIndex(d => d.Unit.Definition == unit.Definition && d.Unit.Star == unit.Star);
+                    if (index < 0)
+                    {
+                        result.Add(new UnitDamage { Unit = unit, Amount = amount, Count = 1 });
+                    }
+                    else
+                    {
+                        UnitDamage merged = result[index];
+                        merged.Amount += amount;
+                        merged.Count++;
+                        result[index] = merged;
+                    }
                 }
             }
 
