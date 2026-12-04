@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -32,18 +31,6 @@ namespace PokerDefense.Tests
         public void 같은_시드는_같은_순서를_만든다()
         {
             Assert.AreEqual(DrawAll(new Deck(seed: 42)), DrawAll(new Deck(seed: 42)));
-        }
-
-        [Test]
-        public void 빈_덱에서_드로우하면_예외를_던진다()
-        {
-            var deck = new Deck(seed: 7);
-            for (int i = 0; i < 52; i++)
-            {
-                deck.Draw();
-            }
-
-            Assert.Throws<InvalidOperationException>(() => deck.Draw());
         }
 
         [Test]

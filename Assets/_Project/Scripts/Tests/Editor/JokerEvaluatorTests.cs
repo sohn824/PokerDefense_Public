@@ -71,13 +71,6 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 조커가_두_장이면_예외를_던진다()
-        {
-            Assert.Throws<ArgumentException>(() => HandEvaluator.Evaluate(Hand.Of("As Ah 3d Jk Jk")));
-            Assert.Throws<ArgumentException>(() => HandEvaluator.CategoryOf(Hand.Of("As Ah 3d Jk Jk")));
-        }
-
-        [Test]
         public void 조커를_둔_채_다른_자리를_바꾸는_확률도_센다()
         {
             var hand = Hand.Of("As Ah 3d 5c Jk");

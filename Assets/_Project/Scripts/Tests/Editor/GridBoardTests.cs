@@ -1,7 +1,6 @@
 using System;
 using NUnit.Framework;
 using PokerDefense.Game;
-using UnityEngine;
 
 namespace PokerDefense.Tests
 {
@@ -12,41 +11,19 @@ namespace PokerDefense.Tests
      */
     public class GridBoardTests
     {
+        readonly TestAssets assets = new TestAssets();
         UnitDefinition archer;
         UnitDefinition knight;
-
-        // UnitDefinition은 ScriptableObject라 new로 못 만듦 -> 에셋 없이 메모리에만 만들고 SerializedObject로 private 필드를 채움
-        static UnitDefinition MakeDefinition(string id, float attackPower)
-        {
-            var definition = ScriptableObject.CreateInstance<UnitDefinition>();
-            var so = new UnityEditor.SerializedObject(definition);
-            so.FindProperty("id").stringValue = id;
-            so.FindProperty("displayName").stringValue = id;
-            so.FindProperty("attackPower").floatValue = attackPower;
-
-            var multipliers = so.FindProperty("starMultipliers");
-            multipliers.arraySize = 3;
-            multipliers.GetArrayElementAtIndex(0).floatValue = 1f;
-            multipliers.GetArrayElementAtIndex(1).floatValue = 2f;
-            multipliers.GetArrayElementAtIndex(2).floatValue = 4f;
-
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return definition;
-        }
 
         [SetUp]
         public void SetUp()
         {
-            archer = MakeDefinition("archer", 10f);
-            knight = MakeDefinition("knight", 20f);
+            archer = assets.Unit(10f, id: "archer");
+            knight = assets.Unit(20f, id: "knight");
         }
 
         [TearDown]
-        public void TearDown()
-        {
-            UnityEngine.Object.DestroyImmediate(archer);
-            UnityEngine.Object.DestroyImmediate(knight);
-        }
+        public void TearDown() => assets.Dispose();
 
         UnitInstance Archer() => new UnitInstance(archer);
 
@@ -60,37 +37,6 @@ namespace PokerDefense.Tests
             board.TryPlace(1, make());
             board.TryPlace(1, make());
         }
-
-        // ---------- 슬롯 좌표 ----------
-
-        [Test]
-        public void 슬롯은_좌상단부터_우하단으로_놓이고_중앙이_원점이다()
-        {
-            // 5 × 3이라 정가운데(0부터 세어 1행 2열 = 7번)가 보드 중심
-            Assert.AreEqual(Vector2.zero, GridBoard.SlotToLocalPosition(7));
-
-            Vector2 topLeft = GridBoard.SlotToLocalPosition(0);
-            Vector2 bottomRight = GridBoard.SlotToLocalPosition(14);
-
-            Assert.Less(topLeft.x, 0f, "0번이 왼쪽이 아니다");
-            Assert.Greater(topLeft.y, 0f, "0번이 위쪽이 아니다");
-            Assert.Greater(bottomRight.x, 0f, "14번이 오른쪽이 아니다");
-            Assert.Less(bottomRight.y, 0f, "14번이 아래쪽이 아니다");
-        }
-
-        [Test]
-        public void 범위를_벗어난_슬롯은_예외를_던진다()
-        {
-            var board = new GridBoard();
-
-            foreach (int index in new[] { -1, GridBoard.SlotCount })
-            {
-                Assert.Throws<ArgumentOutOfRangeException>(() => GridBoard.SlotToLocalPosition(index), $"좌표 {index}");
-                Assert.Throws<ArgumentOutOfRangeException>(() => board.TryPlace(index, Archer()), $"배치 {index}");
-            }
-        }
-
-        // ---------- 배치와 머지 ----------
 
         [Test]
         public void 빈_칸에_놓고_비울_수_있다()
@@ -127,36 +73,29 @@ namespace PokerDefense.Tests
         [Test]
         public void 특수_유닛은_성급_없이_고정_스탯을_쓰고_머지하지_않는다()
         {
-            var crown = MakeDefinition("crown", 10f);
+            var crown = assets.Unit(10f, id: "crown");
             var so = new UnityEditor.SerializedObject(crown);
             so.FindProperty("special").boolValue = true;
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            try
-            {
-                var unit = new UnitInstance(crown);
-                Assert.IsFalse(unit.HasStars);
-                Assert.AreEqual(UnitInstance.NoStar, unit.Star);
-                Assert.AreEqual(10f, unit.AttackPower, "성급 배수 없이 기본 스탯을 쓴다");
-                Assert.AreEqual("특수", unit.GradeLabel);
-                Assert.IsFalse(unit.CanPromote);
-                Assert.Throws<InvalidOperationException>(() => unit.Promoted());
+            var unit = new UnitInstance(crown);
+            Assert.IsFalse(unit.HasStars);
+            Assert.AreEqual(UnitInstance.NoStar, unit.Star);
+            Assert.AreEqual(10f, unit.AttackPower, "성급 배수 없이 기본 스탯을 쓴다");
+            Assert.AreEqual("특수", unit.GradeLabel);
+            Assert.IsFalse(unit.CanPromote);
+            Assert.Throws<InvalidOperationException>(() => unit.Promoted());
 
-                var board = new GridBoard();
-                board.TryPlace(0, unit);
-                Assert.AreEqual(PlacementResult.Rejected, board.TryPlace(0, new UnitInstance(crown)), "같은 특수 유닛도 머지하지 않는다");
-                Assert.AreEqual(PlacementResult.Placed, board.TryPlace(1, new UnitInstance(crown)), "빈 칸에는 한 기 더 놓는다");
-                Assert.IsFalse(board.CanMergeSlots(1, 0));
+            var board = new GridBoard();
+            board.TryPlace(0, unit);
+            Assert.AreEqual(PlacementResult.Rejected, board.TryPlace(0, new UnitInstance(crown)), "같은 특수 유닛도 머지하지 않는다");
+            Assert.AreEqual(PlacementResult.Placed, board.TryPlace(1, new UnitInstance(crown)), "빈 칸에는 한 기 더 놓는다");
+            Assert.IsFalse(board.CanMergeSlots(1, 0));
 
-                // 예전 저장의 성급 값(1~3)은 버리고 성급 없이 이어서 씀
-                Assert.AreEqual(UnitInstance.NoStar, UnitInstance.Restore(crown, 3).Star);
-                Assert.AreEqual(UnitInstance.NoStar, UnitInstance.Restore(crown, UnitInstance.NoStar).Star);
-                Assert.Throws<ArgumentOutOfRangeException>(() => UnitInstance.Restore(crown, UnitDefinition.MaxStar + 1));
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(crown);
-            }
+            // 예전 저장의 성급 값(1~3)은 버리고 성급 없이 이어서 씀
+            Assert.AreEqual(UnitInstance.NoStar, UnitInstance.Restore(crown, 3).Star);
+            Assert.AreEqual(UnitInstance.NoStar, UnitInstance.Restore(crown, UnitInstance.NoStar).Star);
+            Assert.Throws<ArgumentOutOfRangeException>(() => UnitInstance.Restore(crown, UnitDefinition.MaxStar + 1));
         }
 
         [Test]

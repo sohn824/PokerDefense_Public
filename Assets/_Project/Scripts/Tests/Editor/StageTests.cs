@@ -1,9 +1,7 @@
 using System;
-using System.Collections.Generic;
 using NUnit.Framework;
 using PokerDefense.Game;
 using PokerDefense.Poker;
-using UnityEngine;
 
 namespace PokerDefense.Tests
 {
@@ -15,29 +13,14 @@ namespace PokerDefense.Tests
      */
     public class StageTests
     {
-        readonly List<ScriptableObject> created = new List<ScriptableObject>();
-
-        T Make<T>() where T : ScriptableObject
-        {
-            var asset = ScriptableObject.CreateInstance<T>();
-            created.Add(asset);
-            return asset;
-        }
+        readonly TestAssets assets = new TestAssets();
 
         [TearDown]
-        public void TearDown()
-        {
-            for (int i = 0; i < created.Count; i++)
-            {
-                UnityEngine.Object.DestroyImmediate(created[i]);
-            }
-
-            created.Clear();
-        }
+        public void TearDown() => assets.Dispose();
 
         WaveDefinition MakeWave(int number, int jokerReward)
         {
-            var wave = Make<WaveDefinition>();
+            var wave = assets.Make<WaveDefinition>();
             var so = new UnityEditor.SerializedObject(wave);
             so.FindProperty("waveNumber").intValue = number;
             so.FindProperty("jokerReward").intValue = jokerReward;
@@ -48,7 +31,7 @@ namespace PokerDefense.Tests
 
         StageDefinition MakeStage(int startingLife, int dangerLife, params WaveDefinition[] waves)
         {
-            var stage = Make<StageDefinition>();
+            var stage = assets.Make<StageDefinition>();
             var so = new UnityEditor.SerializedObject(stage);
             so.FindProperty("startingLife").intValue = startingLife;
             so.FindProperty("dangerLife").intValue = dangerLife;
@@ -65,23 +48,7 @@ namespace PokerDefense.Tests
         }
 
         UnitDefinition MakeUnit(string id, float attackPower, float attacksPerSecond)
-        {
-            var unit = Make<UnitDefinition>();
-            var so = new UnityEditor.SerializedObject(unit);
-            so.FindProperty("id").stringValue = id;
-            so.FindProperty("displayName").stringValue = id;
-            so.FindProperty("attackPower").floatValue = attackPower;
-            so.FindProperty("attacksPerSecond").floatValue = attacksPerSecond;
-
-            var multipliers = so.FindProperty("starMultipliers");
-            multipliers.arraySize = 3;
-            multipliers.GetArrayElementAtIndex(0).floatValue = 1f;
-            multipliers.GetArrayElementAtIndex(1).floatValue = 2f;
-            multipliers.GetArrayElementAtIndex(2).floatValue = 4f;
-
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return unit;
-        }
+            => assets.Unit(attackPower, attacksPerSecond, id: id);
 
         // ---------- 라이프 피해와 클리어 ----------
 

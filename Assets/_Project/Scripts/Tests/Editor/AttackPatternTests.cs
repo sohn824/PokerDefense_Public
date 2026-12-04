@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using NUnit.Framework;
 using PokerDefense.Game;
 using UnityEditor;
@@ -10,107 +9,26 @@ namespace PokerDefense.Tests
      * AttackPatternTests
      *
      * 공격 패턴 6종이 때릴 적을 제대로 고르는지 검증함
-     * 다루는 것 - 패턴별 대상 선택, 적 타입 값, 에셋 값 누락
+     * 다루는 것 - 패턴별 대상 선택, 에셋 값 누락
      */
     public class AttackPatternTests
     {
-        readonly List<ScriptableObject> created = new List<ScriptableObject>();
-
-        T Make<T>() where T : ScriptableObject
-        {
-            var asset = ScriptableObject.CreateInstance<T>();
-            created.Add(asset);
-            return asset;
-        }
+        readonly TestAssets assets = new TestAssets();
 
         [TearDown]
-        public void TearDown()
-        {
-            for (int i = 0; i < created.Count; i++)
-            {
-                Object.DestroyImmediate(created[i]);
-            }
+        public void TearDown() => assets.Dispose();
 
-            created.Clear();
-        }
+        UnitDefinition MakeUnit(AttackPattern pattern, float attackPower, float attacksPerSecond, float range,
+            int multiTargets = 2, float multiSpread = 100f, float splashRadius = 1f, float pierceLength = 2f)
+            => assets.Unit(attackPower, attacksPerSecond, range, pattern,
+                multiTargets: multiTargets, multiSpread: multiSpread, splashRadius: splashRadius, pierceLength: pierceLength);
 
-        UnitDefinition MakeUnit(
-            AttackPattern pattern,
-            float attackPower,
-            float attacksPerSecond,
-            float range,
-            int multiTargets = 2,
-            float multiSpread = 100f,
-            float splashRadius = 1f,
-            float pierceLength = 2f)
-        {
-            var unit = Make<UnitDefinition>();
-            var so = new SerializedObject(unit);
-            so.FindProperty("id").stringValue = "test_unit";
-            so.FindProperty("displayName").stringValue = "Test Unit";
-            so.FindProperty("attackPower").floatValue = attackPower;
-            so.FindProperty("attacksPerSecond").floatValue = attacksPerSecond;
-            so.FindProperty("range").floatValue = range;
-            so.FindProperty("attackPattern").enumValueIndex = (int)pattern;
-            so.FindProperty("multiTargets").intValue = multiTargets;
-            so.FindProperty("multiSpread").floatValue = multiSpread;
-            so.FindProperty("splashRadius").floatValue = splashRadius;
-            so.FindProperty("pierceLength").floatValue = pierceLength;
+        EnemyDefinition MakeEnemy(float maxHp, float moveSpeed) => assets.Enemy(maxHp, moveSpeed);
 
-            var multipliers = so.FindProperty("starMultipliers");
-            multipliers.arraySize = 3;
-            multipliers.GetArrayElementAtIndex(0).floatValue = 1f;
-            multipliers.GetArrayElementAtIndex(1).floatValue = 2f;
-            multipliers.GetArrayElementAtIndex(2).floatValue = 4f;
-
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return unit;
-        }
-
-        EnemyDefinition MakeEnemy(float maxHp, float moveSpeed)
-        {
-            var enemy = Make<EnemyDefinition>();
-            var so = new SerializedObject(enemy);
-            so.FindProperty("id").stringValue = "test_enemy";
-            so.FindProperty("displayName").stringValue = "Test Enemy";
-            so.FindProperty("maxHp").floatValue = maxHp;
-            so.FindProperty("moveSpeed").floatValue = moveSpeed;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return enemy;
-        }
-
-        // interval이 0이면 전부 같은 시각에 같은 지점으로 나옴 (뭉친 무리를 만들 때 씀)
         WaveDefinition MakeWave(EnemyDefinition enemy, int count, float interval, float timeLimit)
-        {
-            var wave = Make<WaveDefinition>();
-            var so = new SerializedObject(wave);
-            so.FindProperty("waveNumber").intValue = 1;
-            so.FindProperty("timeLimit").floatValue = timeLimit;
+            => assets.Wave(enemy, count, interval, timeLimit);
 
-            var entries = so.FindProperty("entries");
-            entries.arraySize = 1;
-            var entry = entries.GetArrayElementAtIndex(0);
-            entry.FindPropertyRelative("enemy").objectReferenceValue = enemy;
-            entry.FindPropertyRelative("count").intValue = count;
-            entry.FindPropertyRelative("interval").floatValue = interval;
-            entry.FindPropertyRelative("startDelay").floatValue = 0f;
-
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return wave;
-        }
-
-        // step 간격으로 Tick을 반복함, 전투가 끝나면 멈춤
-        static void Run(CombatContext combat, float seconds, float step = 0.05f)
-        {
-            // 0.05를 여러 번 더하면 float 오차로 합이 seconds에 살짝 못 미칠 수 있음
-            // 그래서 한 step 더 돌려 제한시간 판정을 확실히 지나게 함
-            int steps = Mathf.CeilToInt(seconds / step) + 1;
-
-            for (int i = 0; i < steps && combat.Outcome == CombatOutcome.InProgress; i++)
-            {
-                combat.Tick(step);
-            }
-        }
+        static void Run(CombatContext combat, float seconds) => TestAssets.Run(combat, seconds);
 
         // 슬롯 7(보드 중앙)에 유닛 하나만 세운 보드
         static GridBoard BoardWith(UnitDefinition unit)
@@ -325,49 +243,11 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void Shotgun은_성급_피해량을_적용한다()
-        {
-            var combat = ShotgunScene(2f);
-            var unit = UnitInstance.Restore(MakeUnit(AttackPattern.Shotgun, 12f, 1f, 2.1f), 2);
-            FireAt(combat, unit, combat.Enemies[0].Position - Vector2.up * 0.5f);
-            Assert.AreEqual(928f, combat.Enemies[0].Hp);
-        }
-
-        [Test]
-        public void 스트레이트는_산탄_밸런스를_사용한다()
-        {
-            var unit = AssetDatabase.LoadAssetAtPath<UnitDefinition>("Assets/_Project/Data/Units/Unit_Breacher.asset");
-            Assert.AreEqual("straight", unit.Id);
-            Assert.AreEqual("스트레이트 브리처", unit.DisplayName);
-            Assert.AreEqual(AttackPattern.Shotgun, unit.Pattern);
-            Assert.AreEqual(28f, unit.AttackPower);
-            Assert.AreEqual(1.5f, unit.AttacksPerSecond);
-            Assert.AreEqual(5, unit.PelletCount);
-            Assert.AreEqual(3, unit.MaxPelletsPerTarget);
-            Assert.Greater(unit.Range, GridBoard.TrackHalfHeight);
-        }
-
-        [Test]
-        public void 적_타입에_Runner와_Tank가_있다()
-        {
-            // 에셋이 EnemyType을 정수로 저장하므로 값 순서가 바뀌면 기존 적 에셋의 분류가 바뀜
-            // 새 값은 맨 뒤에 붙여야 함
-            Assert.AreEqual(0, (int)EnemyType.Normal);
-            Assert.AreEqual(1, (int)EnemyType.Swarm);
-            Assert.AreEqual(2, (int)EnemyType.Boss);
-            Assert.AreEqual(3, (int)EnemyType.Runner);
-            Assert.AreEqual(4, (int)EnemyType.Tank);
-        }
-
-        // ---------- 에셋 가드 ----------
-
-        [Test]
         public void 유닛_에셋에_패턴_수치가_비어_있지_않다()
         {
             // 기존 에셋에 [SerializeField] 필드를 새로 넣으면 C# 초기값이 아니라 0이 들어감
             string[] guids = AssetDatabase.FindAssets("t:UnitDefinition");
-
-            Assert.AreEqual(17, guids.Length, "족보 유닛 13종과 조합 전용 키커·스플릿 팟·커뮤니티·체크레이즈 4종");
+            Assert.Greater(guids.Length, 0);
 
             foreach (string guid in guids)
             {

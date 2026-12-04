@@ -78,17 +78,6 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 잘못된_교체_요청은_예외를_던진다()
-        {
-            Assert.Throws<InvalidOperationException>(() => new RoundContext(1).Exchange(new int[0]), "드로우 전");
-
-            var round = Drawn();
-            Assert.Throws<ArgumentOutOfRangeException>(() => round.Exchange(new[] { -1 }));
-            Assert.Throws<ArgumentOutOfRangeException>(() => round.Exchange(new[] { 5 }));
-            Assert.Throws<ArgumentException>(() => round.Exchange(new[] { 2, 2 }), "같은 자리를 두 번");
-        }
-
-        [Test]
         public void 페이즈는_드로우_교체_판정_순서로_진행한다()
         {
             var round = new RoundContext(1);

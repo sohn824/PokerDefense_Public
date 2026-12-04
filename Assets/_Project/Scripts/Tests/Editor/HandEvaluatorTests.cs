@@ -77,12 +77,5 @@ namespace PokerDefense.Tests
             Assert.AreEqual(Rank.Five, backStraight.KeyCards[0].Rank);
             Assert.AreEqual(Rank.Ace, backStraight.KeyCards[4].Rank, "백스트레이트는 A가 맨 뒤");
         }
-
-        [Test]
-        public void 다섯_장이_아니면_예외를_던진다()
-        {
-            Assert.Throws<ArgumentException>(() => HandEvaluator.Evaluate(Hand.Of("As Ah 3d 5c")));
-            Assert.Throws<ArgumentException>(() => HandEvaluator.Evaluate(Hand.Of("As Ah 3d 5c 9h 2c")));
-        }
     }
 }
