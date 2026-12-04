@@ -54,7 +54,7 @@ namespace PokerDefense.Game
             }
         }
 
-        // 등록된 레시피만 지원함 (현재 키커 1종, 족보별 entries와 분리함)
+        // 등록된 레시피만 지원함 (족보별 entries와 분리함)
         [SerializeField] Combination[] combinations = Array.Empty<Combination>();
         public System.Collections.Generic.IReadOnlyList<Combination> Combinations => combinations;
 

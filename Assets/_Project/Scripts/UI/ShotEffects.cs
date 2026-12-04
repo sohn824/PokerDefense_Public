@@ -76,6 +76,9 @@ namespace PokerDefense.UI
 
         readonly Beam[] beams = new Beam[BeamPoolSize];
         int beamCursor;
+        readonly LineRenderer[] trackTrails = new LineRenderer[BeamPoolSize];
+        readonly float[] trackBorn = new float[BeamPoolSize];
+        int trackCursor;
 
         // 총구에서 적까지 날아가는 Tracer 1개
         sealed class Tracer
@@ -127,6 +130,17 @@ namespace PokerDefense.UI
                     BornAt = float.NegativeInfinity,
                 };
 
+                var go = new GameObject("TrackPierceTrail");
+                go.transform.SetParent(parent, false);
+                var line = go.AddComponent<LineRenderer>();
+                line.useWorldSpace = false;
+                line.sharedMaterial = additive != null ? additive : tracers[0].Renderer.sharedMaterial;
+                line.startWidth = line.endWidth = 0.09f;
+                line.numCornerVertices = 3;
+                line.enabled = false;
+                trackTrails[i] = line;
+                trackBorn[i] = float.NegativeInfinity;
+
                 // 꼬리는 적 쪽이 밝고 끝으로 갈수록 투명해야 하므로 Streak을 뒤집어 씀
                 beams[i].Tail.flipX = true;
             }
@@ -162,8 +176,22 @@ namespace PokerDefense.UI
         }
 
         // 관통 1발의 Beam을 그림 (유닛에 궤적 스프라이트가 없으면 그리지 않음)
-        public void SpawnBeam(UnitDefinition source, Vector2 origin, AimDirection direction, Vector2 target)
+        public void SpawnBeam(UnitDefinition source, Vector2 origin, AimDirection direction, Vector2 target, float targetProgress = 0f)
         {
+            if (source != null && source.PierceFollowsTrack)
+            {
+                int index = trackCursor;
+                trackCursor = (trackCursor + 1) % trackTrails.Length;
+                var line = trackTrails[index];
+                var points = TrackPiercePoints(origin + MuzzleOffsetOf(source, direction), targetProgress, source.PierceLength);
+                line.positionCount = points.Length;
+                line.SetPositions(points);
+                line.sortingOrder = OrderFor(direction, 0);
+                line.startColor = line.endColor = new Color(1f, 0.8f, 0.42f, 1f);
+                trackBorn[index] = Time.time;
+                line.enabled = true;
+                return;
+            }
             Sprite core = source == null ? null : source.PierceTrailEffect;
             if (core == null)
             {
@@ -195,9 +223,27 @@ namespace PokerDefense.UI
             TickBeam(beam);
         }
 
+        // 실제 관통 판정과 같은 누적 진행도 기준으로 뒤쪽 트랙을 샘플링함.
+        public static Vector3[] TrackPiercePoints(Vector2 muzzle, float targetProgress, float length)
+        {
+            float distance = Mathf.Min(Mathf.Max(0f, length), Mathf.Max(0f, targetProgress) * GridBoard.TrackLength);
+            int segments = Mathf.Max(1, Mathf.CeilToInt(distance / 0.15f));
+            var points = new Vector3[segments + 2];
+            points[0] = muzzle;
+            for (int i = 0; i <= segments; i++)
+                points[i + 1] = GridBoard.TrackPosition(targetProgress - distance * i / segments / GridBoard.TrackLength);
+            return points;
+        }
+
         // 살아 있는 Tracer·Beam을 시간에 맞춰 다시 그림
         public void Tick()
         {
+            for (int i = 0; i < trackTrails.Length; i++)
+            {
+                float t = (Time.time - trackBorn[i]) / BeamSeconds;
+                trackTrails[i].enabled = t < 1f;
+                if (t < 1f) trackTrails[i].startColor = trackTrails[i].endColor = new Color(1f, 0.8f, 0.42f, 1f - t);
+            }
             for (int i = 0; i < tracers.Length; i++)
             {
                 TickTracer(tracers[i]);
@@ -212,6 +258,11 @@ namespace PokerDefense.UI
         // 새 전투를 시작할 때 남은 연출을 모두 끔
         public void Clear()
         {
+            for (int i = 0; i < trackTrails.Length; i++)
+            {
+                trackBorn[i] = float.NegativeInfinity;
+                trackTrails[i].enabled = false;
+            }
             foreach (Tracer tracer in tracers)
             {
                 tracer.Renderer.enabled = false;

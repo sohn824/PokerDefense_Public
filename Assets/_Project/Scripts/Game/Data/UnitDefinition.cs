@@ -113,6 +113,8 @@ namespace PokerDefense.Game
 
         [Tooltip("Pierce 전용\n타겟 뒤로 관통하는 트랙 길이")]
         [SerializeField] float pierceLength = 2f;
+        [Tooltip("관통 궤적을 실제 피해 구간인 트랙 뒤쪽에 표시")]
+        [SerializeField] bool pierceFollowsTrack;
 
         [Header("산탄 공격")]
         [SerializeField, Range(1, 15)] int pelletCount = 5;
@@ -177,6 +179,7 @@ namespace PokerDefense.Game
         public float MultiSpread => multiSpread;
         public float SplashRadius => splashRadius;
         public float PierceLength => pierceLength;
+        public bool PierceFollowsTrack => pierceFollowsTrack;
         public int PelletCount => Mathf.Clamp(pelletCount, 1, 15);
         public float ConeAngle => Mathf.Clamp(coneAngle, 1f, 120f);
         public int MaxPelletsPerTarget => Mathf.Clamp(maxPelletsPerTarget, 1, PelletCount);

@@ -642,7 +642,7 @@ namespace PokerDefense.UI
                         continue;
                     }
 
-                    shotEffects.SpawnBeam(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Target);
+                    shotEffects.SpawnBeam(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Target, recent[i].TargetProgress);
                 }
 
                 lastPierceSeen = combat.ElapsedTime;

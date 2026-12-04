@@ -88,6 +88,7 @@ namespace PokerDefense.Game
             // 유닛이 선 칸의 중심과 겨눈 적의 위치
             public Vector2 Origin;
             public Vector2 Target;
+            public float TargetProgress;
 
             // 유닛이 겨눈 방향 (궤적이 시작할 총구 위치와 그리기 순서를 고르는 데 씀)
             public AimDirection Direction;
@@ -543,6 +544,7 @@ namespace PokerDefense.Game
                     {
                         Origin = slotPosition,
                         Target = target.Position,
+                        TargetProgress = target.Progress,
                         Direction = aim,
                         Time = ElapsedTime,
                         Source = unit.Definition,
