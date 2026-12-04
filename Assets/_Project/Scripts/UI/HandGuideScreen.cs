@@ -10,24 +10,51 @@ namespace PokerDefense.UI
     /**
      * HandGuideScreen
      *
-     * 족보마다 어떤 유닛이 소환되는지 언제든 열어 보는 족보표 창
+     * 족보마다 어떤 유닛이 소환되는지, 어떤 유닛을 합쳐 조합 유닛을 만드는지 언제든 열어 보는 창
      * 처음 안내를 닫은 뒤에도 다시 찾아볼 수 있게 함
-     * 줄마다 유닛 초상화(소환 원화의 얼굴), 족보 조건, 공격 방식과 ★1 수치를 보여줌
+     * 족보표·조합표 두 탭이 같은 줄들을 나눠 씀 ("족보" 버튼은 족보표, "조합" 버튼은 조합표로 엶)
+     * "조합" 버튼은 전투 중에는 숨김 (트랙 모서리를 가리고, 전투 중에는 조합할 수 없음)
+     * 족보표 - 줄마다 유닛 초상화(소환 원화의 얼굴), 족보 조건, 공격 방식과 ★1 수치
+     * 조합표 - 줄마다 결과 유닛 초상화, 재료 두 기(보드에 ★3이 있으면 초록색), 고정 수치
      * 열려 있는 동안 게임 입력을 끄고 GameSession.SetPaused(true)로 게임을 멈춤
      * 마우스 휠은 포인터 위치와 상관없이 창이 열려 있으면 한 칸에 한 줄씩 목록을 움직임
      */
     public sealed class HandGuideScreen : MonoBehaviour
     {
+        // 창에 보여주는 표
+        public enum Tab
+        {
+            Hands,
+            Combinations,
+        }
+
         [SerializeField] HandUnitTable units;
         [SerializeField] SummonVisualTable visuals;
+
+        [Tooltip("조합표에서 ★3 재료가 보드에 있는지 표시하는 데 씀")]
+        [SerializeField] PlacementController placement;
+
+        [Tooltip("전투 중에는 조합 버튼을 숨김 (버튼이 트랙 모서리를 가리고, 전투 중에는 조합할 수 없음)")]
+        [SerializeField] CombatController combat;
 
         [Tooltip("어두운 막부터 창까지 전체 (열고 닫을 때 켜고 끔)")]
         [SerializeField] GameObject panel;
         [SerializeField] Button openButton;
+        [SerializeField] Button combinationButton;
         [SerializeField] Button closeButton;
         [SerializeField] ScrollRect scroll;
 
-        [Tooltip("족보표 표의 순서대로 한 줄씩 (줄 수가 표보다 많으면 남는 줄은 숨김)")]
+        [Header("탭")]
+        [SerializeField] TMP_Text title;
+        [SerializeField] TMP_Text description;
+        [SerializeField] Button handTab;
+        [SerializeField] Button combinationTab;
+
+        [Tooltip("고른 탭 아래에 켜는 밑줄")]
+        [SerializeField] GameObject handTabMark;
+        [SerializeField] GameObject combinationTabMark;
+
+        [Tooltip("표의 순서대로 한 줄씩 (줄 수가 표보다 많으면 남는 줄은 숨김)")]
         [SerializeField] GameObject[] rows;
         [SerializeField] RawImage[] portraits;
         [SerializeField] TMP_Text[] titles;
@@ -44,11 +71,18 @@ namespace PokerDefense.UI
         // 한 프레임에 받는 휠 칸 수 상한 (빠르게 굴려도 목록이 튀지 않게)
         const float MaxWheelTicks = 3f;
 
+        // 고른 탭·고르지 않은 탭 글자색, 보드에 ★3이 있는 재료 색
+        const string ReadyColor = "#7BD88F";
+        static readonly Color TabOn = UiStyle.TitleGold;
+        static readonly Color TabOff = UiStyle.TextMuted;
+
         void Awake()
         {
             openButton.onClick.AddListener(Open);
+            combinationButton.onClick.AddListener(OpenCombinations);
             closeButton.onClick.AddListener(Close);
-            Fill();
+            handTab.onClick.AddListener(() => Show(Tab.Hands));
+            combinationTab.onClick.AddListener(() => Show(Tab.Combinations));
             panel.SetActive(false);
         }
 
@@ -62,6 +96,12 @@ namespace PokerDefense.UI
             if (panel.activeSelf && Mouse.current != null)
             {
                 Scroll(Mouse.current.scroll.ReadValue().y);
+            }
+
+            bool showCombination = combat == null || combat.IsFighting == false;
+            if (combinationButton.gameObject.activeSelf != showCombination)
+            {
+                combinationButton.gameObject.SetActive(showCombination);
             }
         }
 
@@ -81,8 +121,13 @@ namespace PokerDefense.UI
             scroll.verticalNormalizedPosition = Mathf.Clamp01(scroll.verticalNormalizedPosition + ticks * WheelStep / scrollable);
         }
 
+        // 족보표 탭으로 엶
+        public void Open() => Open(Tab.Hands);
+
+        void OpenCombinations() => Open(Tab.Combinations);
+
         // 다른 창이 게임을 멈춘 동안에는 열지 않음
-        public void Open()
+        public void Open(Tab tab)
         {
             if (panel.activeSelf || GameSession.IsPaused || GameSession.IsLoading)
             {
@@ -96,9 +141,53 @@ namespace PokerDefense.UI
                 inputGroups[i].interactable = false;
             }
 
-            scroll.verticalNormalizedPosition = 1f;
             panel.SetActive(true);
+            // 조합표의 재료 표시는 지금 보드를 읽으므로 열 때마다 다시 채움
+            Show(tab);
             GameSession.SetPaused(true);
+        }
+
+        // tab의 표로 줄을 다시 채우고 탭 표시·제목을 바꾼 뒤 맨 위로 올림
+        void Show(Tab tab)
+        {
+            bool hands = tab == Tab.Hands;
+            handTabMark.SetActive(hands);
+            combinationTabMark.SetActive(hands == false);
+            handTab.GetComponentInChildren<TMP_Text>().color = hands ? TabOn : TabOff;
+            combinationTab.GetComponentInChildren<TMP_Text>().color = hands ? TabOff : TabOn;
+            title.text = hands ? "족보표" : "조합표";
+            description.text = hands
+                ? "족보마다 소환되는 유닛 · 수치는 ★1 기준"
+                : "★3 두 기를 합쳐 만드는 유닛 · 보드에 있는 ★3 재료는 초록색";
+
+            SaveBaseLayout();
+            int count = units == null ? 0 : hands ? units.Entries.Count : units.Combinations.Count;
+            float top = 0f;
+
+            for (int i = 0; i < rows.Length; i++)
+            {
+                RestoreBaseLayout(i);
+                bool used = i < count && (hands ? units.Entries[i].unit != null : units.Combinations[i].result != null);
+                rows[i].SetActive(used);
+
+                if (used == false)
+                {
+                    continue;
+                }
+
+                if (hands)
+                {
+                    FillRow(i, units.Entries[i].category, units.Entries[i].unit);
+                }
+                else
+                {
+                    FillCombinationRow(i, units.Combinations[i]);
+                }
+                top += FitRow(i, top);
+            }
+            scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, top);
+            scroll.velocity = Vector2.zero;
+            scroll.verticalNormalizedPosition = 1f;
         }
 
         public void Close()
@@ -123,24 +212,44 @@ namespace PokerDefense.UI
             }
         }
 
-        // 족보표 표의 순서대로 줄을 채움 (수치는 유닛 데이터에서 읽어 밸런스를 바꿔도 맞음)
-        void Fill()
-        {
-            int count = units != null ? units.Entries.Count : 0;
-            float top = 0f;
+        // 줄마다 설치 때의 배치 (FitRow가 늘린 높이·위치를 탭을 바꿀 때 되돌리는 데 씀)
+        Vector2[] baseRowSizes;
+        Vector2[] baseDetailSizes;
+        Vector2[][] baseChildPositions;
 
+        // 처음 한 번만 설치 때의 배치를 기억함
+        void SaveBaseLayout()
+        {
+            if (baseRowSizes != null)
+            {
+                return;
+            }
+
+            baseRowSizes = new Vector2[rows.Length];
+            baseDetailSizes = new Vector2[rows.Length];
+            baseChildPositions = new Vector2[rows.Length][];
             for (int i = 0; i < rows.Length; i++)
             {
-                bool used = i < count && units.Entries[i].unit != null;
-                rows[i].SetActive(used);
-
-                if (used)
+                RectTransform row = (RectTransform)rows[i].transform;
+                baseRowSizes[i] = row.sizeDelta;
+                baseDetailSizes[i] = details[i].rectTransform.sizeDelta;
+                baseChildPositions[i] = new Vector2[row.childCount];
+                for (int c = 0; c < row.childCount; c++)
                 {
-                    FillRow(i, units.Entries[i].category, units.Entries[i].unit);
-                    top += FitRow(i, top);
+                    baseChildPositions[i][c] = ((RectTransform)row.GetChild(c)).anchoredPosition;
                 }
             }
-            scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, top);
+        }
+
+        void RestoreBaseLayout(int index)
+        {
+            RectTransform row = (RectTransform)rows[index].transform;
+            row.sizeDelta = baseRowSizes[index];
+            details[index].rectTransform.sizeDelta = baseDetailSizes[index];
+            for (int c = 0; c < row.childCount; c++)
+            {
+                ((RectTransform)row.GetChild(c)).anchoredPosition = baseChildPositions[index][c];
+            }
         }
 
         // 조합 안내가 여러 줄이면 상세 영역과 행 높이를 함께 늘려 다음 족보와 겹치지 않게 함
@@ -166,6 +275,47 @@ namespace PokerDefense.UI
 
         void FillRow(int index, HandCategory category, UnitDefinition unit)
         {
+            string unitName = ShowPortrait(index, unit);
+            titles[index].text = $"<color=#EBC787>{HandCategoryNames.Of(category)}</color>  {NameText(unit, unitName)}";
+
+            details[index].text =
+                $"<color=#9AA0B0>{HandCategoryNames.RuleOf(category)}</color>\n" +
+                StatsText(unit);
+            if (unit.Special)
+            {
+                details[index].text += "\n<size=70%>특수 족보 · 성급 없음 · 승급 불가</size>";
+            }
+            foreach (HandUnitTable.Combination recipe in units.Combinations)
+            {
+                UnitDefinition other = recipe.first == unit ? recipe.second : recipe.second == unit ? recipe.first : null;
+                if (other != null)
+                {
+                    details[index].text += $"\n<size=70%>양쪽 ★3 + {other.DisplayName} → {recipe.result.DisplayName}</size>";
+                }
+            }
+        }
+
+        // 조합표 한 줄 - 결과 유닛, 재료 두 기(보드에 ★3이 있으면 초록색), 고정 수치
+        void FillCombinationRow(int index, HandUnitTable.Combination recipe)
+        {
+            UnitDefinition unit = recipe.result;
+            string unitName = ShowPortrait(index, unit);
+            titles[index].text = $"<color=#EBC787>조합</color>  {NameText(unit, unitName)}";
+
+            bool firstReady = HasMaxStarOnBoard(recipe.first);
+            bool secondReady = HasMaxStarOnBoard(recipe.second);
+            string materials = $"{MaterialText(recipe.first, firstReady)} + {MaterialText(recipe.second, secondReady)}";
+            if (firstReady && secondReady)
+            {
+                materials += $"  <color={ReadyColor}>· 지금 조합 가능</color>";
+            }
+
+            details[index].text = materials + "\n" + StatsText(unit) + "\n<size=70%>조합 전용 · 성급 없음 · 승급 불가</size>";
+        }
+
+        // 초상화를 채우고 화면에 쓸 유닛 이름을 돌려줌 (원화 표에 이름이 있으면 그 이름)
+        string ShowPortrait(int index, UnitDefinition unit)
+        {
             SummonVisualTable.Entry visual = null;
             if (visuals != null)
             {
@@ -180,26 +330,45 @@ namespace PokerDefense.UI
                 portrait.uvRect = visual.FaceUv();
             }
 
-            string unitName = visual != null && string.IsNullOrEmpty(visual.displayName) == false
+            return visual != null && string.IsNullOrEmpty(visual.displayName) == false
                 ? visual.displayName
                 : unit.DisplayName;
-            titles[index].text = $"<color=#EBC787>{HandCategoryNames.Of(category)}</color>  <b><color={UnitRarityNames.HexOf(unit.Rarity)}>{unitName}</color></b>  <size=75%>{UnitRarityNames.Tag(unit.Rarity)}</size>";
+        }
 
-            details[index].text =
-                $"<color=#9AA0B0>{HandCategoryNames.RuleOf(category)}</color>\n" +
-                $"{AttackPatternNames.Of(unit.Pattern)} · 공격력 {unit.AttackPower:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · 사거리 {unit.Range:0.#}";
-            if (unit.Special)
+        // 희귀도 색으로 칠한 유닛 이름과 희귀도
+        static string NameText(UnitDefinition unit, string unitName)
+        {
+            return $"<b><color={UnitRarityNames.HexOf(unit.Rarity)}>{unitName}</color></b>  <size=75%>{UnitRarityNames.Tag(unit.Rarity)}</size>";
+        }
+
+        static string StatsText(UnitDefinition unit)
+        {
+            return $"{AttackPatternNames.Of(unit.Pattern)} · 공격력 {unit.AttackPower:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · 사거리 {unit.Range:0.#}";
+        }
+
+        static string MaterialText(UnitDefinition material, bool ready)
+        {
+            return $"<color={(ready ? ReadyColor : "#9AA0B0")}>{material.DisplayName} ★3</color>";
+        }
+
+        // 보드에 material의 ★3이 한 기라도 있는지
+        bool HasMaxStarOnBoard(UnitDefinition material)
+        {
+            if (placement == null)
             {
-                details[index].text += "\n<size=70%>특수 족보 · 성급 없음 · 승급 불가</size>";
+                return false;
             }
-            foreach (HandUnitTable.Combination recipe in units.Combinations)
+
+            for (int i = 0; i < GridBoard.SlotCount; i++)
             {
-                UnitDefinition other = recipe.first == unit ? recipe.second : recipe.second == unit ? recipe.first : null;
-                if (other != null)
+                UnitInstance unit = placement.Board[i];
+                if (unit != null && unit.Definition == material && unit.Star == UnitDefinition.MaxStar)
                 {
-                    details[index].text += $"\n<size=70%>양쪽 ★3 + {other.DisplayName} → {recipe.result.DisplayName}</size>";
+                    return true;
                 }
             }
+
+            return false;
         }
     }
 }

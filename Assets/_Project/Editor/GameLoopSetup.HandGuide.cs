@@ -32,7 +32,7 @@ namespace PokerDefense.Editor
             EditorSceneManager.SaveScene(game);
         }
 
-        // 왼쪽 위 "족보" 버튼(HandGuideButtonCanvas)과 족보표 창(HandGuideCanvas)을 새로 만듦
+        // 왼쪽 위 "족보"·"조합" 버튼(HandGuideButtonCanvas)과 족보표·조합표 탭이 있는 창(HandGuideCanvas)을 새로 만듦
         static void InstallHandGuide()
         {
             foreach (string name in new[] { "HandGuideButtonCanvas", "HandGuideCanvas" })
@@ -55,6 +55,13 @@ namespace PokerDefense.Editor
             openRect.anchoredPosition = new Vector2(95f, -270f);
             openRect.sizeDelta = new Vector2(160f, 100f);
 
+            // 조합표 버튼 - 족보 버튼 바로 아래, 같은 크기 (같은 창을 조합표 탭으로 엶)
+            Button combination = Button("CombinationGuideButton", buttonSafe, "조합", 0f, UiStyle.ButtonSecondary);
+            RectTransform combinationRect = (RectTransform)combination.transform;
+            combinationRect.anchorMin = combinationRect.anchorMax = new Vector2(0f, 1f);
+            combinationRect.anchoredPosition = new Vector2(95f, -385f);
+            combinationRect.sizeDelta = new Vector2(160f, 100f);
+
             // 창 - 안내창(150)보다 위, 메뉴(200)보다 아래 (확률 창과 같은 자리)
             RectTransform root = OverlayCanvas("HandGuideCanvas", 175);
             HandGuideScreen screen = root.gameObject.AddComponent<HandGuideScreen>();
@@ -68,11 +75,18 @@ namespace PokerDefense.Editor
             RectTransform page = Page("HandGuide", safe);
             page.sizeDelta = new Vector2(940f, 1460f);
 
-            Label("Title", page, "족보표", new Vector2(0f, 620f), new Vector2(840f, 90f), 56f);
-            Label("Description", page, "족보마다 소환되는 유닛 · 수치는 ★1 기준", new Vector2(0f, 545f), new Vector2(840f, 50f), 28f).color = UiStyle.TextMuted;
+            // 제목·설명 문구는 고른 탭에 따라 HandGuideScreen이 바꿈
+            TMP_Text title = Label("Title", page, "족보표", new Vector2(0f, 620f), new Vector2(840f, 90f), 56f);
+
+            // 족보표·조합표 탭 - 고른 탭은 금색 글자와 밑줄
+            Button handTab = GuideTab("HandTab", page, "족보표", -210f, out GameObject handTabMark);
+            Button combinationTab = GuideTab("CombinationTab", page, "조합표", 210f, out GameObject combinationTabMark);
+
+            TMP_Text description = Label("Description", page, "족보마다 소환되는 유닛 · 수치는 ★1 기준", new Vector2(0f, 455f), new Vector2(840f, 44f), 28f);
+            description.color = UiStyle.TextMuted;
 
             // 세로로만 움직이는 스크롤 영역
-            RectTransform viewport = Rect("Viewport", page, new Vector2(0f, -15f), new Vector2(840f, 1030f));
+            RectTransform viewport = Rect("Viewport", page, new Vector2(0f, -55f), new Vector2(840f, 950f));
             viewport.gameObject.AddComponent<Image>().color = UiStyle.Plate;
             viewport.gameObject.AddComponent<RectMask2D>();
             ScrollRect scroll = viewport.gameObject.AddComponent<ScrollRect>();
@@ -88,7 +102,7 @@ namespace PokerDefense.Editor
             scroll.content = content;
 
             // 스크롤 영역 오른쪽 바깥의 세로 막대 - 목록이 더 있다는 것과 지금 위치를 보여줌 (끌어서 움직일 수도 있음)
-            RectTransform track = Rect("Scrollbar", page, new Vector2(444f, -15f), new Vector2(10f, 1030f));
+            RectTransform track = Rect("Scrollbar", page, new Vector2(444f, -55f), new Vector2(10f, 950f));
             track.gameObject.AddComponent<Image>().color = UiStyle.BorderMuted;
             Scrollbar scrollbar = track.gameObject.AddComponent<Scrollbar>();
             scrollbar.direction = Scrollbar.Direction.BottomToTop;
@@ -145,8 +159,17 @@ namespace PokerDefense.Editor
 
             Set(screen, "units", AssetDatabase.LoadAssetAtPath<HandUnitTable>("Assets/_Project/Data/HandUnitTable.asset"));
             Set(screen, "visuals", AssetDatabase.LoadAssetAtPath<SummonVisualTable>("Assets/_Project/Data/SummonVisualTable.asset"));
+            Set(screen, "placement", UnityEngine.Object.FindAnyObjectByType<PlacementController>(FindObjectsInactive.Include));
+            Set(screen, "combat", UnityEngine.Object.FindAnyObjectByType<CombatController>(FindObjectsInactive.Include));
             Set(screen, "panel", overlay.gameObject);
             Set(screen, "openButton", open);
+            Set(screen, "combinationButton", combination);
+            Set(screen, "title", title);
+            Set(screen, "description", description);
+            Set(screen, "handTab", handTab);
+            Set(screen, "combinationTab", combinationTab);
+            Set(screen, "handTabMark", handTabMark);
+            Set(screen, "combinationTabMark", combinationTabMark);
             Set(screen, "closeButton", Button("Close", page, "돌아가기", -640f, UiStyle.ButtonSecondary));
             Set(screen, "scroll", scroll);
             SetArray(screen, "rows", rows);
@@ -160,6 +183,23 @@ namespace PokerDefense.Editor
                 buttonRoot.GetComponent<CanvasGroup>(),
             });
             overlay.gameObject.SetActive(false);
+        }
+
+        // 족보표 창 위쪽의 탭 버튼 하나와 그 아래 밑줄(mark, 고른 탭에서만 켬)
+        static Button GuideTab(string name, Transform page, string text, float x, out GameObject mark)
+        {
+            Button tab = Button(name, page, text, 0f, UiStyle.ButtonSecondary);
+            RectTransform rect = (RectTransform)tab.transform;
+            rect.anchoredPosition = new Vector2(x, 530f);
+            rect.sizeDelta = new Vector2(400f, 80f);
+            tab.GetComponentInChildren<TMP_Text>().fontSize = 34f;
+
+            RectTransform underline = Rect("Mark", rect, new Vector2(0f, -36f), new Vector2(360f, 6f));
+            Image image = underline.gameObject.AddComponent<Image>();
+            image.color = UiStyle.TitleGold;
+            image.raycastTarget = false;
+            mark = underline.gameObject;
+            return tab;
         }
 
         // 위협 미리보기 바(ThreatBar)에 "이번 적 · [그림]종류 수 ... ▼" 줄을 만들고 ThreatPreview에 연결
