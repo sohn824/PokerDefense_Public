@@ -91,9 +91,12 @@ namespace PokerDefense.EditorTools
 
                 using (new EditorGUI.DisabledScope(blocked != null))
                 {
+                    var buttonStyle = new GUIStyle(GUI.skin.button) { wordWrap = true };
                     foreach (HandUnitTable.Combination recipe in table.Combinations)
                     {
-                        if (recipe.result != null && GUILayout.Button(recipe.result.DisplayName, GUILayout.Height(24f)))
+                        if (recipe.result == null) continue;
+                        string label = $"{recipe.result.DisplayName} ({recipe.first.DisplayName} ★3 + {recipe.second.DisplayName} ★3)";
+                        if (GUILayout.Button(label, buttonStyle, GUILayout.MinHeight(24f)))
                         {
                             SummonCombination(round, placement, recipe.result);
                         }
