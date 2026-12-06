@@ -482,6 +482,7 @@ namespace PokerDefense.Game
         }
 
         // 사거리 안에서 progress가 가장 큰 적(트랙을 가장 많이 간 적)을 찾음 (없으면 null)
+        // TargetHighestHp 유닛은 남은 체력이 가장 많은 적을 찾음
         EnemyInstance FindTarget(Vector2 slotPosition, UnitInstance unit)
         {
             EnemyInstance best = null;
@@ -495,7 +496,12 @@ namespace PokerDefense.Game
                     continue;
                 }
 
-                if (best == null || enemy.Progress > best.Progress)
+                // 체력 우선 유닛은 남은 체력이 같으면 트랙을 더 간 적을 고름
+                bool better = best == null
+                    || (unit.Definition.TargetHighestHp
+                        ? enemy.Hp > best.Hp || (enemy.Hp == best.Hp && enemy.Progress > best.Progress)
+                        : enemy.Progress > best.Progress);
+                if (better)
                 {
                     best = enemy;
                 }

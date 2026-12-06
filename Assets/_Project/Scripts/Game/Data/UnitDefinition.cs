@@ -101,6 +101,8 @@ namespace PokerDefense.Game
 
         [Header("공격 패턴")]
         [SerializeField] AttackPattern attackPattern = AttackPattern.Rapid;
+        [Tooltip("사거리 안에서 트랙을 가장 많이 간 적 대신 남은 체력이 가장 많은 적을 겨눔")]
+        [SerializeField] bool targetHighestHp;
 
         [Tooltip("Multi 전용\n한 번에 때리는 최대 적 수")]
         [SerializeField] int multiTargets = 2;
@@ -175,6 +177,7 @@ namespace PokerDefense.Game
         public float AttacksPerSecond => attacksPerSecond;
         public float Range => range;
         public AttackPattern Pattern => attackPattern;
+        public bool TargetHighestHp => targetHighestHp;
         public int MultiTargets => multiTargets;
         public float MultiSpread => multiSpread;
         public float SplashRadius => splashRadius;

@@ -1,3 +1,4 @@
+using System.Linq;
 using PokerDefense.Game;
 using PokerDefense.Poker;
 using PokerDefense.UI;
@@ -13,6 +14,7 @@ namespace PokerDefense.EditorTools
      * 손패만 바꾸며 라운드는 다시 열지 않음
      * 바꾼 뒤에는 평소대로 손패 확정을 눌러 소환
      * 족보로 나오지 않는 조합 유닛은 창 아래에 따로 두고, 고르면 손패와 상관없이 바로 배치 단계로 넘어감
+     * 조합 유닛 버튼은 희귀도가 낮은 것부터 나열함 (같은 희귀도는 조합표 순서)
      */
     public sealed class HandCheatWindow : EditorWindow
     {
@@ -108,7 +110,7 @@ namespace PokerDefense.EditorTools
                     var buttonStyle = new GUIStyle(GUI.skin.button) { wordWrap = true, fixedHeight = 0f };
                     RectOffset padding = buttonStyle.padding;
                     buttonStyle.padding = new RectOffset(padding.left, padding.right, padding.top + 2, padding.bottom + 2);
-                    foreach (HandUnitTable.Combination recipe in table.Combinations)
+                    foreach (HandUnitTable.Combination recipe in table.Combinations.OrderBy(c => c.result == null ? UnitRarity.Common : c.result.Rarity))
                     {
                         if (recipe.result == null) continue;
                         string label = $"{recipe.result.DisplayName} ({HandUnitTable.Combination.MaterialLabel(recipe.first)} + {HandUnitTable.Combination.MaterialLabel(recipe.second)})";

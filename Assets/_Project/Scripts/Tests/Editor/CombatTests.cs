@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using PokerDefense.Game;
+using UnityEditor;
 
 namespace PokerDefense.Tests
 {
@@ -82,6 +83,25 @@ namespace PokerDefense.Tests
             Run(combat, 3.05f);
 
             Assert.AreEqual(1000f - 40f, combat.Enemies[0].Hp, 0.001f);
+        }
+
+        [Test]
+        public void 체력_우선_유닛은_앞선_적보다_체력이_많은_적을_겨눈다()
+        {
+            // 0초에 앞선 적을 맞혀 900으로 만든 뒤, 2초에 뒤따라온 1000짜리 적이 있을 때 누구를 쏘는지 봄
+            foreach (bool highestHp in new[] { false, true })
+            {
+                UnitDefinition definition = assets.Unit(100f, attacksPerSecond: 0.5f, range: 100f);
+                var so = new SerializedObject(definition);
+                so.FindProperty("targetHighestHp").boolValue = highestHp;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                var combat = new CombatContext(BoardWith(new UnitInstance(definition)), assets.Wave(assets.Enemy(1000f, 0.5f), 2, 1f));
+
+                Run(combat, 2.05f);
+
+                Assert.AreEqual(highestHp ? 900f : 800f, combat.Enemies[0].Hp, 0.001f, $"앞선 적 highestHp={highestHp}");
+                Assert.AreEqual(highestHp ? 900f : 1000f, combat.Enemies[1].Hp, 0.001f, $"뒤따른 적 highestHp={highestHp}");
+            }
         }
 
         [Test]

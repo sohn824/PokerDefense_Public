@@ -40,7 +40,7 @@ namespace PokerDefense.UI
 
             string displayName = ShortNameOf(definition);
             // 이름 ★ 뒤에 족보 · 공격 방식을 작게 붙임 (특수 수치가 있는 방식은 수치까지)
-            string kind = PatternText(definition);
+            string kind = PatternText(definition) + (definition.TargetHighestHp ? " · 체력 높은 적 우선" : "");
             if (units != null && units.TryGetCategory(definition, out HandCategory category))
             {
                 kind = $"{HandCategoryNames.Of(category)} · {kind}";
