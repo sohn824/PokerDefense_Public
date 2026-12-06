@@ -1,4 +1,3 @@
-using System.Linq;
 using PokerDefense.Game;
 using PokerDefense.Poker;
 using PokerDefense.UI;
@@ -110,7 +109,7 @@ namespace PokerDefense.EditorTools
                     var buttonStyle = new GUIStyle(GUI.skin.button) { wordWrap = true, fixedHeight = 0f };
                     RectOffset padding = buttonStyle.padding;
                     buttonStyle.padding = new RectOffset(padding.left, padding.right, padding.top + 2, padding.bottom + 2);
-                    foreach (HandUnitTable.Combination recipe in table.Combinations.OrderBy(c => c.result == null ? UnitRarity.Common : c.result.Rarity))
+                    foreach (HandUnitTable.Combination recipe in table.CombinationsByRarity())
                     {
                         if (recipe.result == null) continue;
                         string label = $"{recipe.result.DisplayName} ({HandUnitTable.Combination.MaterialLabel(recipe.first)} + {HandUnitTable.Combination.MaterialLabel(recipe.second)})";

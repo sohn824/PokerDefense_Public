@@ -161,13 +161,14 @@ namespace PokerDefense.UI
                 : "두 기를 합쳐 만드는 유닛 · 일반 재료는 ★3 · 보드에 있는 재료는 초록색";
 
             SaveBaseLayout();
-            int count = units == null ? 0 : hands ? units.Entries.Count : units.Combinations.Count;
+            var recipes = units == null || hands ? null : units.CombinationsByRarity();
+            int count = units == null ? 0 : hands ? units.Entries.Count : recipes.Count;
             float top = 0f;
 
             for (int i = 0; i < rows.Length; i++)
             {
                 RestoreBaseLayout(i);
-                bool used = i < count && (hands ? units.Entries[i].unit != null : units.Combinations[i].result != null);
+                bool used = i < count && (hands ? units.Entries[i].unit != null : recipes[i].result != null);
                 rows[i].SetActive(used);
 
                 if (used == false)
@@ -181,7 +182,7 @@ namespace PokerDefense.UI
                 }
                 else
                 {
-                    FillCombinationRow(i, units.Combinations[i]);
+                    FillCombinationRow(i, recipes[i]);
                 }
                 top += FitRow(i, top);
             }

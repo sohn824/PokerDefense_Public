@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using PokerDefense.Poker;
 using UnityEngine;
 
@@ -70,6 +72,10 @@ namespace PokerDefense.Game
         // 등록된 레시피만 지원함 (족보별 entries와 분리함)
         [SerializeField] Combination[] combinations = Array.Empty<Combination>();
         public System.Collections.Generic.IReadOnlyList<Combination> Combinations => combinations;
+
+        // 결과 유닛 희귀도 오름차순의 레시피 (같은 희귀도는 등록 순서, 조합표 화면·치트 창용)
+        public List<Combination> CombinationsByRarity() =>
+            combinations.OrderBy(recipe => recipe.result == null ? UnitRarity.Common : recipe.result.Rarity).ToList();
 
         // 두 재료에 맞는 첫 레시피를 반환함 (없으면 null)
         public Combination FindCombination(UnitInstance a, UnitInstance b)
