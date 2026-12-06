@@ -34,8 +34,9 @@ namespace PokerDefense.Game
         // 족보별 연결 (족보마다 1줄)
         [SerializeField] Entry[] entries;
 
-        // 서로 다른 종류의 ★3 두 기를 소비하는 레시피 (재료 순서는 무관함)
-        // 결과는 성급 없는 조합 전용 유닛이며 다시 재료로 쓰지 못함
+        // 서로 다른 종류의 재료 두 기를 소비하는 레시피 (재료 순서는 무관함)
+        // 성급 있는 재료는 ★3만, 특수 유닛 재료는 성급 없이 그대로 씀
+        // 결과는 성급 없는 유닛(조합 전용 또는 특수)이며 조합 전용 유닛은 다시 재료로 쓰지 못함
         [Serializable]
         public sealed class Combination
         {
@@ -46,11 +47,23 @@ namespace PokerDefense.Game
             // 재료 종류·성급만 검사함 (준비 상태와 슬롯 검사는 Controller·GridBoard가 맡음)
             public bool Matches(UnitInstance a, UnitInstance b)
             {
-                return a != null && b != null && a.Star == 3 && b.Star == 3
-                    && !a.Definition.CombinationOnly && !b.Definition.CombinationOnly
-                    && first != second && result != null && result.CombinationOnly
+                return a != null && b != null && IsReady(a) && IsReady(b)
+                    && first != second && result != null && result.HasStars == false
                     && ((a.Definition == first && b.Definition == second)
                         || (a.Definition == second && b.Definition == first));
+            }
+
+            // 재료로 쓸 수 있는 상태인지 (조합 전용이 아니고, 성급이 있으면 ★3)
+            public static bool IsReady(UnitInstance unit)
+            {
+                return unit.Definition.CombinationOnly == false
+                    && (unit.HasStars == false || unit.Star == UnitDefinition.MaxStar);
+            }
+
+            // 안내 문구에 쓰는 재료 이름 (성급 있는 재료는 ★3을 붙임)
+            public static string MaterialLabel(UnitDefinition material)
+            {
+                return material.HasStars ? $"{material.DisplayName} ★3" : material.DisplayName;
             }
         }
 

@@ -95,7 +95,7 @@ namespace PokerDefense.EditorTools
                     foreach (HandUnitTable.Combination recipe in table.Combinations)
                     {
                         if (recipe.result == null) continue;
-                        string label = $"{recipe.result.DisplayName} ({recipe.first.DisplayName} ★3 + {recipe.second.DisplayName} ★3)";
+                        string label = $"{recipe.result.DisplayName} ({HandUnitTable.Combination.MaterialLabel(recipe.first)} + {HandUnitTable.Combination.MaterialLabel(recipe.second)})";
                         if (GUILayout.Button(label, buttonStyle, GUILayout.MinHeight(24f)))
                         {
                             SummonCombination(round, placement, recipe.result);

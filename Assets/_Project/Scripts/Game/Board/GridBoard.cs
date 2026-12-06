@@ -22,7 +22,7 @@ namespace PokerDefense.Game
         // 기존 유닛을 퇴장시키고 새 유닛 배치
         Replaced,
 
-        // 서로 다른 ★3 재료 두 기를 소비하고 조합 전용 유닛을 놓음
+        // 서로 다른 재료 두 기를 소비하고 성급 없는 조합 결과 유닛을 놓음
         Combined,
     }
 

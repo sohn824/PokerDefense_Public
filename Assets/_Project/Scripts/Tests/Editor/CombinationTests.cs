@@ -34,7 +34,10 @@ namespace PokerDefense.Tests
                 string label = $"{recipe.result.Id} reverse={reverse}";
                 var a = UnitInstance.Restore(reverse ? recipe.second : recipe.first, 3);
                 var b = UnitInstance.Restore(reverse ? recipe.first : recipe.second, 3);
-                Assert.IsNull(table.FindCombination(a, UnitInstance.Restore(b.Definition, 2)), label + " ★2 재료");
+                if (b.HasStars)
+                {
+                    Assert.IsNull(table.FindCombination(a, UnitInstance.Restore(b.Definition, 2)), label + " ★2 재료");
+                }
 
                 // 가득 찬 보드에서도 합칠 수 있어야 함
                 var board = new GridBoard();
@@ -63,10 +66,36 @@ namespace PokerDefense.Tests
                 Assert.AreEqual(UnitInstance.NoStar, restored.Star, result.Id);
                 Assert.IsFalse(restored.CanMergeWith(new UnitInstance(result)), result.Id);
                 Assert.Throws<InvalidOperationException>(() => restored.Promoted(), result.Id);
-                Assert.IsFalse(table.TryGetCategory(result, out _), result.Id + " 족보 유닛이 아님");
+                Assert.AreEqual(result.CombinationOnly, table.TryGetCategory(result, out _) == false, result.Id + " 조합 전용이면 족보 유닛이 아님");
                 Assert.IsTrue(result.HasArt, result.Id);
                 Assert.IsTrue(visuals.TryGet(result, out _), result.Id + " 컷인");
             }
+        }
+
+        [Test]
+        public void 족보를_합치는_조합은_일반_재료_별3과_특수_재료로_상위_특수_유닛을_만든다()
+        {
+            var bomber = UnitInstance.Restore(table.FindById("flush"), 3);
+            var expected = new[]
+            {
+                ("straight", "straight_flush"),
+                ("back_straight", "back_straight_flush"),
+                ("mountain", "royal_straight_flush"),
+            };
+
+            foreach ((string materialId, string resultId) in expected)
+            {
+                var material = new UnitInstance(table.FindById(materialId));
+                if (material.HasStars) material = UnitInstance.Restore(material.Definition, 3);
+                UnitDefinition result = table.FindById(resultId);
+
+                Assert.IsTrue(result.Special, resultId + " 특수 유닛");
+                Assert.IsFalse(result.HasStars, resultId);
+                Assert.AreSame(result, table.FindCombination(material, bomber)?.result, materialId);
+                Assert.IsNull(table.FindCombination(material, UnitInstance.Restore(bomber.Definition, 2)), materialId + " 보머 ★2");
+            }
+
+            Assert.IsNull(table.FindCombination(UnitInstance.Restore(table.FindById("straight"), 2), bomber), "브리처 ★2");
         }
 
         [Test]

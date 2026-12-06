@@ -278,7 +278,7 @@ namespace PokerDefense.UI
                 int to = slot.Index;
                 UnitInstance a = placement.Board[from];
                 UnitInstance b = placement.Board[to];
-                decision.Open($"{a.DisplayLabel} + {b.DisplayLabel}\n↓\n{recipe.result.DisplayName} · 조합 전용\n\n두 재료를 소비합니다.\n누른 칸에 배치하고 기존 선택 칸은 비웁니다.",
+                decision.Open($"{a.DisplayLabel} + {b.DisplayLabel}\n↓\n{recipe.result.DisplayName} · {(recipe.result.CombinationOnly ? "조합 전용" : "특수")}\n\n두 재료를 소비합니다.\n누른 칸에 배치하고 기존 선택 칸은 비웁니다.",
                     () => placement.TryCombineSlots(from, to, a, b));
             }
             else if (placement.Board.CanMergeSlots(selected, slot.Index))
@@ -426,7 +426,7 @@ namespace PokerDefense.UI
             }
 
             HandUnitTable.Combination recipe = placement.CombinationFor(selected, i);
-            return recipe != null ? $"조합 · {recipe.result.DisplayName}" : "교환";
+            return recipe != null ? $"조합 · {unitCard.ShortNameOf(recipe.result)}" : "교환";
         }
 
         // 버튼 interactable·라벨 문구·안내 문구 갱신

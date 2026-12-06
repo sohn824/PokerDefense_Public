@@ -15,7 +15,7 @@ namespace PokerDefense.UI
      * 족보표·조합표 두 탭이 같은 줄들을 나눠 씀 ("족보" 버튼은 족보표, "조합" 버튼은 조합표로 엶)
      * "조합" 버튼은 전투 중에는 숨김 (트랙 모서리를 가리고, 전투 중에는 조합할 수 없음)
      * 족보표 - 줄마다 유닛 초상화(소환 원화의 얼굴), 족보 조건, 공격 방식과 ★1 수치
-     * 조합표 - 줄마다 결과 유닛 초상화, 재료 두 기(보드에 ★3이 있으면 초록색), 고정 수치
+     * 조합표 - 줄마다 결과 유닛 초상화, 재료 두 기(보드에 재료로 쓸 수 있는 유닛이 있으면 초록색), 고정 수치
      * 열려 있는 동안 게임 입력을 끄고 GameSession.SetPaused(true)로 게임을 멈춤
      * 마우스 휠은 포인터 위치와 상관없이 창이 열려 있으면 한 칸에 한 줄씩 목록을 움직임
      */
@@ -31,7 +31,7 @@ namespace PokerDefense.UI
         [SerializeField] HandUnitTable units;
         [SerializeField] SummonVisualTable visuals;
 
-        [Tooltip("조합표에서 ★3 재료가 보드에 있는지 표시하는 데 씀")]
+        [Tooltip("조합표에서 재료로 쓸 수 있는 유닛이 보드에 있는지 표시하는 데 씀")]
         [SerializeField] PlacementController placement;
 
         [Tooltip("전투 중에는 조합 버튼을 숨김 (버튼이 트랙 모서리를 가리고, 전투 중에는 조합할 수 없음)")]
@@ -71,7 +71,7 @@ namespace PokerDefense.UI
         // 한 프레임에 받는 휠 칸 수 상한 (빠르게 굴려도 목록이 튀지 않게)
         const float MaxWheelTicks = 3f;
 
-        // 고른 탭·고르지 않은 탭 글자색, 보드에 ★3이 있는 재료 색
+        // 고른 탭·고르지 않은 탭 글자색, 보드에 있는 재료 색
         const string ReadyColor = "#7BD88F";
         static readonly Color TabOn = UiStyle.TitleGold;
         static readonly Color TabOff = UiStyle.TextMuted;
@@ -158,7 +158,7 @@ namespace PokerDefense.UI
             title.text = hands ? "족보표" : "조합표";
             description.text = hands
                 ? "족보마다 소환되는 유닛 · 수치는 ★1 기준"
-                : "★3 두 기를 합쳐 만드는 유닛 · 보드에 있는 ★3 재료는 초록색";
+                : "두 기를 합쳐 만드는 유닛 · 일반 재료는 ★3 · 보드에 있는 재료는 초록색";
 
             SaveBaseLayout();
             int count = units == null ? 0 : hands ? units.Entries.Count : units.Combinations.Count;
@@ -290,27 +290,28 @@ namespace PokerDefense.UI
                 UnitDefinition other = recipe.first == unit ? recipe.second : recipe.second == unit ? recipe.first : null;
                 if (other != null)
                 {
-                    details[index].text += $"\n<size=70%>양쪽 ★3 + {other.DisplayName} → {recipe.result.DisplayName}</size>";
+                    string self = unit.HasStars ? "★3" : "이 유닛";
+                    details[index].text += $"\n<size=70%>{self} + {HandUnitTable.Combination.MaterialLabel(other)} → {recipe.result.DisplayName}</size>";
                 }
             }
         }
 
-        // 조합표 한 줄 - 결과 유닛, 재료 두 기(보드에 ★3이 있으면 초록색), 고정 수치
+        // 조합표 한 줄 - 결과 유닛, 재료 두 기(보드에 재료로 쓸 수 있는 유닛이 있으면 초록색), 고정 수치
         void FillCombinationRow(int index, HandUnitTable.Combination recipe)
         {
             UnitDefinition unit = recipe.result;
             string unitName = ShowPortrait(index, unit);
             titles[index].text = $"<color=#EBC787>조합</color>  {NameText(unit, unitName)}";
 
-            bool firstReady = HasMaxStarOnBoard(recipe.first);
-            bool secondReady = HasMaxStarOnBoard(recipe.second);
+            bool firstReady = HasMaterialOnBoard(recipe.first);
+            bool secondReady = HasMaterialOnBoard(recipe.second);
             string materials = $"{MaterialText(recipe.first, firstReady)} + {MaterialText(recipe.second, secondReady)}";
             if (firstReady && secondReady)
             {
                 materials += $"  <color={ReadyColor}>· 지금 조합 가능</color>";
             }
 
-            details[index].text = materials + "\n" + StatsText(unit) + "\n<size=70%>조합 전용 · 성급 없음 · 승급 불가</size>";
+            details[index].text = materials + "\n" + StatsText(unit) + $"\n<size=70%>{(unit.CombinationOnly ? "조합 전용" : "특수 족보")} · 성급 없음 · 승급 불가</size>";
         }
 
         // 초상화를 채우고 화면에 쓸 유닛 이름을 돌려줌 (원화 표에 이름이 있으면 그 이름)
@@ -348,11 +349,11 @@ namespace PokerDefense.UI
 
         static string MaterialText(UnitDefinition material, bool ready)
         {
-            return $"<color={(ready ? ReadyColor : "#9AA0B0")}>{material.DisplayName} ★3</color>";
+            return $"<color={(ready ? ReadyColor : "#9AA0B0")}>{HandUnitTable.Combination.MaterialLabel(material)}</color>";
         }
 
-        // 보드에 material의 ★3이 한 기라도 있는지
-        bool HasMaxStarOnBoard(UnitDefinition material)
+        // 보드에 재료로 쓸 수 있는 material이 한 기라도 있는지 (성급 있으면 ★3)
+        bool HasMaterialOnBoard(UnitDefinition material)
         {
             if (placement == null)
             {
@@ -362,7 +363,7 @@ namespace PokerDefense.UI
             for (int i = 0; i < GridBoard.SlotCount; i++)
             {
                 UnitInstance unit = placement.Board[i];
-                if (unit != null && unit.Definition == material && unit.Star == UnitDefinition.MaxStar)
+                if (unit != null && unit.Definition == material && HandUnitTable.Combination.IsReady(unit))
                 {
                     return true;
                 }

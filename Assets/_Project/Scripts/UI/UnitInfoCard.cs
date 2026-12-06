@@ -33,9 +33,7 @@ namespace PokerDefense.UI
 
             ShowPortrait(visual);
 
-            string displayName = visual != null && string.IsNullOrEmpty(visual.displayName) == false
-                ? visual.displayName
-                : definition.DisplayName;
+            string displayName = ShortNameOf(definition);
             // 이름 ★ 뒤에 족보 · 공격 방식을 작게 붙임 (특수 수치가 있는 방식은 수치까지)
             string kind = PatternText(definition);
             if (units != null && units.TryGetCategory(definition, out HandCategory category))
@@ -58,6 +56,15 @@ namespace PokerDefense.UI
             }
 
             bodyLabel.text = body;
+        }
+
+        // 원화 표에 적힌 짧은 이름 (없으면 유닛 이름)
+        public string ShortNameOf(UnitDefinition definition)
+        {
+            return visuals != null && visuals.TryGet(definition, out SummonVisualTable.Entry visual)
+                && string.IsNullOrEmpty(visual.displayName) == false
+                ? visual.displayName
+                : definition.DisplayName;
         }
 
         // 원화에서 얼굴 중심(faceCenter) 둘레의 정사각형(폭 faceSize)만 잘라 보여줌
