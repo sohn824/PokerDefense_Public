@@ -40,9 +40,9 @@ namespace PokerDefense.UI
             HandCategory.FourOfAKind => "같은 숫자 4장",
             HandCategory.StraightFlush => "같은 무늬로 숫자 5장이 이어짐",
             HandCategory.BackStraight => "A-2-3-4-5",
-            HandCategory.Mountain => "10-J-Q-K-A",
+            HandCategory.Mountain => "A-K-Q-J-10",
             HandCategory.BackStraightFlush => "같은 무늬로 A-2-3-4-5",
-            HandCategory.RoyalStraightFlush => "같은 무늬로 10-J-Q-K-A",
+            HandCategory.RoyalStraightFlush => "같은 무늬로 A-K-Q-J-10",
             _ => string.Empty,
         };
     }
