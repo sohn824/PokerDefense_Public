@@ -12,6 +12,7 @@ namespace PokerDefense.UI
      * 보드에서 고른 유닛이나 배치 대기 유닛의 정보를 초상화와 함께 보여주는 카드
      * 초상화는 소환 원화에서 얼굴 부분만 잘라 씀 (SummonVisualTable의 faceCenter·faceSize)
      * 켜고 끄는 것은 ActionBarController가, 내용은 BoardScreen이 정함
+     * 본문이 기본 높이를 넘으면 카드 높이를 늘림 (부모 SituationCard가 자식 높이에 맞춰 커짐)
      */
     public sealed class UnitInfoCard : MonoBehaviour
     {
@@ -20,6 +21,10 @@ namespace PokerDefense.UI
         [SerializeField] RawImage portrait;
         [SerializeField] TMP_Text nameLabel;
         [SerializeField] TMP_Text bodyLabel;
+
+        // 씬에 놓인 카드 높이와 본문 위쪽 여백 (처음 표시할 때 읽음, 본문이 짧으면 이 높이를 유지)
+        float baseHeight = -1f;
+        float bodyTop;
 
         // unit 정보와 아래 안내 한 줄(hint)을 표시
         public void Show(UnitInstance unit, string hint)
@@ -56,6 +61,33 @@ namespace PokerDefense.UI
             }
 
             bodyLabel.text = body;
+            FitHeight();
+        }
+
+        // 처음 켜질 때는 Show 뒤에 레이아웃이 폭을 정하므로 그때 높이를 다시 맞춤
+        void OnRectTransformDimensionsChange()
+        {
+            if (baseHeight >= 0f) FitHeight();
+        }
+
+        // 본문이 들어가도록 카드와 본문 칸의 높이를 맞춤 (폭을 아직 모르면 건너뜀)
+        void FitHeight()
+        {
+            var layout = GetComponent<LayoutElement>();
+            RectTransform bodyRect = bodyLabel.rectTransform;
+            if (baseHeight < 0f)
+            {
+                baseHeight = layout.preferredHeight;
+                bodyTop = -bodyRect.anchoredPosition.y;
+            }
+
+            float width = bodyRect.rect.width;
+            if (width <= 0f) return;
+
+            float height = Mathf.Max(baseHeight, bodyTop + bodyLabel.GetPreferredValues(bodyLabel.text, width, 0f).y);
+            layout.minHeight = height;
+            layout.preferredHeight = height;
+            bodyRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height - bodyTop);
         }
 
         // 원화 표에 적힌 짧은 이름 (없으면 유닛 이름)
