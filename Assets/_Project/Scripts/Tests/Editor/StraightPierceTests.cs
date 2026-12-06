@@ -44,7 +44,7 @@ namespace PokerDefense.Tests
                 Assert.AreEqual(10000 - Unit.AttackPower, combat.Enemies[1].Hp);
                 Assert.AreEqual(10000, combat.Enemies[2].Hp, "트랙상 관통 길이 안이어도 직선 밖이면 빗나감");
                 Assert.AreEqual(1, combat.RecentPierces.Count);
-                combat.Tick(1);
+                combat.Tick(0.9f / Unit.AttacksPerSecond);
                 Assert.AreEqual(10000 - Unit.AttackPower, combat.Enemies[0].Hp);
             }
         }

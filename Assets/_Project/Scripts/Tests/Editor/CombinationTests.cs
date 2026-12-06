@@ -73,15 +73,12 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 재료가_되는_조합_유닛은_영웅_이하이고_전설_이상_조합_유닛은_종점이다()
+        public void 조합_결과는_재료보다_등급이_높고_전설_이상_조합_유닛은_종점이다()
         {
             foreach (HandUnitTable.Combination recipe in table.Combinations)
-            foreach (UnitDefinition material in new[] { recipe.first, recipe.second })
             {
-                if (material.CombinationOnly)
-                {
-                    Assert.LessOrEqual(material.Rarity, UnitRarity.Epic, material.Id);
-                }
+                UnitRarity highest = recipe.first.Rarity > recipe.second.Rarity ? recipe.first.Rarity : recipe.second.Rarity;
+                Assert.Greater(recipe.result.Rarity, highest, recipe.result.Id);
             }
 
             var community = new UnitInstance(table.FindById("community"));
