@@ -92,6 +92,11 @@ namespace PokerDefense.UI
         const float ShakeLifeLoss = 0.1f;
         const float ShakeLifeLossSeconds = 0.35f;
 
+        // 직선 관통 발사 때 흔들림 세기·시간과 최소 간격 (빠른 연사에도 쉬지 않고 흔들리지 않게 함)
+        const float ShakePierce = 0.035f;
+        const float ShakePierceSeconds = 0.10f;
+        const float ShakePierceMinGap = 0.3f;
+
         // Splash 폭발 풀 크기
         const int SplashPoolSize = 12;
         const float SplashSeconds = 0.20f;
@@ -247,6 +252,9 @@ namespace PokerDefense.UI
         // 마지막으로 착탄음 / 처치음을 낸 시각 (CombatSfxMinGap 간격 확인용)
         float lastImpactSfxAt = -1f;
         float lastDeathSfxAt = -1f;
+
+        // 마지막으로 직선 관통 흔들림을 준 시각 (ShakePierceMinGap 간격 확인용)
+        float lastPierceShakeAt = -1f;
 
         void Awake()
         {
@@ -645,7 +653,11 @@ namespace PokerDefense.UI
                     }
 
                     shotEffects.SpawnBeam(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Target);
-                    if (recent[i].Source.StraightPierce) shake.Add(0.035f, 0.10f);
+                    if (recent[i].Source.StraightPierce && Time.time - lastPierceShakeAt >= ShakePierceMinGap)
+                    {
+                        shake.Add(ShakePierce, ShakePierceSeconds);
+                        lastPierceShakeAt = Time.time;
+                    }
                 }
 
                 lastPierceSeen = combat.ElapsedTime;
