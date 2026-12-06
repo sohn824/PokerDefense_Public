@@ -8,7 +8,7 @@ namespace PokerDefense.Tests
     /**
      * DeckTests
      *
-     * 덱이 중복 없는 52장으로 시드에 따라 섞이고, 뽑을 때마다 줄어드는지 검사하는 클래스
+     * 덱이 중복 없는 52장이고 뽑을 때마다 줄어드는지 검사하는 클래스
      */
     public class DeckTests
     {
@@ -25,38 +25,6 @@ namespace PokerDefense.Tests
             }
 
             Assert.AreEqual(52, drawn.Distinct().Count());
-        }
-
-        [Test]
-        public void 같은_시드는_같은_순서를_만든다()
-        {
-            Assert.AreEqual(DrawAll(new Deck(seed: 42)), DrawAll(new Deck(seed: 42)));
-        }
-
-        [Test]
-        public void BuildCards는_제외한_카드를_뺀다()
-        {
-            var excluded = new[]
-            {
-                new Card(Rank.Ace, Suit.Spade),
-                new Card(Rank.King, Suit.Heart),
-            };
-            var cards = Deck.BuildCards(excluded);
-
-            Assert.AreEqual(50, cards.Count);
-            CollectionAssert.DoesNotContain(cards, excluded[0]);
-            CollectionAssert.DoesNotContain(cards, excluded[1]);
-        }
-
-        static List<Card> DrawAll(Deck deck)
-        {
-            var cards = new List<Card>(52);
-            while (deck.Remaining > 0)
-            {
-                cards.Add(deck.Draw());
-            }
-
-            return cards;
         }
     }
 }

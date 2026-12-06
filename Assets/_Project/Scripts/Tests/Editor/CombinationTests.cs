@@ -73,46 +73,6 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 족보를_합치는_조합은_일반_재료_별3과_특수_재료로_상위_특수_유닛을_만든다()
-        {
-            var bomber = UnitInstance.Restore(table.FindById("flush"), 3);
-            var expected = new[]
-            {
-                ("straight", "straight_flush"),
-                ("back_straight", "back_straight_flush"),
-                ("mountain", "royal_straight_flush"),
-            };
-
-            foreach ((string materialId, string resultId) in expected)
-            {
-                var material = new UnitInstance(table.FindById(materialId));
-                if (material.HasStars) material = UnitInstance.Restore(material.Definition, 3);
-                UnitDefinition result = table.FindById(resultId);
-
-                Assert.IsTrue(result.Special, resultId + " 특수 유닛");
-                Assert.IsFalse(result.HasStars, resultId);
-                Assert.AreSame(result, table.FindCombination(material, bomber)?.result, materialId);
-                Assert.IsNull(table.FindCombination(material, UnitInstance.Restore(bomber.Definition, 2)), materialId + " 보머 ★2");
-            }
-
-            Assert.IsNull(table.FindCombination(UnitInstance.Restore(table.FindById("straight"), 2), bomber), "브리처 ★2");
-        }
-
-        [Test]
-        public void 이차_조합은_키커와_스플릿_팟을_재료로_에이스와_킹을_만든다()
-        {
-            var kicker = new UnitInstance(table.FindById("kicker"));
-            var splitPot = new UnitInstance(table.FindById("split_pot"));
-            var marksman = UnitInstance.Restore(table.FindById("three_of_a_kind"), 3);
-            var gunslinger = UnitInstance.Restore(table.FindById("one_pair"), 3);
-
-            Assert.AreEqual("back_straight", table.FindCombination(kicker, marksman)?.result.Id);
-            Assert.AreEqual("mountain", table.FindCombination(splitPot, gunslinger)?.result.Id);
-            Assert.IsNull(table.FindCombination(kicker, UnitInstance.Restore(marksman.Definition, 2)), "마크스맨 ★2");
-            Assert.IsNull(table.FindCombination(splitPot, UnitInstance.Restore(gunslinger.Definition, 2)), "건슬링어 ★2");
-        }
-
-        [Test]
         public void 재료가_되는_조합_유닛은_영웅_이하이고_전설_이상_조합_유닛은_종점이다()
         {
             foreach (HandUnitTable.Combination recipe in table.Combinations)

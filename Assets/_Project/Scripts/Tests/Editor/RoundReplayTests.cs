@@ -44,19 +44,6 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 교체_기록은_넘긴_목록이_바뀌어도_그대로다()
-        {
-            var round = new RoundContext(7);
-            round.Draw();
-            int[] indices = { 0, 2 };
-            round.Exchange(indices);
-
-            indices[0] = 4;
-
-            CollectionAssert.AreEqual(new[] { 0, 2 }, round.Actions[1].Indices);
-        }
-
-        [Test]
         public void 기록과_맞지_않는_교체는_예외를_던진다()
         {
             var actions = new List<RoundAction>

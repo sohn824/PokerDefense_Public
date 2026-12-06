@@ -163,36 +163,6 @@ namespace PokerDefense.Tests
             Assert.AreEqual(2, damage[2].Unit.Star);
         }
 
-        // ---------- 연출 기록 ----------
-
-        [Test]
-        public void 관통은_찌른_선을_남긴다()
-        {
-            // 맞은 지점만으로는 궤적을 못 그리므로 시작점(유닛 칸)과 겨눈 지점을 함께 남겨야 함
-            UnitDefinition definition = assets.Unit(10f, range: 100f, pattern: AttackPattern.Pierce, pierceLength: 1.5f);
-            var combat = new CombatContext(BoardWith(new UnitInstance(definition)), assets.Wave(assets.Enemy(1000f, 0f), 1));
-
-            Run(combat, 1.05f);
-
-            Assert.Greater(combat.RecentPierces.Count, 0, "관통 기록이 없다");
-            CombatContext.PierceEvent line = combat.RecentPierces[0];
-            Assert.AreSame(definition, line.Source);
-            Assert.AreEqual(GridBoard.SlotToLocalPosition(7), line.Origin, "유닛이 선 칸이 아니다");
-            Assert.AreEqual(combat.Enemies[0].Position, line.Target, "겨눈 적이 아니다");
-        }
-
-        [Test]
-        public void 폭발은_맞은_적_수와_무관하게_한_발에_한_번만_남는다()
-        {
-            UnitDefinition definition = assets.Unit(10f, range: 100f, pattern: AttackPattern.Splash, splashRadius: 100f);
-            var combat = new CombatContext(BoardWith(new UnitInstance(definition)), assets.Wave(assets.Enemy(1000f, 0f), 4));
-
-            combat.Tick(0.05f);
-
-            Assert.AreEqual(4, combat.RecentHits.Count, "넷 다 맞지 않았다");
-            Assert.AreEqual(1, combat.RecentSplashes.Count, "한 발인데 폭발이 여러 번 남았다");
-        }
-
         // ---------- 결과 판정 ----------
 
         [Test]

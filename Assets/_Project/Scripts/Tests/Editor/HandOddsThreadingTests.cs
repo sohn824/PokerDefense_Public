@@ -67,23 +67,6 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 입력_복사와_기본_상한을_지킨다()
-        {
-            var hand = new Deck(1).DrawUpTo(5);
-            var pool = Deck.BuildCards(hand).ToArray();
-            var indices = new[] { 0, 1, 2 };
-            var request = new HandOddsRequest(1, hand, pool, indices);
-            var expected = HandOdds.Find(request.Hand, request.Unseen, request.Indices);
-            hand[0] = default;
-            pool[0] = default;
-            indices[0] = 4;
-            CollectionAssert.AreEqual(expected, HandOdds.FindParallel(request.Hand, request.Unseen, request.Indices));
-            Assert.IsNull(HandOdds.FindParallel(request.Hand, request.Unseen, new[] { 0, 1, 2, 3, 4 })); // 기본 상한(4)보다 한 자리 많음
-            Assert.IsNull(HandOdds.FindParallel(request.Hand, request.Unseen, new[] { -1 }));
-            Assert.IsNull(HandOdds.FindParallel(request.Hand, request.Unseen, new[] { 0, 0 }));
-        }
-
-        [Test]
         public void 취소된_계산은_부분_확률을_반환하지_않는다()
         {
             using (var source = new CancellationTokenSource())

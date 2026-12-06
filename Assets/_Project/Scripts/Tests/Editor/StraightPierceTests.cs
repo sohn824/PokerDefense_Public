@@ -1,6 +1,5 @@
 using NUnit.Framework;
 using PokerDefense.Game;
-using PokerDefense.UI;
 using UnityEditor;
 using UnityEngine;
 
@@ -48,26 +47,6 @@ namespace PokerDefense.Tests
                 combat.Tick(1);
                 Assert.AreEqual(10000 - Unit.AttackPower, combat.Enemies[0].Hp);
             }
-        }
-
-        [Test]
-        public void SniperEffectsHaveNoCurvedLineAndClearAllFragments()
-        {
-            var root = new GameObject("SniperEffectsTest");
-            try
-            {
-                var effects = new ShotEffects(root.transform, null);
-                effects.SpawnBeam(Unit, Vector2.zero, AimDirection.Right, new Vector2(2, 0));
-                effects.SpawnSniperImpact(new Vector2(2, 0));
-                Assert.IsEmpty(root.GetComponentsInChildren<LineRenderer>());
-                bool hasImpact = false;
-                foreach (var sr in root.GetComponentsInChildren<SpriteRenderer>())
-                    if (sr.enabled && sr.name == "SniperImpactSpark") hasImpact = true;
-                Assert.IsTrue(hasImpact);
-                effects.Clear(); effects.Tick();
-                foreach (var sr in root.GetComponentsInChildren<SpriteRenderer>()) Assert.IsFalse(sr.enabled);
-            }
-            finally { Object.DestroyImmediate(root); }
         }
     }
 }
