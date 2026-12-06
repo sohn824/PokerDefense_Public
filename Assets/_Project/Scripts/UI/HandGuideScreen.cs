@@ -158,7 +158,7 @@ namespace PokerDefense.UI
             title.text = hands ? "족보표" : "조합표";
             description.text = hands
                 ? "족보마다 소환되는 유닛 · 수치는 ★1 기준"
-                : "두 기를 합쳐 만드는 유닛 · 일반 재료는 ★3 · 보드에 있는 재료는 초록색";
+                : "두 기를 합쳐 만드는 유닛 · 보드에 있는 재료는 초록색으로 표시";
 
             SaveBaseLayout();
             var recipes = units == null || hands ? null : units.CombinationsByRarity();
