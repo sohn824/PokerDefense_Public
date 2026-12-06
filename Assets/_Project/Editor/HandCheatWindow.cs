@@ -18,6 +18,8 @@ namespace PokerDefense.EditorTools
     {
         HandUnitTable unitTable;
         Vector2 scroll;
+        Vector2 combinationScroll;
+        float headerBottom = 60f;
 
         [MenuItem("DevMode/족보 소환")]
         static void Open()
@@ -47,8 +49,15 @@ namespace PokerDefense.EditorTools
                 EditorGUILayout.HelpBox(blocked, MessageType.Info);
             }
 
+            // 머리글 아래 남은 높이를 족보 목록과 조합 목록이 반씩 나눔 (머리글 높이는 지난 Repaint 값)
+            if (Event.current.type == EventType.Repaint)
+            {
+                headerBottom = GUILayoutUtility.GetLastRect().yMax;
+            }
+            float half = Mathf.Max(80f, (position.height - headerBottom) / 2f - 4f);
+
             using (new EditorGUI.DisabledScope(blocked != null))
-            using (EditorGUILayout.ScrollViewScope view = new EditorGUILayout.ScrollViewScope(scroll))
+            using (EditorGUILayout.ScrollViewScope view = new EditorGUILayout.ScrollViewScope(scroll, GUILayout.Height(half)))
             {
                 scroll = view.scrollPosition;
 
@@ -80,7 +89,7 @@ namespace PokerDefense.EditorTools
                 : GameSession.IsPaused ? "일시정지 중에는 소환할 수 없습니다."
                 : null;
 
-            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox, GUILayout.ExpandHeight(true)))
             {
                 EditorGUILayout.LabelField("조합 유닛 (손패와 상관없이 바로 배치)", EditorStyles.boldLabel);
 
@@ -90,13 +99,20 @@ namespace PokerDefense.EditorTools
                 }
 
                 using (new EditorGUI.DisabledScope(blocked != null))
+                using (EditorGUILayout.ScrollViewScope view = new EditorGUILayout.ScrollViewScope(combinationScroll))
                 {
-                    var buttonStyle = new GUIStyle(GUI.skin.button) { wordWrap = true };
+                    combinationScroll = view.scrollPosition;
+
+                    // 높이 옵션을 주지 않아야 레이아웃이 실제 버튼 폭으로 줄바꿈 높이를 계산함
+                    // 한 줄일 때 위 족보 버튼(24)과 비슷하도록 위아래 여백을 늘림
+                    var buttonStyle = new GUIStyle(GUI.skin.button) { wordWrap = true, fixedHeight = 0f };
+                    RectOffset padding = buttonStyle.padding;
+                    buttonStyle.padding = new RectOffset(padding.left, padding.right, padding.top + 2, padding.bottom + 2);
                     foreach (HandUnitTable.Combination recipe in table.Combinations)
                     {
                         if (recipe.result == null) continue;
                         string label = $"{recipe.result.DisplayName} ({HandUnitTable.Combination.MaterialLabel(recipe.first)} + {HandUnitTable.Combination.MaterialLabel(recipe.second)})";
-                        if (GUILayout.Button(label, buttonStyle, GUILayout.MinHeight(24f)))
+                        if (GUILayout.Button(label, buttonStyle))
                         {
                             SummonCombination(round, placement, recipe.result);
                         }
