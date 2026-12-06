@@ -285,18 +285,26 @@ namespace PokerDefense.UI
             {
                 details[index].text += "\n<size=70%>특수 족보 · 성급 없음 · 승급 불가</size>";
             }
+            details[index].text += RecipeLines(unit);
+        }
+
+        // unit을 재료로 쓰는 레시피를 한 줄씩 (줄마다 앞에 줄바꿈, 없으면 빈 문자열)
+        string RecipeLines(UnitDefinition unit)
+        {
+            string lines = "";
+            string self = unit.HasStars ? "★3" : "이 유닛";
             foreach (HandUnitTable.Combination recipe in units.Combinations)
             {
                 UnitDefinition other = recipe.first == unit ? recipe.second : recipe.second == unit ? recipe.first : null;
                 if (other != null)
                 {
-                    string self = unit.HasStars ? "★3" : "이 유닛";
-                    details[index].text += $"\n<size=70%>{self} + {HandUnitTable.Combination.MaterialLabel(other)} → {recipe.result.DisplayName}</size>";
+                    lines += $"\n<size=70%>{self} + {HandUnitTable.Combination.MaterialLabel(other)} → {recipe.result.DisplayName}</size>";
                 }
             }
+            return lines;
         }
 
-        // 조합표 한 줄 - 결과 유닛, 재료 두 기(보드에 재료로 쓸 수 있는 유닛이 있으면 초록색), 고정 수치
+        // 조합표 한 줄 - 결과 유닛, 재료 두 기(보드에 재료로 쓸 수 있는 유닛이 있으면 초록색), 고정 수치, 다음 단계 레시피
         void FillCombinationRow(int index, HandUnitTable.Combination recipe)
         {
             UnitDefinition unit = recipe.result;
@@ -311,7 +319,8 @@ namespace PokerDefense.UI
                 materials += $"  <color={ReadyColor}>· 지금 조합 가능</color>";
             }
 
-            details[index].text = materials + "\n" + StatsText(unit) + $"\n<size=70%>{(unit.CombinationOnly ? "조합 전용" : "특수 족보")} · 성급 없음 · 승급 불가</size>";
+            details[index].text = materials + "\n" + StatsText(unit) + $"\n<size=70%>{(unit.CombinationOnly ? "조합 전용" : "특수 족보")} · 성급 없음 · 승급 불가</size>"
+                + RecipeLines(unit);
         }
 
         // 초상화를 채우고 화면에 쓸 유닛 이름을 돌려줌 (원화 표에 이름이 있으면 그 이름)

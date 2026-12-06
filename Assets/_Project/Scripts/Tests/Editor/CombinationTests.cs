@@ -99,6 +99,43 @@ namespace PokerDefense.Tests
         }
 
         [Test]
+        public void 이차_조합은_키커와_스플릿_팟을_재료로_에이스와_킹을_만든다()
+        {
+            var kicker = new UnitInstance(table.FindById("kicker"));
+            var splitPot = new UnitInstance(table.FindById("split_pot"));
+            var marksman = UnitInstance.Restore(table.FindById("three_of_a_kind"), 3);
+            var gunslinger = UnitInstance.Restore(table.FindById("one_pair"), 3);
+
+            Assert.AreEqual("back_straight", table.FindCombination(kicker, marksman)?.result.Id);
+            Assert.AreEqual("mountain", table.FindCombination(splitPot, gunslinger)?.result.Id);
+            Assert.IsNull(table.FindCombination(kicker, UnitInstance.Restore(marksman.Definition, 2)), "마크스맨 ★2");
+            Assert.IsNull(table.FindCombination(splitPot, UnitInstance.Restore(gunslinger.Definition, 2)), "건슬링어 ★2");
+        }
+
+        [Test]
+        public void 재료가_되는_조합_유닛은_영웅_이하이고_전설_이상_조합_유닛은_종점이다()
+        {
+            foreach (HandUnitTable.Combination recipe in table.Combinations)
+            foreach (UnitDefinition material in new[] { recipe.first, recipe.second })
+            {
+                if (material.CombinationOnly)
+                {
+                    Assert.LessOrEqual(material.Rarity, UnitRarity.Epic, material.Id);
+                }
+            }
+
+            var community = new UnitInstance(table.FindById("community"));
+            var checkRaise = new UnitInstance(table.FindById("check_raise"));
+            foreach (HandUnitTable.Combination recipe in table.Combinations)
+            {
+                Assert.AreNotSame(community.Definition, recipe.first);
+                Assert.AreNotSame(community.Definition, recipe.second);
+                Assert.AreNotSame(checkRaise.Definition, recipe.first);
+                Assert.AreNotSame(checkRaise.Definition, recipe.second);
+            }
+        }
+
+        [Test]
         public void 레시피가_아니거나_확인_뒤_보드가_바뀌면_합치지_않는다()
         {
             var a = UnitInstance.Restore(table.FindById("high_card"), 3);
