@@ -61,6 +61,9 @@ namespace PokerDefense.EditorTools
         static int firstLegendaryWave;
         static int firstMythicWave;
 
+        // 이번 전투에서 보스가 트랙을 돈 바퀴 수 (보스가 살아 있는 동안 본 가장 큰 진행도, 보스가 없으면 0)
+        static float bossLaps;
+
         static BalanceSimRunner()
         {
             EditorApplication.update += Tick;
@@ -154,6 +157,7 @@ namespace PokerDefense.EditorTools
             {
                 if (result == PlacementResult.Combined) combos++;
             };
+            combat.CombatStarted += context => bossLaps = 0f;
             combat.CombatFinished += (outcome, unresolved) => LogWaveRow(outcome);
 
             EnsureHeader();
@@ -165,6 +169,8 @@ namespace PokerDefense.EditorTools
         // 지금 상태에서 한 프레임에 플레이어가 할 일 하나를 함
         static void Drive()
         {
+            TrackBoss();
+
             if (flow.IsFinished)
             {
                 FinalizeRun();
@@ -205,6 +211,24 @@ namespace PokerDefense.EditorTools
             if (combat.CanStart)
             {
                 combat.StartCombat();
+            }
+        }
+
+        // 전투 중 살아 있는 보스의 진행도를 기록함 (보스가 죽은 프레임 직전 값이 처치까지 돈 바퀴 수)
+        static void TrackBoss()
+        {
+            CombatContext context = combat.LatestCombatContext;
+            if (context == null || combat.IsFighting == false)
+            {
+                return;
+            }
+
+            foreach (EnemyInstance enemy in context.Enemies)
+            {
+                if (enemy.Definition.Type == EnemyType.Boss)
+                {
+                    bossLaps = Mathf.Max(bossLaps, enemy.Progress);
+                }
             }
         }
 
@@ -486,6 +510,7 @@ namespace PokerDefense.EditorTools
                 (Time.realtimeSinceStartup - startedRealtime).ToString("F1", CultureInfo.InvariantCulture),
                 combos.ToString(), legendary.ToString(), mythic.ToString(),
                 topUnit, topShare.ToString("F2", CultureInfo.InvariantCulture),
+                bossLaps.ToString("F2", CultureInfo.InvariantCulture),
                 string.Join(";", roster.OrderBy(r => r)),
             });
 
@@ -508,7 +533,7 @@ namespace PokerDefense.EditorTools
 
             File.WriteAllText(logPath,
                 "run_id,strategy,wave,outcome,combat_sec,time_limit,life,jokers,star1,star2,star3,occupied,wall_sec,"
-                + "combos,legendary,mythic,top_unit,top_share,roster\n");
+                + "combos,legendary,mythic,top_unit,top_share,boss_laps,roster\n");
         }
 
         static void FinalizeRun()
@@ -524,7 +549,7 @@ namespace PokerDefense.EditorTools
                 stage.Life.ToString(), stage.Jokers.ToString(),
                 "", "", "", "",
                 (Time.realtimeSinceStartup - startedRealtime).ToString("F1", CultureInfo.InvariantCulture),
-                combos.ToString(), "", "", "", "", "",
+                combos.ToString(), "", "", "", "", "", "",
             });
 
             File.AppendAllText(logPath, summary + "\n");

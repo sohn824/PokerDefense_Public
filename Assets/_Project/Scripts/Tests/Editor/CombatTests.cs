@@ -60,6 +60,27 @@ namespace PokerDefense.Tests
             Assert.AreEqual(3, combat.RemainingEnemies, "예정된 3마리를 넘지 않는다");
         }
 
+        [Test]
+        public void 무리_크기만큼_붙어_나오고_체력_배율이_곱해진다()
+        {
+            var wave = assets.Wave(assets.Enemy(100f, 0f), 5, interval: 2f);
+            var so = new SerializedObject(wave);
+            var entry = so.FindProperty("entries").GetArrayElementAtIndex(0);
+            entry.FindPropertyRelative("packSize").intValue = 3;
+            entry.FindPropertyRelative("hpMultiplier").floatValue = 2.5f;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var combat = new CombatContext(new GridBoard(), wave);
+
+            Run(combat, 1f);
+            Assert.AreEqual(3, combat.RemainingEnemies, "첫 무리 3마리가 1초 안에 나온다");
+
+            Run(combat, 1.5f);
+            Assert.AreEqual(5, combat.RemainingEnemies, "2초 뒤 남은 2마리가 다음 무리로 나온다");
+
+            Assert.AreEqual(250f, combat.Enemies[0].Hp, 0.001f, "에셋 체력 100에 배율 2.5를 곱한다");
+            Assert.AreEqual(250f, combat.Enemies[0].MaxHp, 0.001f);
+        }
+
         // ---------- 공격 ----------
 
         [Test]

@@ -1027,7 +1027,7 @@ namespace PokerDefense.UI
                     view.Body.sprite = enemy.Definition.ArtFor(GridBoard.TrackDirection(enemy.Progress));
                 }
 
-                float ratio = Mathf.Clamp01(enemy.Hp / enemy.Definition.MaxHp);
+                float ratio = Mathf.Clamp01(enemy.Hp / enemy.MaxHp);
                 SetBar(view, ratio);
                 SyncHitFlash(view, enemy.Hp);
             }

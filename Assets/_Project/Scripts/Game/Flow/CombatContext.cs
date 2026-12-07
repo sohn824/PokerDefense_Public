@@ -35,7 +35,11 @@ namespace PokerDefense.Game
         {
             public float Time;
             public EnemyDefinition Enemy;
+            public float HpMultiplier;
         }
+
+        // 한 무리 안에서 앞뒤 적이 나오는 간격(초) (완전히 겹쳐 한 마리처럼 보이지 않게 함)
+        const float PackSpacing = 0.15f;
 
         // 유닛 1기의 조준 상태 (화면 연출용)
         struct AimState
@@ -331,6 +335,8 @@ namespace PokerDefense.Game
 
         // 웨이브 엔트리로 적이 나올 시각표를 만들고 시각순으로 정렬 (enemy가 빈 엔트리는 건너뜀)
         // 예) startDelay 2, interval 0.5, count 3이면 2초·2.5초·3초에 1기씩
+        // 무리 크기가 2 이상이면 무리 안은 PackSpacing초 간격, 무리 사이는 interval초 간격
+        // 예) startDelay 0, interval 2, count 5, packSize 3이면 0·0.15·0.3초, 2·2.15초
         void BuildSchedule(WaveDefinition wave)
         {
             IReadOnlyList<WaveDefinition.SpawnEntry> entries = wave.Entries;
@@ -344,12 +350,15 @@ namespace PokerDefense.Game
                     continue;
                 }
 
+                int pack = entry.PackSize;
+
                 for (int n = 0; n < entry.count; n++)
                 {
                     waveSchedule.Add(new ScheduledSpawn
                     {
-                        Time = entry.startDelay + entry.interval * n,
+                        Time = entry.startDelay + entry.interval * (n / pack) + PackSpacing * (n % pack),
                         Enemy = entry.enemy,
+                        HpMultiplier = entry.HpMultiplier,
                     });
                 }
             }
@@ -362,7 +371,8 @@ namespace PokerDefense.Game
         {
             while (nextSpawnIndex < waveSchedule.Count && waveSchedule[nextSpawnIndex].Time <= ElapsedTime)
             {
-                enemies.Add(new EnemyInstance(waveSchedule[nextSpawnIndex].Enemy));
+                ScheduledSpawn spawn = waveSchedule[nextSpawnIndex];
+                enemies.Add(new EnemyInstance(spawn.Enemy, spawn.HpMultiplier));
                 nextSpawnIndex++;
             }
         }

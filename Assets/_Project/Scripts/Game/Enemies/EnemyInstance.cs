@@ -13,7 +13,8 @@ namespace PokerDefense.Game
      */
     public sealed class EnemyInstance
     {
-        public EnemyInstance(EnemyDefinition definition)
+        // hpMultiplier - 적 에셋 체력에 곱하는 배율 (웨이브 엔트리가 정함)
+        public EnemyInstance(EnemyDefinition definition, float hpMultiplier = 1f)
         {
             if (definition == null)
             {
@@ -21,10 +22,14 @@ namespace PokerDefense.Game
             }
 
             Definition = definition;
-            Hp = definition.MaxHp;
+            MaxHp = definition.MaxHp * hpMultiplier;
+            Hp = MaxHp;
         }
 
         public EnemyDefinition Definition { get; }
+
+        // 배율을 곱한 최대 체력 (체력 바 비율에 씀)
+        public float MaxHp { get; }
 
         public float Hp { get; private set; }
 

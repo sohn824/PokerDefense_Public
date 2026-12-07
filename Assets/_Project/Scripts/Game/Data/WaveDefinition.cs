@@ -14,6 +14,7 @@ namespace PokerDefense.Game
     public sealed class WaveDefinition : ScriptableObject
     {
         // enemy를 startDelay초부터 interval초 간격으로 count마리 내보내는 엔트리
+        // packSize가 2 이상이면 packSize마리씩 붙어 나오고 무리 사이가 interval초
         // enemy가 비어 있으면 이 엔트리로는 적이 나오지 않음
         [Serializable]
         public struct SpawnEntry
@@ -29,6 +30,18 @@ namespace PokerDefense.Game
 
             [Tooltip("웨이브 시작 후 이 엔트리의 첫 마리가 나오는 시각(초)")]
             public float startDelay;
+
+            [Tooltip("적 에셋 체력에 곱하는 배율\n0이나 1이면 에셋 체력 그대로")]
+            public float hpMultiplier;
+
+            [Tooltip("한 무리로 붙어 나오는 마리 수\n0이나 1이면 한 마리씩 나오고, 2 이상이면 interval은 무리 사이 간격")]
+            public int packSize;
+
+            // 실제로 곱할 체력 배율 (값을 적지 않은 옛 엔트리는 0이라 1로 봄)
+            public float HpMultiplier => hpMultiplier > 0f ? hpMultiplier : 1f;
+
+            // 실제 무리 크기 (값을 적지 않은 옛 엔트리는 0이라 1로 봄)
+            public int PackSize => Mathf.Max(1, packSize);
         }
 
         // 화면에 보이는 웨이브 번호
