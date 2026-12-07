@@ -16,9 +16,11 @@ namespace PokerDefense.EditorTools
      * 스테이지를 자동으로 끝까지 플레이해 웨이브별 라이프·성급 변화를 CSV로 남기는 클래스
      * Game 씬을 연 상태에서 StartRun으로 시작함
      * 예 - StartRun("greedy", "run1", "Artifacts/Balance/run1.csv", 10f)
-     * 전략 - no_exchange : 교체하지 않음, 나머지 문자열은 모두 greedy
+     * 전략 - no_exchange : 교체하지 않음, 목록에 없는 문자열은 모두 greedy
      * greedy - 페어·같은 무늬를 남기고 나머지를 교체함
-     * 조커 - 두 전략 모두 교체 뒤 스트레이트 이상이 될 때만 넣음 (2장 이상 들고 있으면 트리플 이상에도 넣음)
+     * expected·rapid·balanced·combo_rush - 교체할 자리를 기대값으로 고름 (전략별 가치 기준은 BalanceSimPolicy)
+     * 조커 - 모든 전략이 교체 뒤 스트레이트 이상이 될 때만 넣음 (2장 이상 들고 있으면 트리플 이상에도 넣음)
+     * 배치·조합 - 모든 전략이 BalanceSimPolicy의 보드 점수로 놓을 자리·교체·조합·자리 이동을 고름
      *
      * 배속은 GameSession.SetSpeed로만 올림
      * combat.Tick을 직접 부르면 CombatController와 순서가 어긋나 결과가 빠질 수 있음
@@ -31,6 +33,10 @@ namespace PokerDefense.EditorTools
         const string RunIdKey = "PokerDefense.BalanceSim.RunId";
         const string TimeScaleKey = "PokerDefense.BalanceSim.TimeScale";
         const string LogPathKey = "PokerDefense.BalanceSim.LogPath";
+        const string UnitTablePath = "Assets/_Project/Data/HandUnitTable.asset";
+
+        // 한 라운드에 자리 이동을 최대 몇 번 할지 (점수가 계속 오르는 경우를 끊음)
+        const int MaxSwaps = 30;
 
         static GameFlowController flow;
         static RoundController round;
@@ -44,6 +50,16 @@ namespace PokerDefense.EditorTools
         static string logPath;
         static IReadOnlyList<Card> cachedHand;
         static float startedRealtime;
+        static BalanceSimPolicy policy;
+
+        // 이번 라운드에 본 카드 (교체 기대값을 계산할 때 남은 카드에서 뺌)
+        static readonly HashSet<Card> seenCards = new HashSet<Card>();
+
+        // 이번 라운드에 조합·자리 이동을 마쳤는지
+        static bool organized;
+        static int combos;
+        static int firstLegendaryWave;
+        static int firstMythicWave;
 
         static BalanceSimRunner()
         {
@@ -125,8 +141,19 @@ namespace PokerDefense.EditorTools
             GameSession.SetSpeed(SessionState.GetFloat(TimeScaleKey, 10f));
             flow.MarkSimulated();
 
+            HandUnitTable table = AssetDatabase.LoadAssetAtPath<HandUnitTable>(UnitTablePath);
+            policy = new BalanceSimPolicy(strategy, table, runId.GetHashCode());
+            organized = false;
+            combos = 0;
+            firstLegendaryWave = 0;
+            firstMythicWave = 0;
+
             cachedHand = null;
             round.HandChanged += h => cachedHand = h;
+            placement.Placed += (index, result) =>
+            {
+                if (result == PlacementResult.Combined) combos++;
+            };
             combat.CombatFinished += (outcome, unresolved) => LogWaveRow(outcome);
 
             EnsureHeader();
@@ -167,6 +194,13 @@ namespace PokerDefense.EditorTools
                 return;
             }
 
+            if (organized == false && round.Phase == RoundPhase.Place)
+            {
+                OrganizeBoard();
+                organized = true;
+                return;
+            }
+
             // 전투는 CombatController가 알아서 진행하므로 시작만 함
             if (combat.CanStart)
             {
@@ -174,50 +208,44 @@ namespace PokerDefense.EditorTools
             }
         }
 
-        // 소환된 유닛을 보드에 놓고, 놓을 자리가 없으면 버림
-        // 합치기 -> 첫 빈 칸 -> 소환 포기 순으로 처리
+        // 소환된 유닛을 보드 점수가 가장 높아지는 곳에 놓음 (빈 칸·합치기·기존 유닛 교체·소환 포기 중 고름)
         // 놓은 뒤 보드 안에서 합칠 수 있는 유닛을 합침
-        // 교체·이동·키커 조합은 사용하지 않음
         static void DoPlacement()
         {
-            GridBoard board = placement.Board;
             UnitInstance pending = placement.Pending;
-            int mergeIndex = -1;
-            int emptyIndex = -1;
+            BalanceSimPolicy.PlacementKind kind = policy.ChoosePlacement(placement.Board, pending, out int index);
+            bool done = kind == BalanceSimPolicy.PlacementKind.Place ? placement.TryPlace(index)
+                : kind == BalanceSimPolicy.PlacementKind.Replace && placement.TryReplacePending(index, placement.Board[index]);
 
-            // 첫 빈 칸은 기억만 하고 합칠 칸을 찾으면 바로 멈춤
-            for (int i = 0; i < GridBoard.SlotCount; i++)
-            {
-                if (board[i] == null)
-                {
-                    if (emptyIndex < 0)
-                        emptyIndex = i;
-
-
-                    continue;
-                }
-
-                if (board.CanPlaceAt(i, pending))
-                {
-                    mergeIndex = i;
-                    break;
-                }
-            }
-
-            if (mergeIndex >= 0)
-            {
-                placement.TryPlace(mergeIndex);
-            }
-            else if (emptyIndex >= 0)
-            {
-                placement.TryPlace(emptyIndex);
-            }
-            else
+            if (done == false)
             {
                 placement.TryDiscardPending();
             }
 
             MergeBoardPairs();
+        }
+
+        // 전투 전에 점수가 오르는 조합을 모두 하고, 점수가 오르는 자리 이동을 함
+        static void OrganizeBoard()
+        {
+            MergeBoardPairs();
+
+            while (policy.ChooseCombination(BalanceSimPolicy.Snapshot(placement.Board), placement.CombinationFor, out int from, out int to))
+            {
+                if (placement.TryCombineSlots(from, to, placement.Board[from], placement.Board[to]) == false)
+                {
+                    break;
+                }
+            }
+
+            for (int i = 0; i < MaxSwaps && policy.ChooseSwap(BalanceSimPolicy.Snapshot(placement.Board), out int from, out int to); i++)
+            {
+                bool moved = placement.Board[to] == null ? placement.TryMoveSlot(from, to) : placement.TrySwapSlots(from, to);
+                if (moved == false)
+                {
+                    break;
+                }
+            }
         }
 
         // 보드에서 합칠 수 있는 두 유닛(같은 종류·같은 성급)을 더 없을 때까지 앞 칸으로 합침
@@ -250,6 +278,14 @@ namespace PokerDefense.EditorTools
         // (전략이 no_exchange일 경우 교체 없이 바로 확정함)
         static void DoHandDecision()
         {
+            organized = false;
+
+            if (policy.UsesExpectedExchange)
+            {
+                DoExpectedExchange();
+                return;
+            }
+
             List<int> exchange = strategy == "no_exchange" || cachedHand == null
                 ? new List<int>()
                 : DecideGreedyExchange(cachedHand);
@@ -257,6 +293,30 @@ namespace PokerDefense.EditorTools
             if (exchange.Count > 0)
             {
                 round.ExchangeCards(exchange);
+            }
+
+            TryPlaceJoker();
+            round.ConfirmHand();
+        }
+
+        // 기대값이 가장 큰 자리 묶음을 교체하고, 바꾸지 않는 편이 낫거나 바꿀 자리가 없으면 확정함
+        // 교체한 자리는 잠기므로 남은 자리로 다음 프레임에 다시 고름
+        static void DoExpectedExchange()
+        {
+            if (round.UsedExchanges == 0)
+            {
+                seenCards.Clear();
+            }
+            seenCards.UnionWith(round.Hand);
+
+            List<int> open = Enumerable.Range(0, RoundContext.HandSize).Where(i => round.IsLocked(i) == false).ToList();
+            List<int> exchange = open.Count == 0 ? new List<int>()
+                : policy.ChooseExchange(round.Hand, open, Deck.BuildCards(seenCards.ToList()), placement.Board);
+
+            if (exchange.Count > 0)
+            {
+                round.ExchangeCards(exchange);
+                return;
             }
 
             TryPlaceJoker();
@@ -388,7 +448,8 @@ namespace PokerDefense.EditorTools
         {
             StageContext stage = stageCtrl.Stage;
             GridBoard board = placement.Board;
-            int star1 = 0, star2 = 0, star3 = 0, occupied = 0;
+            int star1 = 0, star2 = 0, star3 = 0, occupied = 0, legendary = 0, mythic = 0;
+            List<string> roster = new List<string>();
 
             // 보드의 유닛 수를 성급별로 셈 (성급 없는 유닛은 occupied에만 셈)
             for (int i = 0; i < GridBoard.SlotCount; i++)
@@ -396,10 +457,23 @@ namespace PokerDefense.EditorTools
                 UnitInstance u = board[i];
                 if (u == null) continue;
                 occupied++;
+                roster.Add(UnitLabel(u));
                 if (u.Star == 1) star1++;
                 else if (u.Star == 2) star2++;
                 else if (u.Star == 3) star3++;
+                if (u.Definition.Rarity == UnitRarity.Legendary) legendary++;
+                else if (u.Definition.Rarity == UnitRarity.Mythic) mythic++;
             }
+
+            if (legendary + mythic > 0 && firstLegendaryWave == 0) firstLegendaryWave = stage.WaveIndex;
+            if (mythic > 0 && firstMythicWave == 0) firstMythicWave = stage.WaveIndex;
+
+            // 이번 전투에서 피해를 가장 많이 넣은 유닛 묶음과 그 비율
+            List<CombatContext.UnitDamage> damage = combat.LatestCombatContext.CollectDamage();
+            float totalDamage = damage.Sum(d => d.Amount);
+            CombatContext.UnitDamage top = damage.OrderByDescending(d => d.Amount).FirstOrDefault();
+            string topUnit = top.Unit != null ? UnitLabel(top.Unit) : "";
+            float topShare = totalDamage > 0f ? top.Amount / totalDamage : 0f;
 
             // 값 순서가 EnsureHeader의 열 이름 순서와 같아야 하므로 열을 바꾸면 FinalizeRun까지 세 곳을 함께 고침
             string row = string.Join(",", new[]
@@ -410,9 +484,18 @@ namespace PokerDefense.EditorTools
                 stage.Life.ToString(), stage.Jokers.ToString(),
                 star1.ToString(), star2.ToString(), star3.ToString(), occupied.ToString(),
                 (Time.realtimeSinceStartup - startedRealtime).ToString("F1", CultureInfo.InvariantCulture),
+                combos.ToString(), legendary.ToString(), mythic.ToString(),
+                topUnit, topShare.ToString("F2", CultureInfo.InvariantCulture),
+                string.Join(";", roster.OrderBy(r => r)),
             });
 
             File.AppendAllText(logPath, row + "\n");
+        }
+
+        // 로그용 유닛 표기 (예: one_pair*3, kicker)
+        static string UnitLabel(UnitInstance unit)
+        {
+            return unit.HasStars ? unit.Definition.Id + "*" + unit.Star : unit.Definition.Id;
         }
 
         // 파일이 없을 때만 헤더를 쓰고, 있으면 기존 결과 아래에 이어 씀
@@ -424,7 +507,8 @@ namespace PokerDefense.EditorTools
             }
 
             File.WriteAllText(logPath,
-                "run_id,strategy,wave,outcome,combat_sec,time_limit,life,jokers,star1,star2,star3,occupied,wall_sec\n");
+                "run_id,strategy,wave,outcome,combat_sec,time_limit,life,jokers,star1,star2,star3,occupied,wall_sec,"
+                + "combos,legendary,mythic,top_unit,top_share,roster\n");
         }
 
         static void FinalizeRun()
@@ -433,20 +517,21 @@ namespace PokerDefense.EditorTools
             string reason = stage.IsGameOver ? "GameOver" : "Cleared";
 
             // 값 순서가 EnsureHeader의 열 이름 순서와 같아야 하므로 열을 바꾸면 LogWaveRow까지 세 곳을 함께 고침
-            // 보드 집계 네 칸은 비워 둠
+            // 보드 집계 칸은 비워 둠 (누적 조합 수만 채움)
             string summary = string.Join(",", new[]
             {
                 runId, strategy, "FINAL", reason, "", "",
                 stage.Life.ToString(), stage.Jokers.ToString(),
                 "", "", "", "",
                 (Time.realtimeSinceStartup - startedRealtime).ToString("F1", CultureInfo.InvariantCulture),
+                combos.ToString(), "", "", "", "", "",
             });
 
             File.AppendAllText(logPath, summary + "\n");
 
             string best = stageCtrl.Stats.BestUnit != null ? stageCtrl.Stats.BestUnit.ToString() : "none";
             File.AppendAllText(logPath + ".summary.txt",
-                $"{runId},{strategy},{reason},wave={stage.WaveIndex}/{stage.TotalWaves},life={stage.Life},summons={stageCtrl.Stats.Summons},bestHand={stageCtrl.Stats.BestHand},bestUnit={best}\n");
+                $"{runId},{strategy},{reason},wave={stage.WaveIndex}/{stage.TotalWaves},life={stage.Life},summons={stageCtrl.Stats.Summons},bestHand={stageCtrl.Stats.BestHand},bestUnit={best},combos={combos},firstLegendary={firstLegendaryWave},firstMythic={firstMythicWave}\n");
 
             GameSession.SetSpeed(1f);
             SessionState.SetBool(ActiveKey, false);

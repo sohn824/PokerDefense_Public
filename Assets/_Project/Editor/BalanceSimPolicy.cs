@@ -1,0 +1,457 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using System.Linq;
+using PokerDefense.Game;
+using PokerDefense.Poker;
+using UnityEngine;
+
+namespace PokerDefense.EditorTools
+{
+    /**
+     * BalanceSimPolicy
+     *
+     * BalanceSimRunner가 손패 교체·유닛 배치·조합·자리 이동을 고를 때 쓰는 판단 기준
+     * 보드 점수 - 유닛마다 추정 DPS × 트랙 사거리 비율 × 전략 가중치를 더하고 조합 레시피 진행도 보너스를 더함
+     * 추정 DPS - 공격력 × 초당 공격 × 한 번에 맞히는 적 수 추정치 (대략값이라 실제 전투 결과와 다를 수 있음)
+     * 교체 - 바꿀 자리 묶음마다 남은 카드에서 몬테카를로로 뽑아 소환 유닛이 올려 줄 보드 점수의 기대값을 비교함
+     *
+     * 전략
+     * no_exchange·greedy - 가중치 없음 (교체는 BalanceSimRunner의 기존 규칙)
+     * expected - 가중치 없음, 교체를 기대값으로 고름
+     * rapid - 기본 초당 공격이 2 이상인 연사형 유닛 가치를 3배로 봄
+     * balanced - 같은 공격 방식 묶음 안에서 두 번째 유닛부터 가치를 절반씩 줄여 한 방식에 몰리지 않게 함
+     * combo_rush - 조합 결과 보너스를 크게 보고 재료 진행도를 일찍부터 쳐 줌
+     */
+    public sealed class BalanceSimPolicy
+    {
+        // 교체 묶음 하나마다 뽑아 보는 횟수
+        const int Samples = 300;
+
+        // 사거리 비율을 잴 때 트랙에서 고르게 찍는 점 수
+        const int TrackSamples = 400;
+
+        // 사거리 밖 자리라도 0점이 되지 않게 하는 하한
+        const float MinCoverage = 0.05f;
+
+        const float RapidAps = 2f;
+        const float RapidWeight = 3f;
+        const float BalanceDecay = 0.5f;
+        const float ComboWeight = 0.5f;
+        const float ComboRushWeight = 1.5f;
+
+        // 이보다 작은 점수 차이는 같은 것으로 봄 (같은 점수 사이를 오가지 않게 함)
+        const float Epsilon = 0.01f;
+
+        public enum PlacementKind
+        {
+            Place,
+            Replace,
+            Discard,
+        }
+
+        readonly string strategy;
+        readonly HandUnitTable table;
+        readonly Dictionary<HandCategory, UnitDefinition> unitByCategory = new Dictionary<HandCategory, UnitDefinition>();
+        readonly Dictionary<long, float> coverageCache = new Dictionary<long, float>();
+        readonly System.Random random;
+
+        public BalanceSimPolicy(string strategy, HandUnitTable table, int seed)
+        {
+            this.strategy = strategy;
+            this.table = table;
+            random = new System.Random(seed);
+
+            foreach (HandUnitTable.Entry entry in table.Entries)
+            {
+                if (entry.unit != null)
+                {
+                    unitByCategory[entry.category] = entry.unit;
+                }
+            }
+        }
+
+        // 교체를 기대값으로 고르는 전략인지 (아니면 BalanceSimRunner의 기존 규칙을 씀)
+        public bool UsesExpectedExchange =>
+            strategy == "expected" || strategy == "rapid" || strategy == "balanced" || strategy == "combo_rush";
+
+        public static UnitInstance[] Snapshot(GridBoard board)
+        {
+            UnitInstance[] slots = new UnitInstance[GridBoard.SlotCount];
+            for (int i = 0; i < GridBoard.SlotCount; i++)
+            {
+                slots[i] = board[i];
+            }
+            return slots;
+        }
+
+        // 보드 점수 (클수록 좋은 보드)
+        // countReady - 두 재료가 모두 준비된 레시피의 보너스도 셈 (조합할지 고를 때는 빼야 조합 전후를 바르게 비교함)
+        public float Score(UnitInstance[] slots, bool countReady = true)
+        {
+            float total = 0f;
+            Dictionary<int, List<float>> groups = strategy == "balanced" ? new Dictionary<int, List<float>>() : null;
+
+            for (int i = 0; i < slots.Length; i++)
+            {
+                UnitInstance unit = slots[i];
+                if (unit == null)
+                {
+                    continue;
+                }
+
+                float value = EffectiveDps(unit) * Coverage(i, unit.Range) * Weight(unit.Definition);
+
+                if (groups == null)
+                {
+                    total += value;
+                    continue;
+                }
+
+                int group = Group(unit.Definition.Pattern);
+                if (groups.TryGetValue(group, out List<float> list) == false)
+                {
+                    list = new List<float>();
+                    groups[group] = list;
+                }
+                list.Add(value);
+            }
+
+            if (groups != null)
+            {
+                // 묶음마다 가치가 큰 유닛부터 1, 0.5, 0.25배로 더함
+                foreach (List<float> list in groups.Values)
+                {
+                    float factor = 1f;
+                    foreach (float value in list.OrderByDescending(v => v))
+                    {
+                        total += value * factor;
+                        factor *= BalanceDecay;
+                    }
+                }
+            }
+
+            return total + RecipeBonus(slots, countReady);
+        }
+
+        // pending을 어디에 둘지 고름 (빈 칸·합치기·교체·버리기 중 보드 점수가 가장 높은 것)
+        public PlacementKind ChoosePlacement(GridBoard board, UnitInstance pending, out int index)
+        {
+            UnitInstance[] slots = Snapshot(board);
+            index = -1;
+            PlacementKind kind = PlacementKind.Discard;
+            float best = Score(slots);
+
+            for (int i = 0; i < slots.Length; i++)
+            {
+                UnitInstance before = slots[i];
+                bool place = board.CanPlaceAt(i, pending);
+
+                // 합칠 수 있는 칸은 교체가 막히므로 놓기만 봄
+                if (place == false && (before == null || before.CanMergeWith(pending)))
+                {
+                    continue;
+                }
+
+                slots[i] = place == false || before == null ? pending : before.Promoted();
+                float score = Score(slots);
+                slots[i] = before;
+
+                if (score > best + Epsilon)
+                {
+                    best = score;
+                    index = i;
+                    kind = place ? PlacementKind.Place : PlacementKind.Replace;
+                }
+            }
+
+            return kind;
+        }
+
+        // 조합할 두 칸을 고름 (결과는 to에 놓임, 보드 점수가 오르는 조합 중 가장 큰 것, 없으면 false)
+        // combinationFor - 두 칸의 레시피 (조합할 수 없으면 null, PlacementController.CombinationFor)
+        public bool ChooseCombination(UnitInstance[] slots, System.Func<int, int, HandUnitTable.Combination> combinationFor,
+            out int from, out int to)
+        {
+            from = -1;
+            to = -1;
+            float best = Score(slots, false);
+
+            for (int a = 0; a < slots.Length; a++)
+            {
+                for (int b = 0; b < slots.Length; b++)
+                {
+                    if (a == b || slots[a] == null || slots[b] == null)
+                    {
+                        continue;
+                    }
+
+                    HandUnitTable.Combination recipe = combinationFor(a, b);
+                    if (recipe == null)
+                    {
+                        continue;
+                    }
+
+                    UnitInstance first = slots[a];
+                    UnitInstance second = slots[b];
+                    slots[a] = null;
+                    slots[b] = new UnitInstance(recipe.result);
+                    float score = Score(slots, false);
+                    slots[a] = first;
+                    slots[b] = second;
+
+                    if (score > best + Epsilon)
+                    {
+                        best = score;
+                        from = a;
+                        to = b;
+                    }
+                }
+            }
+
+            return from >= 0;
+        }
+
+        // 두 칸을 맞바꾸거나 빈 칸으로 옮겨 보드 점수가 가장 많이 오르는 쌍을 고름 (없으면 false)
+        public bool ChooseSwap(UnitInstance[] slots, out int from, out int to)
+        {
+            from = -1;
+            to = -1;
+            float best = Score(slots);
+
+            for (int a = 0; a < slots.Length; a++)
+            {
+                if (slots[a] == null)
+                {
+                    continue;
+                }
+
+                for (int b = 0; b < slots.Length; b++)
+                {
+                    if (a == b || (slots[b] != null && b < a))
+                    {
+                        continue;
+                    }
+
+                    Swap(slots, a, b);
+                    float score = Score(slots);
+                    Swap(slots, a, b);
+
+                    if (score > best + Epsilon)
+                    {
+                        best = score;
+                        from = a;
+                        to = b;
+                    }
+                }
+            }
+
+            return from >= 0;
+        }
+
+        // 바꿀 자리 묶음을 고름 (바꾸지 않는 편이 가장 좋으면 빈 목록)
+        // unseen - 아직 보지 않은 카드 (뽑을 후보)
+        public List<int> ChooseExchange(IReadOnlyList<Card> hand, IReadOnlyList<int> open, List<Card> unseen, GridBoard board)
+        {
+            // 족보마다 그 유닛을 가장 좋은 자리에 놓았을 때 오르는 점수
+            UnitInstance[] slots = Snapshot(board);
+            float baseScore = Score(slots);
+            Dictionary<HandCategory, float> gain = new Dictionary<HandCategory, float>();
+
+            foreach (KeyValuePair<HandCategory, UnitDefinition> pair in unitByCategory)
+            {
+                gain[pair.Key] = Mathf.Max(0f, BestPlacementScore(board, new UnitInstance(pair.Value)) - baseScore);
+            }
+
+            List<int> bestSet = new List<int>();
+            float bestValue = GainOf(gain, HandEvaluator.CategoryOf(hand));
+            Card[] trial = hand.ToArray();
+            Card[] pool = unseen.ToArray();
+
+            for (int mask = 1; mask < 1 << open.Count; mask++)
+            {
+                List<int> picked = new List<int>();
+                for (int k = 0; k < open.Count; k++)
+                {
+                    if ((mask & (1 << k)) != 0)
+                    {
+                        picked.Add(open[k]);
+                    }
+                }
+
+                if (picked.Count > pool.Length)
+                {
+                    continue;
+                }
+
+                float sum = 0f;
+                for (int s = 0; s < Samples; s++)
+                {
+                    // 남은 카드 앞쪽 몇 장만 섞어 겹치지 않게 뽑음
+                    for (int k = 0; k < picked.Count; k++)
+                    {
+                        int j = random.Next(k, pool.Length);
+                        Card swap = pool[k];
+                        pool[k] = pool[j];
+                        pool[j] = swap;
+                        trial[picked[k]] = pool[k];
+                    }
+
+                    sum += GainOf(gain, HandEvaluator.CategoryOf(trial));
+                }
+
+                for (int k = 0; k < picked.Count; k++)
+                {
+                    trial[picked[k]] = hand[picked[k]];
+                }
+
+                float value = sum / Samples;
+                if (value > bestValue + Epsilon)
+                {
+                    bestValue = value;
+                    bestSet = picked;
+                }
+            }
+
+            return bestSet;
+        }
+
+        float BestPlacementScore(GridBoard board, UnitInstance pending)
+        {
+            PlacementKind kind = ChoosePlacement(board, pending, out int index);
+            UnitInstance[] slots = Snapshot(board);
+
+            if (kind == PlacementKind.Place)
+            {
+                slots[index] = slots[index] == null ? pending : slots[index].Promoted();
+            }
+            else if (kind == PlacementKind.Replace)
+            {
+                slots[index] = pending;
+            }
+
+            return Score(slots);
+        }
+
+        static float GainOf(Dictionary<HandCategory, float> gain, HandCategory category)
+        {
+            return gain.TryGetValue(category, out float value) ? value : 0f;
+        }
+
+        // 두 재료가 모두 보드에 있을 때만, 재료 진행도에 비례해 조합 결과 가치의 일부를 더함
+        float RecipeBonus(UnitInstance[] slots, bool countReady)
+        {
+            bool rush = strategy == "combo_rush";
+            float bonus = 0f;
+
+            foreach (HandUnitTable.Combination recipe in table.Combinations)
+            {
+                if (recipe == null || recipe.result == null)
+                {
+                    continue;
+                }
+
+                float progress = Progress(slots, recipe.first) * Progress(slots, recipe.second);
+                if (progress <= 0f || (countReady == false && progress >= 1f))
+                {
+                    continue;
+                }
+
+                float result = EffectiveDps(new UnitInstance(recipe.result)) * BestCoverage(recipe.result.Range) * Weight(recipe.result);
+                bonus += result * (rush ? ComboRushWeight * Mathf.Sqrt(progress) : ComboWeight * progress);
+            }
+
+            return bonus;
+        }
+
+        // 재료로 쓸 준비가 된 정도 (★3·성급 없음 1, ★2 0.5, ★1 0.25, 없음 0)
+        static float Progress(UnitInstance[] slots, UnitDefinition material)
+        {
+            float best = 0f;
+
+            foreach (UnitInstance unit in slots)
+            {
+                if (unit == null || unit.Definition != material)
+                {
+                    continue;
+                }
+
+                float value = HandUnitTable.Combination.IsReady(unit) ? 1f : unit.Star * 0.25f;
+                best = Mathf.Max(best, value);
+            }
+
+            return best;
+        }
+
+        static float EffectiveDps(UnitInstance unit)
+        {
+            return unit.AttackPower * unit.AttacksPerSecond * Targets(unit.Definition);
+        }
+
+        // 한 번 공격에 맞는 적 수 추정치
+        static float Targets(UnitDefinition definition)
+        {
+            switch (definition.Pattern)
+            {
+                case AttackPattern.Multi: return Mathf.Max(1f, definition.MultiTargets * 0.7f);
+                case AttackPattern.Splash: return 2f;
+                case AttackPattern.Pierce: return 2f;
+                case AttackPattern.Shotgun: return Mathf.Max(1f, definition.PelletCount * 0.5f);
+                default: return 1f;
+            }
+        }
+
+        float Weight(UnitDefinition definition)
+        {
+            return strategy == "rapid" && definition.AttacksPerSecond >= RapidAps ? RapidWeight : 1f;
+        }
+
+        // 공격 방식 묶음 (Rapid / Multi / Splash / Pierce / Heavy·Shotgun)
+        static int Group(AttackPattern pattern)
+        {
+            return pattern == AttackPattern.Shotgun ? (int)AttackPattern.Heavy : (int)pattern;
+        }
+
+        // slot에서 range 안에 드는 트랙 비율
+        float Coverage(int slot, float range)
+        {
+            long key = slot * 100000L + Mathf.RoundToInt(range * 1000f);
+            if (coverageCache.TryGetValue(key, out float cached))
+            {
+                return cached;
+            }
+
+            Vector2 center = GridBoard.SlotToLocalPosition(slot);
+            int inside = 0;
+
+            for (int k = 0; k < TrackSamples; k++)
+            {
+                if (Vector2.Distance(GridBoard.TrackPosition((k + 0.5f) / TrackSamples), center) <= range)
+                {
+                    inside++;
+                }
+            }
+
+            float coverage = Mathf.Max(MinCoverage, inside / (float)TrackSamples);
+            coverageCache[key] = coverage;
+            return coverage;
+        }
+
+        float BestCoverage(float range)
+        {
+            float best = 0f;
+            for (int i = 0; i < GridBoard.SlotCount; i++)
+            {
+                best = Mathf.Max(best, Coverage(i, range));
+            }
+            return best;
+        }
+
+        static void Swap(UnitInstance[] slots, int a, int b)
+        {
+            UnitInstance temp = slots[a];
+            slots[a] = slots[b];
+            slots[b] = temp;
+        }
+    }
+}
+#endif
