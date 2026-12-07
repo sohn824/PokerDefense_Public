@@ -75,6 +75,23 @@ namespace PokerDefense.UI
             Show(s, GridBoard.SlotCount, "탭하여 닫기");
         }
 
+        // 직전 전투가 없는 1라운드에 딜미터 버튼을 누르면 기록이 없다는 안내를 띄움
+        public void ShowNoRecord()
+        {
+            if (panel.activeSelf)
+            {
+                return;
+            }
+
+            reviewing = true;
+            titleLabel.text = "전투 기록 없음";
+            bodyLabel.text = "첫 전투가 끝나면 유닛별 피해를 표시";
+            hintLabel.text = "탭하여 닫기";
+            FitBody();
+
+            panel.SetActive(true);
+        }
+
         void Show(GameFlowController.RoundSummary s, int meterRows, string hint)
         {
             titleLabel.text = s.Cleared ? $"웨이브 {s.Wave} 클리어" : $"웨이브 {s.Wave} 시간 초과";
