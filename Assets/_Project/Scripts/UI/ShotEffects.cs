@@ -14,6 +14,8 @@ namespace PokerDefense.UI
      * Bolt - 템페스트가 총구에서 첫 적, 다음 적으로 차례로 튀게 그리는 연쇄 번개
      * Wheel - 템페스트 번개가 처음 닿은 적에 잠깐 도는 눈금 다섯 개짜리 고리 (A-2-3-4-5 바퀴)
      * Royal - 소버린 탄 (진홍 번짐 위의 금백색 심과 빛나는 탄두), 한 발마다 총구에서 쏘는 방향으로 뻗는 금빛 화염
+     * Raise - 체크레이즈 광선 (가는 조준선이 먼저 번쩍이고 굵은 진홍 광선이 뒤따라 덮어씀)
+     * Chip - 체크레이즈 광선이 관통한 적마다 내려앉는 칩 모양 고리
      *
      * 유닛 스프라이트가 4방향뿐이라 총과 탄의 각도가 최대 45도 어긋남
      * 탄이 날아가는 움직임과 총구 Flash로 시선을 끌어 어긋남이 덜 보이게 함
@@ -87,6 +89,28 @@ namespace PokerDefense.UI
         const float RoyalFlameThickness = 0.22f;
         const float RoyalMuzzleGlowSize = 0.45f;
 
+        // 체크레이즈 광선 - 조준선(체크) 시간·굵기, 광선(레이즈)이 늦게 뜨는 시간·뻗는 시간·전체 시간·굵기
+        public const string CheckRaiseId = "check_raise";
+        const int RaisePoolSize = 8;
+        const float CheckSeconds = 0.08f;
+        const float CheckThickness = 0.035f;
+        const float RaiseDelay = 0.04f;
+        const float RaiseExtendSeconds = 0.05f;
+        const float RaiseSeconds = 0.24f;
+        const float RaiseCoreThickness = 1.1f;
+        const float RaiseGlowThickness = 0.42f;
+        const float RaiseHeadSize = 0.4f;
+        static readonly Color RaiseGlowColor = new Color(1f, 0.2f, 0.16f, 0.6f);
+
+        // 관통한 적의 타격·칩을 광선이 다 뻗을 때까지 늦추는 시간
+        public const float RaiseHitDelay = RaiseDelay + RaiseExtendSeconds;
+
+        // 체크레이즈 칩 - 크기, 시간, 원근으로 납작하게 누르는 세로 비율
+        const int ChipPoolSize = 16;
+        const float ChipSeconds = 0.26f;
+        const float ChipSize = 0.5f;
+        const float ChipSquash = 0.7f;
+
         // Beam - 뻗어 나가는 시간과 전체 시간
         const float BeamExtendSeconds = 0.05f;
         const float BeamSeconds = 0.22f;
@@ -124,6 +148,7 @@ namespace PokerDefense.UI
         readonly Sprite ringSprite;
         readonly Sprite segmentSprite;
         readonly Sprite wheelSprite;
+        readonly Sprite chipSprite;
 
         readonly Tracer[] tracers = new Tracer[TracerPoolSize];
         int tracerCursor;
@@ -143,6 +168,30 @@ namespace PokerDefense.UI
         int royalShotCursor;
         readonly RoyalMuzzle[] royalMuzzles = new RoyalMuzzle[RoyalMuzzlePoolSize];
         int royalMuzzleCursor;
+        readonly Raise[] raises = new Raise[RaisePoolSize];
+        int raiseCursor;
+        readonly Chip[] chips = new Chip[ChipPoolSize];
+        int chipCursor;
+
+        // 체크레이즈 광선 1개 (조준선·번짐·심·뻗는 머리 네 장)
+        sealed class Raise
+        {
+            public SpriteRenderer Check;
+            public SpriteRenderer Glow;
+            public SpriteRenderer Core;
+            public SpriteRenderer Head;
+            public Vector2 From;
+            public Vector2 End;
+            public float BornAt = float.NegativeInfinity;
+        }
+
+        // 관통한 적에 내려앉는 칩 1개
+        sealed class Chip
+        {
+            public SpriteRenderer Renderer;
+            public Vector2 Position;
+            public float BornAt = float.NegativeInfinity;
+        }
 
         // 소버린 탄 1개 (번짐·심·탄두 세 장)
         sealed class RoyalShot
@@ -278,6 +327,18 @@ namespace PokerDefense.UI
                 return Mathf.Max(ring, tick);
             });
 
+            // 위에서 본 칩 - 45도마다 밝기가 바뀌는 바깥 띠와 안쪽 가는 고리
+            chipSprite = MakeSprite(128, 128, (x, y) =>
+            {
+                float dx = (x - 0.5f) * 2f, dy = (y - 0.5f) * 2f;
+                float radius = Mathf.Sqrt(dx * dx + dy * dy);
+                float outer = Mathf.Clamp01((0.95f - radius) * 30f);
+                float angle = Mathf.Repeat(Mathf.Atan2(dy, dx) * Mathf.Rad2Deg + 22.5f, 45f);
+                float band = Mathf.Clamp01((radius - 0.66f) * 30f) * (angle < 22.5f ? 1f : 0.35f);
+                float d = (radius - 0.48f) / 0.05f;
+                return outer * Mathf.Max(band, Mathf.Exp(-d * d));
+            });
+
             for (int i = 0; i < tracers.Length; i++)
             {
                 tracers[i] = new Tracer { Renderer = MakeRenderer("Tracer", parent, streakSprite, additive) };
@@ -357,6 +418,21 @@ namespace PokerDefense.UI
                     Flame = MakeRenderer("RoyalMuzzleFlame", parent, streakSprite, additive),
                 };
             }
+            for (int i = 0; i < raises.Length; i++)
+            {
+                raises[i] = new Raise
+                {
+                    Check = MakeRenderer("RaiseCheck", parent, segmentSprite, additive),
+                    Glow = MakeRenderer("RaiseGlow", parent, glowSprite, additive),
+                    Core = MakeRenderer("RaiseCore", parent, null, additive),
+                    Head = MakeRenderer("RaiseHead", parent, dotSprite, additive),
+                };
+            }
+            for (int i = 0; i < chips.Length; i++)
+            {
+                chips[i] = new Chip { Renderer = MakeRenderer("RaiseChip", parent, chipSprite, additive) };
+                chips[i].Renderer.sortingOrder = FrontOrder + 1;
+            }
         }
 
         // 소버린 탄 1발을 총구에서 적까지 그림
@@ -385,6 +461,91 @@ namespace PokerDefense.UI
             muzzle.Glow.sortingOrder = OrderFor(direction, 1);
             muzzle.Flame.sortingOrder = OrderFor(direction, 2);
             TickRoyalMuzzle(muzzle);
+        }
+
+        // 체크레이즈 광선 1발 (심은 유닛의 궤적 스프라이트, 없으면 Glow 모양)
+        void SpawnRaise(UnitDefinition source, AimDirection direction, Vector2 from, Vector2 end)
+        {
+            var raise = raises[raiseCursor];
+            raiseCursor = (raiseCursor + 1) % raises.Length;
+            raise.From = from;
+            raise.End = end;
+            raise.BornAt = Time.time;
+            raise.Core.sprite = source.PierceTrailEffect != null ? source.PierceTrailEffect : glowSprite;
+            raise.Glow.sortingOrder = OrderFor(direction, -1);
+            raise.Core.sortingOrder = OrderFor(direction, 0);
+            raise.Check.sortingOrder = raise.Head.sortingOrder = OrderFor(direction, 1);
+            TickRaise(raise);
+        }
+
+        // 관통한 적 자리에 칩을 delay초 뒤 내려앉힘
+        public void SpawnChip(Vector2 position, float delay)
+        {
+            var chip = chips[chipCursor];
+            chipCursor = (chipCursor + 1) % chips.Length;
+            chip.Position = position;
+            chip.BornAt = Time.time + delay;
+            TickChip(chip);
+        }
+
+        // 조준선이 끝까지 번쩍인 뒤 광선이 총구에서 뻗고, 다 뻗은 순간 부풀었다가 가늘어지며 사라짐
+        static void TickRaise(Raise raise)
+        {
+            float age = Time.time - raise.BornAt;
+            float check = age / CheckSeconds;
+            raise.Check.enabled = check >= 0f && check < 1f;
+            if (raise.Check.enabled)
+            {
+                Stretch(raise.Check, raise.From, raise.End, CheckThickness);
+                raise.Check.color = new Color(1f, 0.95f, 0.85f, 1f - check);
+            }
+
+            float t = (age - RaiseDelay) / RaiseSeconds;
+            bool visible = t >= 0f && t < 1f;
+            raise.Core.enabled = raise.Glow.enabled = visible;
+            float extend = RaiseExtendSeconds / RaiseSeconds;
+            raise.Head.enabled = visible && t < extend;
+            if (visible == false)
+            {
+                return;
+            }
+
+            float reach = Mathf.Min(1f, t / extend);
+            float fade = Mathf.Max(0f, (t - extend) / (1f - extend));
+            float width = (1f - fade * fade) * (1f + 0.4f * Mathf.Max(0f, 1f - fade * 4f));
+            Vector2 tip = Vector2.Lerp(raise.From, raise.End, reach);
+
+            Stretch(raise.Core, raise.From, tip, RaiseCoreThickness * width);
+            raise.Core.color = new Color(1f, 1f, 1f, 1f - fade);
+
+            Stretch(raise.Glow, raise.From, tip, RaiseGlowThickness * (0.6f + 0.4f * width));
+            Color glow = RaiseGlowColor;
+            glow.a *= 1f - fade;
+            raise.Glow.color = glow;
+
+            if (raise.Head.enabled)
+            {
+                raise.Head.transform.localPosition = tip;
+                raise.Head.transform.localScale = new Vector3(RaiseHeadSize, RaiseHeadSize, 1f);
+                raise.Head.color = new Color(1f, 0.92f, 0.75f, 1f);
+            }
+        }
+
+        // 크게 떠서 판 위로 내려앉듯 줄어든 뒤 옅어짐 (회전 없음)
+        static void TickChip(Chip chip)
+        {
+            float t = (Time.time - chip.BornAt) / ChipSeconds;
+            chip.Renderer.enabled = t >= 0f && t < 1f;
+            if (chip.Renderer.enabled == false)
+            {
+                return;
+            }
+
+            float land = Mathf.Min(1f, t / 0.3f);
+            float size = ChipSize * Mathf.Lerp(1.35f, 1f, 1f - (1f - land) * (1f - land));
+            chip.Renderer.transform.localPosition = chip.Position;
+            chip.Renderer.transform.localScale = new Vector3(size, size * ChipSquash, 1f);
+            chip.Renderer.color = new Color(1f, 0.78f, 0.38f, t < 0.3f ? 1f : 1f - (t - 0.3f) / 0.7f);
         }
 
         // 탄두가 먼저 적에 닿고 번짐·심은 꼬리부터 줄어듦, 탄두는 닿은 뒤 커지며 사라짐
@@ -666,6 +827,12 @@ namespace PokerDefense.UI
             if (source != null && source.StraightPierce)
             {
                 var muzzle = PierceGeometry.Muzzle(source, origin, direction);
+                if (source.Id == CheckRaiseId)
+                {
+                    SpawnRaise(source, direction, muzzle, PierceGeometry.End(muzzle, target, source.PierceLength));
+                    SpawnSniperImpact(muzzle, 0.75f, OrderFor(direction, 1));
+                    return;
+                }
                 var tracer = tracers[tracerCursor];
                 tracerCursor = (tracerCursor + 1) % tracers.Length;
                 tracer.From = muzzle;
@@ -758,6 +925,8 @@ namespace PokerDefense.UI
             foreach (var wheel in wheels) TickWheel(wheel);
             foreach (var shot in royalShots) TickRoyalShot(shot);
             foreach (var muzzle in royalMuzzles) TickRoyalMuzzle(muzzle);
+            foreach (var raise in raises) TickRaise(raise);
+            foreach (var chip in chips) TickChip(chip);
             for (int i = 0; i < tracers.Length; i++)
             {
                 TickTracer(tracers[i]);
@@ -804,6 +973,16 @@ namespace PokerDefense.UI
             {
                 muzzle.BornAt = float.NegativeInfinity;
                 muzzle.Glow.enabled = muzzle.Flame.enabled = false;
+            }
+            foreach (var raise in raises)
+            {
+                raise.BornAt = float.NegativeInfinity;
+                raise.Check.enabled = raise.Glow.enabled = raise.Core.enabled = raise.Head.enabled = false;
+            }
+            foreach (var chip in chips)
+            {
+                chip.BornAt = float.NegativeInfinity;
+                chip.Renderer.enabled = false;
             }
             foreach (Tracer tracer in tracers)
             {

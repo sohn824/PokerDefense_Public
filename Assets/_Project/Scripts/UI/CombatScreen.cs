@@ -607,6 +607,13 @@ namespace PokerDefense.UI
 
                     bool tempest = recent[i].Source != null && recent[i].Source.Id == TempestId;
                     float hitDelay = tempest ? SpawnTempestChain(recent[i]) : 0f;
+
+                    // 체크레이즈는 굵은 광선이 다 뻗을 때 맞은 것으로 보이게 늦추고 칩을 내려앉힘
+                    if (recent[i].Source != null && recent[i].Source.Id == ShotEffects.CheckRaiseId)
+                    {
+                        hitDelay = ShotEffects.RaiseHitDelay;
+                        shotEffects.SpawnChip(recent[i].Position, hitDelay);
+                    }
                     bool sovereign = recent[i].Source != null && recent[i].Source.Id == SovereignId;
                     if (sovereign)
                     {
