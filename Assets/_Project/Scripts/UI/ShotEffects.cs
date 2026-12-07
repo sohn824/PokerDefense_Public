@@ -16,6 +16,7 @@ namespace PokerDefense.UI
      * Royal - 소버린 탄 (진홍 번짐 위의 금백색 심과 빛나는 탄두), 한 발마다 총구에서 쏘는 방향으로 뻗는 금빛 화염
      * Raise - 체크레이즈 광선 (가는 조준선이 먼저 번쩍이고 굵은 진홍 광선이 뒤따라 덮어씀)
      * Chip - 체크레이즈 광선이 관통한 적마다 내려앉는 칩 모양 고리
+     * Gold - 잭팟 산탄 (금빛 번짐·심을 끌고 후광에 싸여 날아가는 금색 탄두), 맞은 적의 십자 반짝임
      *
      * 유닛 스프라이트가 4방향뿐이라 총과 탄의 각도가 최대 45도 어긋남
      * 탄이 날아가는 움직임과 총구 Flash로 시선을 끌어 어긋남이 덜 보이게 함
@@ -111,6 +112,33 @@ namespace PokerDefense.UI
         const float ChipSize = 0.5f;
         const float ChipSquash = 0.7f;
 
+        // 잭팟 금빛 산탄 - 시간, 탄두가 적에 닿기까지의 비율, 탄두 길이·굵기, 꼬리 길이·심·번짐 굵기, 발마다 흩어 늦추는 최대 시간
+        public const string JackpotId = "jackpot";
+        const int GoldShotPoolSize = 64;
+        const float GoldShotSeconds = 0.14f;
+        const float GoldTravelRatio = 0.5f;
+        const float BulletLength = 0.2f;
+        const float BulletThickness = 0.075f;
+        const float GoldTrailLength = 0.7f;
+        const float GoldCoreThickness = 0.05f;
+        const float GoldGlowThickness = 0.17f;
+        const float GoldStagger = 0.025f;
+        static readonly Color BulletColor = new Color(1f, 0.8f, 0.36f, 1f);
+        static readonly Color GoldGlowColor = new Color(1f, 0.62f, 0.15f, 0.55f);
+        static readonly Color GoldCoreColor = new Color(1f, 0.95f, 0.7f, 1f);
+
+        // 탄두 둘레의 금빛 후광 크기·색
+        const float GoldHaloSize = 0.3f;
+        static readonly Color GoldHaloColor = new Color(1f, 0.78f, 0.3f, 0.75f);
+
+        // 맞은 적의 타격을 탄두가 닿을 때까지 늦추는 시간
+        public const float GoldHitDelay = GoldShotSeconds * GoldTravelRatio;
+
+        // 십자 반짝임 크기·시간
+        const int GlintPoolSize = 16;
+        const float GlintSeconds = 0.2f;
+        const float GlintSize = 0.55f;
+
         // Beam - 뻗어 나가는 시간과 전체 시간
         const float BeamExtendSeconds = 0.05f;
         const float BeamSeconds = 0.22f;
@@ -149,6 +177,7 @@ namespace PokerDefense.UI
         readonly Sprite segmentSprite;
         readonly Sprite wheelSprite;
         readonly Sprite chipSprite;
+        readonly Sprite bulletSprite;
 
         readonly Tracer[] tracers = new Tracer[TracerPoolSize];
         int tracerCursor;
@@ -172,6 +201,32 @@ namespace PokerDefense.UI
         int raiseCursor;
         readonly Chip[] chips = new Chip[ChipPoolSize];
         int chipCursor;
+        readonly GoldShot[] goldShots = new GoldShot[GoldShotPoolSize];
+        int goldShotCursor;
+        readonly Glint[] glints = new Glint[GlintPoolSize];
+        int glintCursor;
+
+        // 잭팟 금빛 산탄 1발 (번짐·심·탄두·후광 네 장)
+        sealed class GoldShot
+        {
+            public SpriteRenderer Glow;
+            public SpriteRenderer Core;
+            public SpriteRenderer Bullet;
+            public SpriteRenderer Halo;
+            public Vector2 From;
+            public Vector2 To;
+            public float Scale;
+            public float BornAt = float.NegativeInfinity;
+        }
+
+        // 맞은 적에 뜨는 십자 반짝임 1개 (가로·세로 두 장)
+        sealed class Glint
+        {
+            public SpriteRenderer Horizontal;
+            public SpriteRenderer Vertical;
+            public Vector2 Position;
+            public float BornAt = float.NegativeInfinity;
+        }
 
         // 체크레이즈 광선 1개 (조준선·번짐·심·뻗는 머리 네 장)
         sealed class Raise
@@ -327,6 +382,19 @@ namespace PokerDefense.UI
                 return Mathf.Max(ring, tick);
             });
 
+            // 탄두 - +x가 앞인 끝이 둥글게 뾰족한 탄, 위쪽 하이라이트와 아래쪽 그늘, 앞쪽이 조금 밝음 (일반 합성으로 그림)
+            bulletSprite = MakeSprite(64, 24, (x, y) =>
+            {
+                float half = x < 0.6f ? 0.85f : 0.85f * Mathf.Sqrt(Mathf.Max(0f, 1f - ((x - 0.6f) / 0.4f) * ((x - 0.6f) / 0.4f)));
+                float across = Mathf.Abs(y - 0.5f) * 2f;
+                return Mathf.Clamp01((half - across) * 12f) * Mathf.Clamp01(x * 25f);
+            }, (x, y) =>
+            {
+                float highlight = Mathf.Exp(-((y - 0.66f) / 0.09f) * ((y - 0.66f) / 0.09f));
+                float body = Mathf.Lerp(0.55f, 0.85f, y);
+                return Mathf.Clamp01(Mathf.Max(body + 0.15f * x, highlight));
+            });
+
             // 위에서 본 칩 - 45도마다 밝기가 바뀌는 바깥 띠와 안쪽 가는 고리
             chipSprite = MakeSprite(128, 128, (x, y) =>
             {
@@ -433,6 +501,25 @@ namespace PokerDefense.UI
                 chips[i] = new Chip { Renderer = MakeRenderer("RaiseChip", parent, chipSprite, additive) };
                 chips[i].Renderer.sortingOrder = FrontOrder + 1;
             }
+            for (int i = 0; i < goldShots.Length; i++)
+            {
+                goldShots[i] = new GoldShot
+                {
+                    Glow = MakeRenderer("GoldGlow", parent, streakSprite, additive),
+                    Core = MakeRenderer("GoldCore", parent, streakSprite, additive),
+                    Bullet = MakeRenderer("GoldBullet", parent, bulletSprite, null),
+                    Halo = MakeRenderer("GoldHalo", parent, dotSprite, additive),
+                };
+            }
+            for (int i = 0; i < glints.Length; i++)
+            {
+                glints[i] = new Glint
+                {
+                    Horizontal = MakeRenderer("GoldGlint", parent, glowSprite, additive),
+                    Vertical = MakeRenderer("GoldGlint", parent, glowSprite, additive),
+                };
+                glints[i].Horizontal.sortingOrder = glints[i].Vertical.sortingOrder = FrontOrder + 2;
+            }
         }
 
         // 소버린 탄 1발을 총구에서 적까지 그림
@@ -529,6 +616,95 @@ namespace PokerDefense.UI
                 raise.Head.transform.localScale = new Vector3(RaiseHeadSize, RaiseHeadSize, 1f);
                 raise.Head.color = new Color(1f, 0.92f, 0.75f, 1f);
             }
+        }
+
+        // 잭팟 산탄 1발을 금빛 탄으로 그림 (발마다 조금씩 늦게·크기를 달리해 부채꼴이 딱딱해 보이지 않게 함)
+        public void SpawnGoldShot(UnitDefinition source, Vector2 origin, AimDirection direction, Vector2 target)
+        {
+            var shot = goldShots[goldShotCursor];
+            goldShotCursor = (goldShotCursor + 1) % goldShots.Length;
+            shot.From = origin + MuzzleOffsetOf(source, direction);
+            shot.To = target;
+            shot.Scale = Random.Range(0.85f, 1.15f);
+            shot.BornAt = Time.time + Random.Range(0f, GoldStagger);
+            shot.Glow.sortingOrder = OrderFor(direction, -1);
+            shot.Core.sortingOrder = OrderFor(direction, 0);
+            shot.Bullet.sortingOrder = OrderFor(direction, 1);
+            shot.Halo.sortingOrder = OrderFor(direction, 2);
+            TickGoldShot(shot);
+        }
+
+        // 맞은 적에 delay초 뒤 십자 반짝임을 띄움
+        public void SpawnGlint(Vector2 position, float delay)
+        {
+            var glint = glints[glintCursor];
+            glintCursor = (glintCursor + 1) % glints.Length;
+            glint.Position = position;
+            glint.BornAt = Time.time + delay;
+            TickGlint(glint);
+        }
+
+        // 탄두가 먼저 적에 닿아 사라지고, 금빛 꼬리는 탄두 쪽으로 줄어들며 옅어짐
+        static void TickGoldShot(GoldShot shot)
+        {
+            float t = (Time.time - shot.BornAt) / GoldShotSeconds;
+            bool visible = t >= 0f && t < 1f;
+            float head = Mathf.Min(1f, t / GoldTravelRatio);
+            shot.Glow.enabled = shot.Core.enabled = visible;
+            shot.Bullet.enabled = shot.Halo.enabled = visible && head < 1f;
+            if (visible == false)
+            {
+                return;
+            }
+
+            Vector2 delta = shot.To - shot.From;
+            float distance = delta.magnitude;
+            Vector2 direction = distance > 0.0001f ? delta / distance : Vector2.right;
+            Vector2 tip = shot.From + delta * head;
+            float tailRatio = distance > 0.0001f ? Mathf.Min(1f, GoldTrailLength / distance) : 0f;
+            float after = head < 1f ? 0f : (t - GoldTravelRatio) / (1f - GoldTravelRatio);
+            Vector2 tail = shot.From + delta * Mathf.Max(0f, head - tailRatio * (1f - after));
+            float fade = 1f - after;
+
+            Stretch(shot.Glow, tail, tip, GoldGlowThickness * shot.Scale);
+            Color glow = GoldGlowColor;
+            glow.a *= fade;
+            shot.Glow.color = glow;
+
+            Stretch(shot.Core, tail, tip, GoldCoreThickness * shot.Scale);
+            Color core = GoldCoreColor;
+            core.a *= fade;
+            shot.Core.color = core;
+
+            if (shot.Bullet.enabled)
+            {
+                Stretch(shot.Bullet, tip - direction * BulletLength * shot.Scale, tip, BulletThickness * shot.Scale);
+                shot.Bullet.color = BulletColor;
+                float halo = GoldHaloSize * shot.Scale;
+                shot.Halo.transform.localPosition = tip - direction * BulletLength * shot.Scale * 0.3f;
+                shot.Halo.transform.localScale = new Vector3(halo, halo, 1f);
+                shot.Halo.color = GoldHaloColor;
+            }
+        }
+
+        // 가로로 긴 빛과 세로로 긴 빛이 커지며 옅어짐 (회전 없음)
+        static void TickGlint(Glint glint)
+        {
+            float t = (Time.time - glint.BornAt) / GlintSeconds;
+            bool visible = t >= 0f && t < 1f;
+            glint.Horizontal.enabled = glint.Vertical.enabled = visible;
+            if (visible == false)
+            {
+                return;
+            }
+
+            float length = GlintSize * Mathf.Lerp(0.5f, 1f, Mathf.Min(1f, t / 0.3f));
+            float thickness = 0.07f * (1f - 0.5f * t);
+            Vector2 p = glint.Position;
+            Stretch(glint.Horizontal, p - new Vector2(length * 0.5f, 0f), p + new Vector2(length * 0.5f, 0f), thickness);
+            Stretch(glint.Vertical, p - new Vector2(0f, length * 0.35f), p + new Vector2(0f, length * 0.35f), thickness);
+            Color color = new Color(1f, 0.92f, 0.6f, 1f - t * t);
+            glint.Horizontal.color = glint.Vertical.color = color;
         }
 
         // 크게 떠서 판 위로 내려앉듯 줄어든 뒤 옅어짐 (회전 없음)
@@ -927,6 +1103,8 @@ namespace PokerDefense.UI
             foreach (var muzzle in royalMuzzles) TickRoyalMuzzle(muzzle);
             foreach (var raise in raises) TickRaise(raise);
             foreach (var chip in chips) TickChip(chip);
+            foreach (var shot in goldShots) TickGoldShot(shot);
+            foreach (var glint in glints) TickGlint(glint);
             for (int i = 0; i < tracers.Length; i++)
             {
                 TickTracer(tracers[i]);
@@ -983,6 +1161,16 @@ namespace PokerDefense.UI
             {
                 chip.BornAt = float.NegativeInfinity;
                 chip.Renderer.enabled = false;
+            }
+            foreach (var shot in goldShots)
+            {
+                shot.BornAt = float.NegativeInfinity;
+                shot.Glow.enabled = shot.Core.enabled = shot.Bullet.enabled = shot.Halo.enabled = false;
+            }
+            foreach (var glint in glints)
+            {
+                glint.BornAt = float.NegativeInfinity;
+                glint.Horizontal.enabled = glint.Vertical.enabled = false;
             }
             foreach (Tracer tracer in tracers)
             {
@@ -1148,8 +1336,8 @@ namespace PokerDefense.UI
             return Mathf.SmoothStep(0f, 1f, x / 0.08f) * Mathf.SmoothStep(0f, 1f, (1f - x) / 0.08f);
         }
 
-        // 흰색에 alpha(x, y)만 다른 텍스처로 스프라이트를 만듦 (x·y는 0~1)
-        static Sprite MakeSprite(int width, int height, System.Func<float, float, float> alpha)
+        // 흰색에 alpha(x, y)만 다른 텍스처로 스프라이트를 만듦 (x·y는 0~1, shade가 있으면 밝기도 다르게 함)
+        static Sprite MakeSprite(int width, int height, System.Func<float, float, float> alpha, System.Func<float, float, float> shade = null)
         {
             Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
             texture.wrapMode = TextureWrapMode.Clamp;
@@ -1160,8 +1348,10 @@ namespace PokerDefense.UI
             {
                 for (int x = 0; x < width; x++)
                 {
-                    float a = Mathf.Clamp01(alpha((x + 0.5f) / width, (y + 0.5f) / height));
-                    pixels[y * width + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                    float u = (x + 0.5f) / width, v = (y + 0.5f) / height;
+                    float a = Mathf.Clamp01(alpha(u, v));
+                    byte value = shade == null ? (byte)255 : (byte)Mathf.RoundToInt(Mathf.Clamp01(shade(u, v)) * 255f);
+                    pixels[y * width + x] = new Color32(value, value, value, (byte)Mathf.RoundToInt(a * 255f));
                 }
             }
 

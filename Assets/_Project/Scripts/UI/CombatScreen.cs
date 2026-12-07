@@ -614,6 +614,13 @@ namespace PokerDefense.UI
                         hitDelay = ShotEffects.RaiseHitDelay;
                         shotEffects.SpawnChip(recent[i].Position, hitDelay);
                     }
+
+                    // 잭팟은 탄이 닿을 때 반짝임
+                    if (recent[i].Source != null && recent[i].Source.Id == ShotEffects.JackpotId)
+                    {
+                        hitDelay = ShotEffects.GoldHitDelay;
+                        shotEffects.SpawnGlint(recent[i].Position, hitDelay);
+                    }
                     bool sovereign = recent[i].Source != null && recent[i].Source.Id == SovereignId;
                     if (sovereign)
                     {
@@ -721,7 +728,10 @@ namespace PokerDefense.UI
                 foreach (var pellet in combat.RecentPellets)
                 {
                     if (pellet.Time <= lastPelletSeen) continue;
-                    shotEffects.SpawnTracer(pellet.Source, pellet.Origin, pellet.Direction, pellet.Target);
+                    if (pellet.Source.Id == ShotEffects.JackpotId)
+                        shotEffects.SpawnGoldShot(pellet.Source, pellet.Origin, pellet.Direction, pellet.Target);
+                    else
+                        shotEffects.SpawnTracer(pellet.Source, pellet.Origin, pellet.Direction, pellet.Target);
                     AudioManager.Instance?.Play(AudioManager.FireCue(pellet.Source));
                 }
                 lastPelletSeen = combat.ElapsedTime;
