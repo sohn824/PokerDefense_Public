@@ -277,6 +277,12 @@ namespace PokerDefense.UI
         Vector2 chainFrom;
         int chainLinks;
 
+        // 소버린 탄 - 지금 보고 있는 발의 시각·쏜 칸 (한 발에 총구 화염을 한 번만 띄우기 위함)
+        const string SovereignId = "royal_straight_flush";
+        const float RoyalImpactSize = 0.6f;
+        float royalTime = -1f;
+        Vector2 royalOrigin;
+
         void Awake()
         {
             startButton.onClick.AddListener(controller.StartCombat);
@@ -461,6 +467,7 @@ namespace PokerDefense.UI
             lastPelletSeen = -1f;
             lastSplashSeen = -1f;
             chainLinks = 0;
+            royalTime = -1f;
 
             for (int i = 0; i < hitPool.Length; i++)
             {
@@ -600,6 +607,11 @@ namespace PokerDefense.UI
 
                     bool tempest = recent[i].Source != null && recent[i].Source.Id == TempestId;
                     float hitDelay = tempest ? SpawnTempestChain(recent[i]) : 0f;
+                    bool sovereign = recent[i].Source != null && recent[i].Source.Id == SovereignId;
+                    if (sovereign)
+                    {
+                        SpawnRoyalShot(recent[i]);
+                    }
 
                     Spawn(recent[i].Position, recent[i].Source, hitDelay);
                     if (recent[i].Source != null && recent[i].Source.StraightPierce)
@@ -607,8 +619,8 @@ namespace PokerDefense.UI
                     anyNewHit = true;
 
                     // 범위 공격은 맞은 적마다가 아니라 한 발에 한 번 착탄 지점으로 Tracer를 그림 (SpawnSplash)
-                    // 템페스트는 Tracer 대신 연쇄 번개를 그림
-                    if (tempest == false && recent[i].Source != null && recent[i].Source.Pattern != AttackPattern.Splash
+                    // 템페스트는 Tracer 대신 연쇄 번개를, 소버린은 전용 탄을 그림
+                    if (tempest == false && sovereign == false && recent[i].Source != null && recent[i].Source.Pattern != AttackPattern.Splash
                         && recent[i].Source.Pattern != AttackPattern.Shotgun)
                     {
                         shotEffects.SpawnTracer(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Position);
@@ -881,6 +893,22 @@ namespace PokerDefense.UI
 
             chainFrom = hit.Position;
             return delay;
+        }
+
+        // 소버린 타격 하나에 전용 탄과 금빛 파편 충격을 그리고, 한 발의 첫 타격에만 총구 화염을 띄움
+        // 한 발에 맞은 적은 같은 시각·같은 칸으로 연달아 기록되므로 둘 중 하나가 바뀌면 새 발로 봄
+        void SpawnRoyalShot(CombatContext.HitEvent hit)
+        {
+            shotEffects.SpawnRoyalShot(hit.Source, hit.Origin, hit.Direction, hit.Position);
+            shotEffects.SpawnSniperImpact(hit.Position, RoyalImpactSize);
+            if (hit.Time == royalTime && hit.Origin == royalOrigin)
+            {
+                return;
+            }
+
+            royalTime = hit.Time;
+            royalOrigin = hit.Origin;
+            shotEffects.SpawnRoyalMuzzle(hit.Source, hit.Origin, hit.Direction, hit.Position);
         }
 
         // 타격 이펙트 하나를 풀에서 꺼내 맞은 위치에 띄움 (delay초 뒤에 나타남)

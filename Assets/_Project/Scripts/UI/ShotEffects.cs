@@ -13,6 +13,7 @@ namespace PokerDefense.UI
      * Blast - 범위 공격 착탄 지점의 섬광·충격파 링·파편 (폭발 그림은 CombatScreen이 따로 그림)
      * Bolt - 템페스트가 총구에서 첫 적, 다음 적으로 차례로 튀게 그리는 연쇄 번개
      * Wheel - 템페스트 번개가 처음 닿은 적에 잠깐 도는 눈금 다섯 개짜리 고리 (A-2-3-4-5 바퀴)
+     * Royal - 소버린 탄 (진홍 번짐 위의 금백색 심과 빛나는 탄두), 한 발마다 총구에서 쏘는 방향으로 뻗는 금빛 화염
      *
      * 유닛 스프라이트가 4방향뿐이라 총과 탄의 각도가 최대 45도 어긋남
      * 탄이 날아가는 움직임과 총구 Flash로 시선을 끌어 어긋남이 덜 보이게 함
@@ -69,6 +70,23 @@ namespace PokerDefense.UI
         const float WheelSeconds = 0.24f;
         const float WheelSize = 0.85f;
 
+        // 소버린 탄 - 번짐·심 굵기, 탄두 크기, 시간 (탄두가 적에 닿기까지 RoyalTravelRatio)
+        const int RoyalPoolSize = 32;
+        const float RoyalSeconds = 0.11f;
+        const float RoyalTravelRatio = 0.35f;
+        const float RoyalGlowThickness = 0.26f;
+        const float RoyalCoreThickness = 0.075f;
+        const float RoyalHeadSize = 0.36f;
+        static readonly Color RoyalGlowColor = new Color(1f, 0.22f, 0.3f, 0.6f);
+        static readonly Color RoyalCoreColor = new Color(1f, 0.9f, 0.6f, 1f);
+
+        // 소버린 총구 화염 - 뻗는 길이·굵기, 둥근 번짐 크기, 시간
+        const int RoyalMuzzlePoolSize = 8;
+        const float RoyalMuzzleSeconds = 0.07f;
+        const float RoyalFlameLength = 0.55f;
+        const float RoyalFlameThickness = 0.22f;
+        const float RoyalMuzzleGlowSize = 0.45f;
+
         // Beam - 뻗어 나가는 시간과 전체 시간
         const float BeamExtendSeconds = 0.05f;
         const float BeamSeconds = 0.22f;
@@ -96,6 +114,9 @@ namespace PokerDefense.UI
         const int FrontOrder = 8;
         const int BackOrderOffset = 6;
 
+        // 등 뒤로 쏠 때 넘으면 안 되는 순서 (유닛 아트가 3이므로 총구 섬광도 그 아래에 둠)
+        const int BackOrderMax = 2;
+
         readonly Sprite glowSprite;
         readonly Sprite streakSprite;
         readonly Sprite dotSprite;
@@ -118,6 +139,31 @@ namespace PokerDefense.UI
         int boltCursor;
         readonly Wheel[] wheels = new Wheel[WheelPoolSize];
         int wheelCursor;
+        readonly RoyalShot[] royalShots = new RoyalShot[RoyalPoolSize];
+        int royalShotCursor;
+        readonly RoyalMuzzle[] royalMuzzles = new RoyalMuzzle[RoyalMuzzlePoolSize];
+        int royalMuzzleCursor;
+
+        // 소버린 탄 1개 (번짐·심·탄두 세 장)
+        sealed class RoyalShot
+        {
+            public SpriteRenderer Glow;
+            public SpriteRenderer Core;
+            public SpriteRenderer Head;
+            public Vector2 From;
+            public Vector2 To;
+            public float BornAt = float.NegativeInfinity;
+        }
+
+        // 소버린 총구 화염 1개 (총구 둘레의 둥근 번짐과 쏘는 방향으로 뻗는 불꽃)
+        sealed class RoyalMuzzle
+        {
+            public SpriteRenderer Glow;
+            public SpriteRenderer Flame;
+            public Vector2 Position;
+            public Vector2 Direction;
+            public float BornAt = float.NegativeInfinity;
+        }
 
         // 번개 한 줄기 (마디마다 번짐 하나와 심 하나)
         sealed class Bolt
@@ -294,6 +340,107 @@ namespace PokerDefense.UI
                 wheels[i] = new Wheel { Renderer = MakeRenderer("TempestWheel", parent, wheelSprite, additive) };
                 wheels[i].Renderer.sortingOrder = FrontOrder + 1;
             }
+            for (int i = 0; i < royalShots.Length; i++)
+            {
+                royalShots[i] = new RoyalShot
+                {
+                    Glow = MakeRenderer("RoyalGlow", parent, glowSprite, additive),
+                    Core = MakeRenderer("RoyalCore", parent, streakSprite, additive),
+                    Head = MakeRenderer("RoyalHead", parent, dotSprite, additive),
+                };
+            }
+            for (int i = 0; i < royalMuzzles.Length; i++)
+            {
+                royalMuzzles[i] = new RoyalMuzzle
+                {
+                    Glow = MakeRenderer("RoyalMuzzleGlow", parent, dotSprite, additive),
+                    Flame = MakeRenderer("RoyalMuzzleFlame", parent, streakSprite, additive),
+                };
+            }
+        }
+
+        // 소버린 탄 1발을 총구에서 적까지 그림
+        public void SpawnRoyalShot(UnitDefinition source, Vector2 origin, AimDirection direction, Vector2 target)
+        {
+            var shot = royalShots[royalShotCursor];
+            royalShotCursor = (royalShotCursor + 1) % royalShots.Length;
+            shot.From = origin + MuzzleOffsetOf(source, direction);
+            shot.To = target;
+            shot.BornAt = Time.time;
+            shot.Glow.sortingOrder = OrderFor(direction, -1);
+            shot.Core.sortingOrder = OrderFor(direction, 0);
+            shot.Head.sortingOrder = OrderFor(direction, 1);
+            TickRoyalShot(shot);
+        }
+
+        // 소버린 한 발의 총구 화염을 첫 적 쪽으로 뻗게 그림 (적 여럿을 쏴도 한 발에 한 번)
+        public void SpawnRoyalMuzzle(UnitDefinition source, Vector2 origin, AimDirection direction, Vector2 target)
+        {
+            var muzzle = royalMuzzles[royalMuzzleCursor];
+            royalMuzzleCursor = (royalMuzzleCursor + 1) % royalMuzzles.Length;
+            muzzle.Position = origin + MuzzleOffsetOf(source, direction);
+            Vector2 aim = target - muzzle.Position;
+            muzzle.Direction = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.down;
+            muzzle.BornAt = Time.time;
+            muzzle.Glow.sortingOrder = OrderFor(direction, 1);
+            muzzle.Flame.sortingOrder = OrderFor(direction, 2);
+            TickRoyalMuzzle(muzzle);
+        }
+
+        // 탄두가 먼저 적에 닿고 번짐·심은 꼬리부터 줄어듦, 탄두는 닿은 뒤 커지며 사라짐
+        static void TickRoyalShot(RoyalShot shot)
+        {
+            float t = (Time.time - shot.BornAt) / RoyalSeconds;
+            bool visible = t >= 0f && t < 1f;
+            shot.Glow.enabled = shot.Core.enabled = shot.Head.enabled = visible;
+            if (visible == false)
+            {
+                return;
+            }
+
+            float head = Mathf.Min(1f, t / RoyalTravelRatio);
+            float tail = Mathf.Max(0f, (t - RoyalTravelRatio * 0.5f) / (1f - RoyalTravelRatio * 0.5f));
+            Vector2 a = Vector2.Lerp(shot.From, shot.To, tail);
+            Vector2 b = Vector2.Lerp(shot.From, shot.To, head);
+            float fade = 1f - t * t;
+
+            Stretch(shot.Glow, a, b, RoyalGlowThickness * (1f - 0.5f * t));
+            Color glow = RoyalGlowColor;
+            glow.a *= fade;
+            shot.Glow.color = glow;
+
+            Stretch(shot.Core, a, b, RoyalCoreThickness);
+            Color core = RoyalCoreColor;
+            core.a *= fade;
+            shot.Core.color = core;
+
+            float size = RoyalHeadSize * (head < 1f ? 0.7f : Mathf.Lerp(0.7f, 1.3f, (t - RoyalTravelRatio) / (1f - RoyalTravelRatio)));
+            shot.Head.transform.localPosition = b;
+            shot.Head.transform.localScale = new Vector3(size, size, 1f);
+            shot.Head.color = new Color(1f, 0.95f, 0.8f, head < 1f ? 1f : 1f - t);
+        }
+
+        // 불꽃은 총구 쪽이 가장 밝고 끝으로 갈수록 옅으며, 처음에 빠르게 뻗은 뒤 가늘어지며 사라짐 (회전 없음)
+        static void TickRoyalMuzzle(RoyalMuzzle muzzle)
+        {
+            float t = (Time.time - muzzle.BornAt) / RoyalMuzzleSeconds;
+            bool visible = t >= 0f && t < 1f;
+            muzzle.Glow.enabled = muzzle.Flame.enabled = visible;
+            if (visible == false)
+            {
+                return;
+            }
+
+            float glowSize = RoyalMuzzleGlowSize * Mathf.Lerp(0.8f, 1.1f, t);
+            muzzle.Glow.transform.localPosition = muzzle.Position;
+            muzzle.Glow.transform.localScale = new Vector3(glowSize, glowSize, 1f);
+            muzzle.Glow.color = new Color(1f, 0.3f, 0.32f, 0.75f * (1f - t));
+
+            // Streak은 +x 끝이 밝으므로 불꽃 끝에서 총구 쪽으로 늘여 총구가 가장 밝게 함
+            float length = RoyalFlameLength * Mathf.Lerp(0.6f, 1f, Mathf.Min(1f, t / 0.3f));
+            Vector2 tip = muzzle.Position + muzzle.Direction * length;
+            Stretch(muzzle.Flame, tip, muzzle.Position, RoyalFlameThickness * (1f - 0.6f * t));
+            muzzle.Flame.color = new Color(1f, 0.92f, 0.65f, 1f - t * t);
         }
 
         // 템페스트 한 발의 첫 번개를 총구에서 첫 적까지 그리고, 그 적에 회전 고리를 띄움
@@ -609,6 +756,8 @@ namespace PokerDefense.UI
             foreach (var blast in blasts) TickBlast(blast);
             foreach (var bolt in bolts) TickBolt(bolt);
             foreach (var wheel in wheels) TickWheel(wheel);
+            foreach (var shot in royalShots) TickRoyalShot(shot);
+            foreach (var muzzle in royalMuzzles) TickRoyalMuzzle(muzzle);
             for (int i = 0; i < tracers.Length; i++)
             {
                 TickTracer(tracers[i]);
@@ -645,6 +794,16 @@ namespace PokerDefense.UI
             {
                 wheel.BornAt = float.NegativeInfinity;
                 wheel.Renderer.enabled = false;
+            }
+            foreach (var shot in royalShots)
+            {
+                shot.BornAt = float.NegativeInfinity;
+                shot.Glow.enabled = shot.Core.enabled = shot.Head.enabled = false;
+            }
+            foreach (var muzzle in royalMuzzles)
+            {
+                muzzle.BornAt = float.NegativeInfinity;
+                muzzle.Glow.enabled = muzzle.Flame.enabled = false;
             }
             foreach (Tracer tracer in tracers)
             {
@@ -776,7 +935,11 @@ namespace PokerDefense.UI
 
         static int OrderFor(AimDirection direction, int offset)
         {
-            return (direction == AimDirection.Up ? FrontOrder - BackOrderOffset : FrontOrder) + offset;
+            if (direction == AimDirection.Up)
+            {
+                return Mathf.Min(FrontOrder - BackOrderOffset + offset, BackOrderMax);
+            }
+            return FrontOrder + offset;
         }
 
         // 연출 시작점으로 쓸 첫 번째 총구 위치 (왼쪽은 오른쪽 총구의 x를 뒤집어 씀)

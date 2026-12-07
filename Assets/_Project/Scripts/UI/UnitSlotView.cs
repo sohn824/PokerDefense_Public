@@ -48,6 +48,9 @@ namespace PokerDefense.UI
         const float MuzzleSeconds = 0.06f;
         const float MuzzleScale = 0.40f;
 
+        // 공용 총구 화염을 그리지 않는 소버린의 id
+        const string RoyalId = "royal_straight_flush";
+
         // 머지·승급 Sweep 연출용 상수
         const float SweepSeconds = 0.9f;
         static readonly int SweepProgressId = Shader.PropertyToID("_SweepProgress");
@@ -508,7 +511,8 @@ namespace PokerDefense.UI
             UnitDefinition definition = current.Definition;
             Vector2[] muzzles = definition.MuzzlesFor(direction);
 
-            if (muzzles == null || muzzles.Length == 0)
+            // 소버린은 ShotEffects가 전용 총구 화염을 그리므로 공용 화염을 겹쳐 그리지 않음
+            if (muzzles == null || muzzles.Length == 0 || definition.Id == RoyalId)
             {
                 HideMuzzles();
                 return;
