@@ -103,6 +103,7 @@ namespace PokerDefense.UI
         // Beam 1개 (심·Glow·꼬리·총구 Flash 네 장으로 그림)
         sealed class Beam
         {
+            public bool RailGunner;
             public SpriteRenderer Core;
             public SpriteRenderer Glow;
             public SpriteRenderer Tail;
@@ -229,6 +230,7 @@ namespace PokerDefense.UI
             beam.End = target + delta.normalized * Mathf.Max(MinBeamOvershoot, source.PierceLength);
             beam.BornAt = Time.time;
             beam.Core.sprite = core;
+            beam.RailGunner = source.Id == "straight_flush";
 
             beam.Core.sortingOrder = OrderFor(direction, 0);
             beam.Glow.sortingOrder = OrderFor(direction, -1);
@@ -363,23 +365,24 @@ namespace PokerDefense.UI
             float width = 1f - fade * fade;
 
             Vector2 direction = (beam.Target - beam.From).normalized;
-            Vector2 coreEnd = beam.From + direction * Mathf.Min(reach, coreLength);
+            // 레일건은 적을 지난 구간까지 같은 심을 이어 관통선이 끊기지 않게 함
+            Vector2 coreEnd = beam.From + direction * (beam.RailGunner ? reach : Mathf.Min(reach, coreLength));
             Stretch(beam.Core, beam.From, coreEnd, BeamCoreThickness * width);
             beam.Core.color = new Color(1f, 1f, 1f, width);
             beam.Core.enabled = true;
 
-            Stretch(beam.Glow, beam.From, coreEnd, BeamGlowThickness * (0.6f + 0.4f * width));
-            Color glow = BeamGlowColor;
+            Stretch(beam.Glow, beam.From, coreEnd, (beam.RailGunner ? 0.22f : BeamGlowThickness) * (0.6f + 0.4f * width));
+            Color glow = beam.RailGunner ? new Color(0.15f, 0.85f, 1f, 0.4f) : BeamGlowColor;
             glow.a *= width;
             beam.Glow.color = glow;
             beam.Glow.enabled = true;
 
             // 적을 지난 꼬리 - 다 뻗었을 때 기준으로 끝 쪽이 투명해지는 Streak을 그림
-            bool tailVisible = reach > coreLength + 0.01f;
+            bool tailVisible = beam.RailGunner == false && reach > coreLength + 0.01f;
             if (tailVisible)
             {
                 Stretch(beam.Tail, beam.Target, beam.Target + direction * (reach - coreLength), BeamTailThickness * width);
-                Color tail = BeamTailColor;
+                Color tail = beam.RailGunner ? new Color(0.4f, 0.95f, 1f, 0.85f) : BeamTailColor;
                 tail.a *= width;
                 beam.Tail.color = tail;
             }
@@ -389,12 +392,12 @@ namespace PokerDefense.UI
             float flashT = age / FlashSeconds;
             if (flashT < 1f)
             {
-                float size = Mathf.Lerp(FlashStartSize, FlashEndSize, flashT);
+                float size = beam.RailGunner ? Mathf.Lerp(0.25f, 0.5f, flashT) : Mathf.Lerp(FlashStartSize, FlashEndSize, flashT);
                 Transform flash = beam.Flash.transform;
                 flash.localPosition = new Vector3(beam.From.x, beam.From.y, 0f);
                 flash.localRotation = Quaternion.identity;
                 flash.localScale = new Vector3(size / beam.Flash.sprite.bounds.size.x, size / beam.Flash.sprite.bounds.size.y, 1f);
-                Color color = FlashColor;
+                Color color = beam.RailGunner ? new Color(0.7f, 1f, 1f, 1f) : FlashColor;
                 color.a = 1f - flashT;
                 beam.Flash.color = color;
             }
