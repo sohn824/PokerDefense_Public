@@ -270,6 +270,13 @@ namespace PokerDefense.UI
         // 마지막으로 큰 폭발 흔들림을 준 시각 (ShakeBigSplashMinGap 간격 확인용)
         float lastBigSplashShakeAt = -1f;
 
+        // 템페스트 연쇄 번개 - 지금 잇고 있는 발의 시각·쏜 칸, 마지막으로 닿은 적 위치, 지금까지 이은 적 수
+        const string TempestId = "back_straight_flush";
+        float chainTime = -1f;
+        Vector2 chainOrigin;
+        Vector2 chainFrom;
+        int chainLinks;
+
         void Awake()
         {
             startButton.onClick.AddListener(controller.StartCombat);
@@ -453,6 +460,7 @@ namespace PokerDefense.UI
             lastPierceSeen = -1f;
             lastPelletSeen = -1f;
             lastSplashSeen = -1f;
+            chainLinks = 0;
 
             for (int i = 0; i < hitPool.Length; i++)
             {
@@ -590,13 +598,17 @@ namespace PokerDefense.UI
                         continue;
                     }
 
-                    Spawn(recent[i].Position, recent[i].Source);
+                    bool tempest = recent[i].Source != null && recent[i].Source.Id == TempestId;
+                    float hitDelay = tempest ? SpawnTempestChain(recent[i]) : 0f;
+
+                    Spawn(recent[i].Position, recent[i].Source, hitDelay);
                     if (recent[i].Source != null && recent[i].Source.StraightPierce)
                         shotEffects.SpawnSniperImpact(recent[i].Position);
                     anyNewHit = true;
 
                     // 범위 공격은 맞은 적마다가 아니라 한 발에 한 번 착탄 지점으로 Tracer를 그림 (SpawnSplash)
-                    if (recent[i].Source != null && recent[i].Source.Pattern != AttackPattern.Splash
+                    // 템페스트는 Tracer 대신 연쇄 번개를 그림
+                    if (tempest == false && recent[i].Source != null && recent[i].Source.Pattern != AttackPattern.Splash
                         && recent[i].Source.Pattern != AttackPattern.Shotgun)
                     {
                         shotEffects.SpawnTracer(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Position);
@@ -847,8 +859,32 @@ namespace PokerDefense.UI
             }
         }
 
-        // 타격 이펙트 하나를 풀에서 꺼내 맞은 위치에 띄움
-        void Spawn(Vector2 position, UnitDefinition source)
+        // 템페스트 타격 하나를 연쇄 번개로 이음 (돌려주는 값은 그 적에 번개가 닿기까지의 시간)
+        // 한 발에 맞은 적은 같은 시각·같은 칸으로 첫 적부터 차례로 기록되므로 앞 적에서 다음 적으로 이음
+        float SpawnTempestChain(CombatContext.HitEvent hit)
+        {
+            bool sameShot = chainLinks > 0 && hit.Time == chainTime && hit.Origin == chainOrigin;
+            float delay = 0f;
+            if (sameShot)
+            {
+                shotEffects.SpawnLightningLink(chainFrom, hit.Position, chainLinks);
+                delay = chainLinks * ShotEffects.BoltChainDelay;
+                chainLinks++;
+            }
+            else
+            {
+                shotEffects.SpawnLightningShot(hit.Source, hit.Origin, hit.Direction, hit.Position);
+                chainTime = hit.Time;
+                chainOrigin = hit.Origin;
+                chainLinks = 1;
+            }
+
+            chainFrom = hit.Position;
+            return delay;
+        }
+
+        // 타격 이펙트 하나를 풀에서 꺼내 맞은 위치에 띄움 (delay초 뒤에 나타남)
+        void Spawn(Vector2 position, UnitDefinition source, float delay = 0f)
         {
             int index = hitCursor;
             hitCursor = (hitCursor + 1) % hitPool.Length;
@@ -867,7 +903,7 @@ namespace PokerDefense.UI
 
             // 범위 공격은 포탄이 착탄 지점에 닿는 순간 맞은 것으로 보이게 늦춤
             bool shell = source != null && source.Pattern == AttackPattern.Splash;
-            hitBornAt[index] = Time.time + (shell ? ShotEffects.ShellTravelSeconds : 0f);
+            hitBornAt[index] = Time.time + delay + (shell ? ShotEffects.ShellTravelSeconds : 0f);
         }
 
         void SyncEnemies()

@@ -11,6 +11,8 @@ namespace PokerDefense.UI
      * Beam - 관통 공격이 총구에서 뻗어 나가 적을 지나 관통 길이만큼 이어지는 광선
      * Flash - 광선이 시작되는 총구에 잠깐 뜨는 빛 덩어리
      * Blast - 범위 공격 착탄 지점의 섬광·충격파 링·파편 (폭발 그림은 CombatScreen이 따로 그림)
+     * Bolt - 템페스트가 총구에서 첫 적, 다음 적으로 차례로 튀게 그리는 연쇄 번개
+     * Wheel - 템페스트 번개가 처음 닿은 적에 잠깐 도는 눈금 다섯 개짜리 고리 (A-2-3-4-5 바퀴)
      *
      * 유닛 스프라이트가 4방향뿐이라 총과 탄의 각도가 최대 45도 어긋남
      * 탄이 날아가는 움직임과 총구 Flash로 시선을 끌어 어긋남이 덜 보이게 함
@@ -49,6 +51,24 @@ namespace PokerDefense.UI
         const int BlastPoolSize = 12;
         const int BlastSparkCount = 8;
 
+        // 연쇄 번개 - 한 줄기를 꺾인 마디 BoltSegments개로 그리고 마디마다 넓은 번짐과 가는 심을 겹침
+        const int BoltPoolSize = 16;
+        const int BoltSegments = 6;
+        const float BoltSeconds = 0.18f;
+
+        // 다음 적으로 튀는 번개가 앞 번개보다 늦게 뜨는 시간
+        public const float BoltChainDelay = 0.035f;
+
+        // 꺾인 모양을 다시 뽑는 간격 (번개가 지직거리게 함)
+        const float BoltFlickerSeconds = 0.035f;
+        static readonly Color BoltGlowColor = new Color(0.45f, 0.75f, 1f, 0.6f);
+        static readonly Color BoltCoreColor = new Color(0.92f, 0.97f, 1f, 1f);
+
+        // 첫 적에 뜨는 회전 고리 크기(월드 단위)와 시간
+        const int WheelPoolSize = 8;
+        const float WheelSeconds = 0.24f;
+        const float WheelSize = 0.85f;
+
         // Beam - 뻗어 나가는 시간과 전체 시간
         const float BeamExtendSeconds = 0.05f;
         const float BeamSeconds = 0.22f;
@@ -81,6 +101,8 @@ namespace PokerDefense.UI
         readonly Sprite dotSprite;
         readonly Sprite impactSprite;
         readonly Sprite ringSprite;
+        readonly Sprite segmentSprite;
+        readonly Sprite wheelSprite;
 
         readonly Tracer[] tracers = new Tracer[TracerPoolSize];
         int tracerCursor;
@@ -92,6 +114,30 @@ namespace PokerDefense.UI
         static readonly TracerStyle SniperTracer = new TracerStyle(0.10f, 0.09f, new Color(1f, 0.93f, 0.76f, 1f));
         readonly Blast[] blasts = new Blast[BlastPoolSize];
         int blastCursor;
+        readonly Bolt[] bolts = new Bolt[BoltPoolSize];
+        int boltCursor;
+        readonly Wheel[] wheels = new Wheel[WheelPoolSize];
+        int wheelCursor;
+
+        // 번개 한 줄기 (마디마다 번짐 하나와 심 하나)
+        sealed class Bolt
+        {
+            public SpriteRenderer[] Glows;
+            public SpriteRenderer[] Cores;
+            public Vector2 From;
+            public Vector2 To;
+            public int Seed;
+            public float BornAt = float.NegativeInfinity;
+        }
+
+        // 첫 적에 뜨는 회전 고리 1개
+        sealed class Wheel
+        {
+            public SpriteRenderer Renderer;
+            public Vector2 Position;
+            public float Angle;
+            public float BornAt = float.NegativeInfinity;
+        }
 
         // 범위 폭발 한 번의 빛 레이어 (중심 섬광·충격파 링·흩어지는 파편)
         sealed class Blast
@@ -171,6 +217,21 @@ namespace PokerDefense.UI
                 return Mathf.Exp(-d * d);
             });
 
+            // 번개 마디는 길이 방향으로 끝을 흐리지 않아야 이어 붙였을 때 마디 사이가 끊겨 보이지 않음
+            segmentSprite = MakeSprite(8, 32, (x, y) => Across(y));
+
+            // 가는 고리에 72도 간격의 바깥 눈금 다섯 개
+            wheelSprite = MakeSprite(128, 128, (x, y) =>
+            {
+                float dx = (x - 0.5f) * 2f, dy = (y - 0.5f) * 2f;
+                float radius = Mathf.Sqrt(dx * dx + dy * dy);
+                float d = (radius - 0.62f) / 0.05f;
+                float ring = Mathf.Exp(-d * d);
+                float angle = Mathf.Repeat(Mathf.Atan2(dy, dx) * Mathf.Rad2Deg, 72f) - 36f;
+                float tick = radius > 0.62f && radius < 0.95f ? Mathf.Exp(-(angle * angle) / 18f) : 0f;
+                return Mathf.Max(ring, tick);
+            });
+
             for (int i = 0; i < tracers.Length; i++)
             {
                 tracers[i] = new Tracer { Renderer = MakeRenderer("Tracer", parent, streakSprite, additive) };
@@ -218,6 +279,128 @@ namespace PokerDefense.UI
                 }
                 blasts[i] = blast;
             }
+            for (int i = 0; i < bolts.Length; i++)
+            {
+                var bolt = new Bolt { Glows = new SpriteRenderer[BoltSegments], Cores = new SpriteRenderer[BoltSegments] };
+                for (int j = 0; j < BoltSegments; j++)
+                {
+                    bolt.Glows[j] = MakeRenderer("BoltGlow", parent, segmentSprite, additive);
+                    bolt.Cores[j] = MakeRenderer("BoltCore", parent, segmentSprite, additive);
+                }
+                bolts[i] = bolt;
+            }
+            for (int i = 0; i < wheels.Length; i++)
+            {
+                wheels[i] = new Wheel { Renderer = MakeRenderer("TempestWheel", parent, wheelSprite, additive) };
+                wheels[i].Renderer.sortingOrder = FrontOrder + 1;
+            }
+        }
+
+        // 템페스트 한 발의 첫 번개를 총구에서 첫 적까지 그리고, 그 적에 회전 고리를 띄움
+        public void SpawnLightningShot(UnitDefinition source, Vector2 origin, AimDirection direction, Vector2 target)
+        {
+            SpawnBolt(origin + MuzzleOffsetOf(source, direction), target, 0f, OrderFor(direction, 0));
+
+            var wheel = wheels[wheelCursor];
+            wheelCursor = (wheelCursor + 1) % wheels.Length;
+            wheel.Position = target;
+            wheel.Angle = Random.Range(0f, 72f);
+            wheel.BornAt = Time.time;
+            TickWheel(wheel);
+        }
+
+        // 같은 발에서 link번째 적으로 튀는 번개를 앞 적에서 이어 그림 (link는 1부터)
+        public void SpawnLightningLink(Vector2 from, Vector2 to, int link)
+        {
+            SpawnBolt(from, to, link * BoltChainDelay, FrontOrder + 1);
+        }
+
+        void SpawnBolt(Vector2 from, Vector2 to, float delay, int order)
+        {
+            var bolt = bolts[boltCursor];
+            boltCursor = (boltCursor + 1) % bolts.Length;
+            bolt.From = from;
+            bolt.To = to;
+            bolt.Seed = Random.Range(0, 10000);
+            bolt.BornAt = Time.time + delay;
+            for (int j = 0; j < BoltSegments; j++)
+            {
+                bolt.Glows[j].sortingOrder = order;
+                bolt.Cores[j].sortingOrder = order + 1;
+            }
+            TickBolt(bolt);
+        }
+
+        // 처음엔 밝게 번쩍이고 이후 옅어짐, 꺾인 모양은 BoltFlickerSeconds마다 새로 뽑음
+        static void TickBolt(Bolt bolt)
+        {
+            float age = Time.time - bolt.BornAt;
+            float t = age / BoltSeconds;
+            bool visible = t >= 0f && t < 1f;
+            if (visible == false)
+            {
+                for (int j = 0; j < BoltSegments; j++) bolt.Glows[j].enabled = bolt.Cores[j].enabled = false;
+                return;
+            }
+
+            Vector2 delta = bolt.To - bolt.From;
+            float length = delta.magnitude;
+            Vector2 side = length > 0.0001f ? new Vector2(-delta.y, delta.x) / length : Vector2.zero;
+            float amplitude = Mathf.Min(0.35f, length * 0.12f);
+            int step = Mathf.FloorToInt(age / BoltFlickerSeconds);
+            float alpha = t < 0.15f ? 1f : (1f - t) / 0.85f;
+            float glowWidth = 0.26f * (1f - 0.4f * t);
+            float coreWidth = 0.06f;
+
+            Vector2 previous = bolt.From;
+            for (int j = 0; j < BoltSegments; j++)
+            {
+                int k = j + 1;
+                Vector2 next = Vector2.Lerp(bolt.From, bolt.To, (float)k / BoltSegments);
+                if (k < BoltSegments)
+                {
+                    float jitter = Hash(bolt.Seed, step, k) * 2f - 1f;
+                    next += side * jitter * amplitude * Mathf.Sin(Mathf.PI * k / BoltSegments);
+                }
+
+                // 마디 사이가 벌어지지 않게 양 끝을 조금씩 늘림
+                Vector2 along = (next - previous).normalized;
+                Stretch(bolt.Glows[j], previous - along * glowWidth * 0.3f, next + along * glowWidth * 0.3f, glowWidth);
+                Stretch(bolt.Cores[j], previous - along * coreWidth * 0.5f, next + along * coreWidth * 0.5f, coreWidth);
+
+                Color glow = BoltGlowColor;
+                glow.a *= alpha;
+                bolt.Glows[j].color = glow;
+                Color core = BoltCoreColor;
+                core.a *= alpha;
+                bolt.Cores[j].color = core;
+                bolt.Glows[j].enabled = bolt.Cores[j].enabled = true;
+                previous = next;
+            }
+        }
+
+        // 고리는 살짝 커지며 반대 방향으로 돌다가 옅어짐
+        static void TickWheel(Wheel wheel)
+        {
+            float t = (Time.time - wheel.BornAt) / WheelSeconds;
+            bool visible = t >= 0f && t < 1f;
+            wheel.Renderer.enabled = visible;
+            if (visible == false)
+            {
+                return;
+            }
+
+            float size = WheelSize * Mathf.Lerp(0.6f, 1f, 1f - (1f - t) * (1f - t));
+            wheel.Renderer.transform.localPosition = wheel.Position;
+            wheel.Renderer.transform.localRotation = Quaternion.Euler(0f, 0f, wheel.Angle - 200f * t);
+            wheel.Renderer.transform.localScale = new Vector3(size, size, 1f);
+            wheel.Renderer.color = new Color(0.75f, 0.9f, 1f, 1f - t);
+        }
+
+        // seed·step·k마다 고정된 0~1 값 (같은 step 동안은 번개 모양이 그대로 유지됨)
+        static float Hash(int seed, int step, int k)
+        {
+            return Mathf.Repeat(Mathf.Sin(seed * 12.9898f + step * 78.233f + k * 37.719f) * 43758.5453f, 1f);
         }
 
         // 범위 폭발의 빛 레이어를 delay초 뒤에 띄움 (링은 공격 반경까지 퍼져 피해 범위를 보여줌)
@@ -424,6 +607,8 @@ namespace PokerDefense.UI
         {
             foreach (var impact in impacts) TickImpact(impact);
             foreach (var blast in blasts) TickBlast(blast);
+            foreach (var bolt in bolts) TickBolt(bolt);
+            foreach (var wheel in wheels) TickWheel(wheel);
             for (int i = 0; i < tracers.Length; i++)
             {
                 TickTracer(tracers[i]);
@@ -450,6 +635,16 @@ namespace PokerDefense.UI
                 blast.Core.enabled = blast.Ring.enabled = false;
                 blast.Echo.enabled = blast.Cross.enabled = blast.CrossVertical.enabled = false;
                 foreach (var spark in blast.Sparks) spark.enabled = false;
+            }
+            foreach (var bolt in bolts)
+            {
+                bolt.BornAt = float.NegativeInfinity;
+                TickBolt(bolt);
+            }
+            foreach (var wheel in wheels)
+            {
+                wheel.BornAt = float.NegativeInfinity;
+                wheel.Renderer.enabled = false;
             }
             foreach (Tracer tracer in tracers)
             {
