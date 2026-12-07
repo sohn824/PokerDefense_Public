@@ -52,7 +52,7 @@ namespace PokerDefense.UI
 
         // 범위 폭발 충격파 링이 텍스처 반 폭에서 차지하는 반지름 비율
         const float BlastRingRadius = 0.86f;
-        const int BlastPoolSize = 12;
+        const int BlastPoolSize = 24;
         const int BlastSparkCount = 8;
 
         // 연쇄 번개 - 한 줄기를 꺾인 마디 BoltSegments개로 그리고 마디마다 넓은 번짐과 가는 심을 겹침
@@ -293,6 +293,7 @@ namespace PokerDefense.UI
         sealed class Blast
         {
             public bool Showdown;
+            public bool NoRing;
             public SpriteRenderer Echo;
             public SpriteRenderer Cross;
             public SpriteRenderer CrossVertical;
@@ -888,12 +889,14 @@ namespace PokerDefense.UI
         }
 
         // 범위 폭발의 빛 레이어를 delay초 뒤에 띄움 (링은 공격 반경까지 퍼져 피해 범위를 보여줌)
-        public void SpawnBlast(Vector2 position, float radius, float delay, float seconds, bool showdown = false)
+        // 피해 범위가 아닌 꾸밈 폭발은 ring을 꺼서 범위로 오해하지 않게 함
+        public void SpawnBlast(Vector2 position, float radius, float delay, float seconds, bool showdown = false, bool ring = true)
         {
             var blast = blasts[blastCursor];
             blastCursor = (blastCursor + 1) % blasts.Length;
             blast.Position = position;
             blast.Showdown = showdown;
+            blast.NoRing = ring == false;
             blast.Radius = radius;
             blast.Seconds = seconds;
             blast.Angle = Random.Range(0f, 360f);
@@ -940,8 +943,8 @@ namespace PokerDefense.UI
                 blast.Core.color = new Color(1f, 0.95f, 0.8f, 1f - coreT);
             }
 
-            blast.Ring.enabled = visible;
-            if (visible)
+            blast.Ring.enabled = visible && blast.NoRing == false;
+            if (blast.Ring.enabled)
             {
                 float ringRadius = blast.Radius * Mathf.Lerp(0.25f, 1f, spread);
                 float scale = ringRadius * 2f / BlastRingRadius;

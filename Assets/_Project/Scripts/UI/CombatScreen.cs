@@ -97,8 +97,8 @@ namespace PokerDefense.UI
         const float ShakePierceSeconds = 0.10f;
         const float ShakePierceMinGap = 0.3f;
 
-        // Splash 폭발 풀 크기
-        const int SplashPoolSize = 12;
+        // Splash 폭발 풀 크기 (커뮤니티는 한 발에 여섯 번 터지므로 넉넉히 둠)
+        const int SplashPoolSize = 24;
 
         // Splash 이펙트 연출 상수 (커지는 구간 비율, 시작 크기, 살짝 넘쳤다 돌아오는 크기)
         const float SplashGrowRatio = 0.2f;
@@ -282,6 +282,14 @@ namespace PokerDefense.UI
         const float RoyalImpactSize = 0.6f;
         float royalTime = -1f;
         Vector2 royalOrigin;
+
+        // 커뮤니티 연쇄 폭발 - 착탄 뒤 반경 안 다섯 곳이 플랍(세 곳)·턴·리버 차례로 작게 터짐
+        // 다섯 곳은 오각형 꼭짓점이고, 터지는 순서는 서로 떨어진 세 곳 다음 남은 두 곳
+        const string CommunityId = "community";
+        const float CommunityPointRatio = 0.55f;
+        const float CommunityBlastRatio = 0.4f;
+        static readonly int[] CommunityOrder = { 0, 2, 4, 1, 3 };
+        static readonly float[] CommunityDelays = { 0.06f, 0.06f, 0.06f, 0.15f, 0.24f };
 
         void Awake()
         {
@@ -833,16 +841,43 @@ namespace PokerDefense.UI
             float seconds = showdown ? 0.6f : SplashSecondsFor(splash.Radius);
             shotEffects.SpawnBlast(splash.Position, splash.Radius, delay, seconds, showdown);
 
+            Sprite sprite = splash.Source != null && splash.Source.SplashEffect != null
+                ? splash.Source.SplashEffect
+                : splashSprite;
+
             if (splash.Radius >= BigSplashRadius && Time.time - lastBigSplashShakeAt >= ShakeBigSplashMinGap)
             {
                 shake.Add(ShakeBigSplash, ShakeBigSplashSeconds);
                 lastBigSplashShakeAt = Time.time;
             }
 
-            Sprite sprite = splash.Source != null && splash.Source.SplashEffect != null
-                ? splash.Source.SplashEffect
-                : splashSprite;
+            SpawnFireball(sprite, splash.Position, splash.Radius, seconds, showdown, delay);
 
+            if (splash.Source != null && splash.Source.Id == CommunityId)
+            {
+                SpawnCommunityChain(sprite, splash.Position, splash.Radius, delay);
+            }
+        }
+
+        // 착탄 중심 둘레 다섯 곳에서 작은 폭발을 플랍·턴·리버 차례로 터뜨림 (보이는 연출만, 피해는 그대로)
+        void SpawnCommunityChain(Sprite sprite, Vector2 center, float radius, float delay)
+        {
+            float baseAngle = Random.Range(0f, 360f);
+            float small = radius * CommunityBlastRatio;
+            float seconds = SplashSecondsFor(small);
+            for (int k = 0; k < CommunityOrder.Length; k++)
+            {
+                float radians = (baseAngle + CommunityOrder[k] * 72f) * Mathf.Deg2Rad;
+                Vector2 position = center + new Vector2(Mathf.Cos(radians), Mathf.Sin(radians)) * radius * CommunityPointRatio;
+                float at = delay + CommunityDelays[k];
+                shotEffects.SpawnBlast(position, small, at, seconds, false, false);
+                SpawnFireball(sprite, position, small, seconds, false, at);
+            }
+        }
+
+        // 폭발 그림 하나를 풀에서 꺼내 delay초 뒤 position에 radius 크기로 터뜨림
+        void SpawnFireball(Sprite sprite, Vector2 position, float radius, float seconds, bool showdown, float delay)
+        {
             if (sprite == null)
             {
                 return;
@@ -853,14 +888,14 @@ namespace PokerDefense.UI
 
             SpriteRenderer sr = splashPool[index];
             sr.sprite = sprite;
-            sr.transform.localPosition = new Vector3(splash.Position.x, splash.Position.y, 0f);
+            sr.transform.localPosition = new Vector3(position.x, position.y, 0f);
 
             // 같은 그림이 같은 모양으로 반복되지 않게 매번 돌리고 뒤집음
             sr.transform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
             sr.flipX = Random.value < 0.5f;
 
             Vector2 spriteSize = sprite.bounds.size;
-            float fullScale = splash.Radius * 2f * SplashFireballRatio / spriteSize.x;
+            float fullScale = radius * 2f * SplashFireballRatio / spriteSize.x;
             splashFullScale[index] = fullScale;
             splashSeconds[index] = seconds;
             splashShowdown[index] = showdown;
