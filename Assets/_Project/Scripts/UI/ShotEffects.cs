@@ -10,6 +10,7 @@ namespace PokerDefense.UI
      * Tracer - 연사·강타·다중·범위 공격의 탄이 총구에서 적까지 빠르게 날아가는 빛 줄기
      * Beam - 관통 공격이 총구에서 뻗어 나가 적을 지나 관통 길이만큼 이어지는 광선
      * Flash - 광선이 시작되는 총구에 잠깐 뜨는 빛 덩어리
+     * Blast - 범위 공격 착탄 지점의 섬광·충격파 링·파편 (폭발 그림은 CombatScreen이 따로 그림)
      *
      * 유닛 스프라이트가 4방향뿐이라 총과 탄의 각도가 최대 45도 어긋남
      * 탄이 날아가는 움직임과 총구 Flash로 시선을 끌어 어긋남이 덜 보이게 함
@@ -39,6 +40,14 @@ namespace PokerDefense.UI
 
         // Tracer 머리가 적에 닿기까지 걸리는 비율 (나머지 시간은 꼬리가 따라와 사라짐)
         const float TracerTravelRatio = 0.4f;
+
+        // 범위 공격 포탄 머리가 착탄 지점에 닿기까지 걸리는 시간 (폭발을 이만큼 늦게 터뜨림)
+        public static float ShellTravelSeconds => ShellTracer.Seconds * TracerTravelRatio;
+
+        // 범위 폭발 충격파 링이 텍스처 반 폭에서 차지하는 반지름 비율
+        const float BlastRingRadius = 0.86f;
+        const int BlastPoolSize = 12;
+        const int BlastSparkCount = 8;
 
         // Beam - 뻗어 나가는 시간과 전체 시간
         const float BeamExtendSeconds = 0.05f;
@@ -71,6 +80,7 @@ namespace PokerDefense.UI
         readonly Sprite streakSprite;
         readonly Sprite dotSprite;
         readonly Sprite impactSprite;
+        readonly Sprite ringSprite;
 
         readonly Tracer[] tracers = new Tracer[TracerPoolSize];
         int tracerCursor;
@@ -80,6 +90,25 @@ namespace PokerDefense.UI
         readonly Impact[] impacts = new Impact[32];
         int impactCursor;
         static readonly TracerStyle SniperTracer = new TracerStyle(0.10f, 0.09f, new Color(1f, 0.93f, 0.76f, 1f));
+        readonly Blast[] blasts = new Blast[BlastPoolSize];
+        int blastCursor;
+
+        // 범위 폭발 한 번의 빛 레이어 (중심 섬광·충격파 링·흩어지는 파편)
+        sealed class Blast
+        {
+            public bool Showdown;
+            public SpriteRenderer Echo;
+            public SpriteRenderer Cross;
+            public SpriteRenderer CrossVertical;
+            public SpriteRenderer Core;
+            public SpriteRenderer Ring;
+            public SpriteRenderer[] Sparks;
+            public Vector2 Position;
+            public float Radius;
+            public float Seconds;
+            public float Angle;
+            public float BornAt = float.NegativeInfinity;
+        }
 
         sealed class Impact
         {
@@ -135,6 +164,13 @@ namespace PokerDefense.UI
                 return Mathf.Clamp01((edge - radius) * 35f);
             });
 
+            ringSprite = MakeSprite(128, 128, (x, y) =>
+            {
+                float radius = new Vector2(x - 0.5f, y - 0.5f).magnitude * 2f;
+                float d = (radius - BlastRingRadius) / 0.07f;
+                return Mathf.Exp(-d * d);
+            });
+
             for (int i = 0; i < tracers.Length; i++)
             {
                 tracers[i] = new Tracer { Renderer = MakeRenderer("Tracer", parent, streakSprite, additive) };
@@ -159,6 +195,109 @@ namespace PokerDefense.UI
                 var impact = new Impact { Core = MakeRenderer("SniperImpactCore", parent, impactSprite, additive), Sparks = new SpriteRenderer[6] };
                 for (int j = 0; j < impact.Sparks.Length; j++) impact.Sparks[j] = MakeRenderer("SniperImpactSpark", parent, streakSprite, additive);
                 impacts[i] = impact;
+            }
+            for (int i = 0; i < blasts.Length; i++)
+            {
+                var blast = new Blast
+                {
+                    Core = MakeRenderer("BlastCore", parent, dotSprite, additive),
+                    Ring = MakeRenderer("BlastRing", parent, ringSprite, additive),
+                    Echo = MakeRenderer("BlastEcho", parent, ringSprite, additive),
+                    Cross = MakeRenderer("BlastCross", parent, glowSprite, additive),
+                    CrossVertical = MakeRenderer("BlastCrossVertical", parent, glowSprite, additive),
+                    Sparks = new SpriteRenderer[BlastSparkCount],
+                };
+                blast.Core.sortingOrder = FrontOrder + 2;
+                blast.Ring.sortingOrder = FrontOrder + 1;
+                blast.Echo.sortingOrder = FrontOrder + 1;
+                blast.Cross.sortingOrder = blast.CrossVertical.sortingOrder = FrontOrder + 2;
+                for (int j = 0; j < blast.Sparks.Length; j++)
+                {
+                    blast.Sparks[j] = MakeRenderer("BlastSpark", parent, streakSprite, additive);
+                    blast.Sparks[j].sortingOrder = FrontOrder + 1;
+                }
+                blasts[i] = blast;
+            }
+        }
+
+        // 범위 폭발의 빛 레이어를 delay초 뒤에 띄움 (링은 공격 반경까지 퍼져 피해 범위를 보여줌)
+        public void SpawnBlast(Vector2 position, float radius, float delay, float seconds, bool showdown = false)
+        {
+            var blast = blasts[blastCursor];
+            blastCursor = (blastCursor + 1) % blasts.Length;
+            blast.Position = position;
+            blast.Showdown = showdown;
+            blast.Radius = radius;
+            blast.Seconds = seconds;
+            blast.Angle = Random.Range(0f, 360f);
+            blast.BornAt = Time.time + delay;
+            TickBlast(blast);
+        }
+
+        // 섬광은 짧게 부풀며 사라지고, 링과 파편은 빠르게 퍼진 뒤 천천히 멈추며 옅어짐
+        static void TickBlast(Blast blast)
+        {
+            float t = (Time.time - blast.BornAt) / blast.Seconds;
+            bool visible = t >= 0f && t < 1f;
+            float spread = 1f - (1f - Mathf.Clamp01(t)) * (1f - Mathf.Clamp01(t)) * (1f - Mathf.Clamp01(t));
+
+            // 쇼다운은 보라색 이중 충격파와 금빛 십자 섬광을 남김
+            blast.Echo.enabled = visible && blast.Showdown && t > 0.12f;
+            blast.Cross.enabled = visible && blast.Showdown && t < 0.5f;
+            blast.CrossVertical.enabled = blast.Cross.enabled;
+            if (blast.Echo.enabled)
+            {
+                float echoT = Mathf.Clamp01((t - 0.12f) / 0.88f);
+                float size = blast.Radius * 2f / BlastRingRadius * Mathf.Lerp(0.15f, 0.82f, 1f - Mathf.Pow(1f - echoT, 3f));
+                blast.Echo.transform.localPosition = blast.Position;
+                blast.Echo.transform.localScale = new Vector3(size, size, 1f);
+                blast.Echo.color = new Color(0.75f, 0.25f, 1f, 0.9f * (1f - echoT));
+            }
+            if (blast.Cross.enabled)
+            {
+                Stretch(blast.Cross, blast.Position - Vector2.right * blast.Radius, blast.Position + Vector2.right * blast.Radius,
+                    blast.Radius * 0.22f * (1f - t * 2f));
+                blast.Cross.color = new Color(1f, 0.9f, 0.5f, 1f - t * 2f);
+                Stretch(blast.CrossVertical, blast.Position - Vector2.up * blast.Radius * 0.65f,
+                    blast.Position + Vector2.up * blast.Radius * 0.65f, blast.Radius * 0.12f * (1f - t * 2f));
+                blast.CrossVertical.color = blast.Cross.color;
+            }
+
+            float coreT = t / 0.35f;
+            blast.Core.enabled = visible && coreT < 1f;
+            if (blast.Core.enabled)
+            {
+                float size = blast.Radius * Mathf.Lerp(1.3f, 1.9f, coreT);
+                blast.Core.transform.localPosition = blast.Position;
+                blast.Core.transform.localScale = new Vector3(size, size, 1f);
+                blast.Core.color = new Color(1f, 0.95f, 0.8f, 1f - coreT);
+            }
+
+            blast.Ring.enabled = visible;
+            if (visible)
+            {
+                float ringRadius = blast.Radius * Mathf.Lerp(0.25f, 1f, spread);
+                float scale = ringRadius * 2f / BlastRingRadius;
+                blast.Ring.transform.localPosition = blast.Position;
+                blast.Ring.transform.localScale = new Vector3(scale, scale, 1f);
+                blast.Ring.color = new Color(1f, 0.72f, 0.38f, 0.9f * (1f - t));
+                if (blast.Showdown) blast.Ring.color = new Color(0.6f, 0.32f, 1f, 1f - t);
+            }
+
+            for (int i = 0; i < blast.Sparks.Length; i++)
+            {
+                var spark = blast.Sparks[i];
+                spark.enabled = visible;
+                if (visible == false) continue;
+                float angle = (blast.Angle + i * (360f / blast.Sparks.Length) + (i % 2) * 17f) * Mathf.Deg2Rad;
+                var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                float reach = (i % 2 == 0 ? 1.25f : 0.95f) * blast.Radius;
+                var head = blast.Position + direction * reach * Mathf.Lerp(0.15f, 1f, spread);
+                float length = reach * (0.32f - 0.2f * t);
+                Stretch(spark, head - direction * length, head, 0.1f * Mathf.Sqrt(blast.Radius) * (1f - t));
+                if (blast.Showdown)
+                    Stretch(spark, head - direction * length * 1.5f, head, 0.23f * Mathf.Sqrt(blast.Radius) * (1f - t));
+                spark.color = new Color(1f, 0.8f + 0.15f * (1f - t), 0.45f, 1f - t);
             }
         }
 
@@ -284,6 +423,7 @@ namespace PokerDefense.UI
         public void Tick()
         {
             foreach (var impact in impacts) TickImpact(impact);
+            foreach (var blast in blasts) TickBlast(blast);
             for (int i = 0; i < tracers.Length; i++)
             {
                 TickTracer(tracers[i]);
@@ -303,6 +443,13 @@ namespace PokerDefense.UI
                 impact.BornAt = float.NegativeInfinity;
                 impact.Core.enabled = false;
                 foreach (var spark in impact.Sparks) spark.enabled = false;
+            }
+            foreach (var blast in blasts)
+            {
+                blast.BornAt = float.NegativeInfinity;
+                blast.Core.enabled = blast.Ring.enabled = false;
+                blast.Echo.enabled = blast.Cross.enabled = blast.CrossVertical.enabled = false;
+                foreach (var spark in blast.Sparks) spark.enabled = false;
             }
             foreach (Tracer tracer in tracers)
             {

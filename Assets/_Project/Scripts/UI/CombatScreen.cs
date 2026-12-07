@@ -99,11 +99,20 @@ namespace PokerDefense.UI
 
         // Splash 폭발 풀 크기
         const int SplashPoolSize = 12;
-        const float SplashSeconds = 0.20f;
 
-        // Splash 이펙트 연출 상수
-        const float SplashGrowRatio = 0.25f;
-        const float SplashStartScale = 0.6f;
+        // Splash 이펙트 연출 상수 (커지는 구간 비율, 시작 크기, 살짝 넘쳤다 돌아오는 크기)
+        const float SplashGrowRatio = 0.2f;
+        const float SplashStartScale = 0.55f;
+        const float SplashOvershoot = 1.08f;
+
+        // 폭발 그림 지름을 공격 지름보다 조금 작게 그림 (정확한 범위는 충격파 링이 보여줌)
+        const float SplashFireballRatio = 0.9f;
+
+        // 반경이 이보다 큰 폭발은 화면을 약하게 흔듦 (빠른 연사에도 쉬지 않고 흔들리지 않게 최소 간격을 둠)
+        const float BigSplashRadius = 2f;
+        const float ShakeBigSplash = 0.05f;
+        const float ShakeBigSplashSeconds = 0.18f;
+        const float ShakeBigSplashMinGap = 0.3f;
 
         const float BarWidth = 0.5f;
         const float BarHeight = 0.07f;
@@ -223,8 +232,10 @@ namespace PokerDefense.UI
         SpriteRenderer[] splashPool;
         float[] splashBornAt;
 
-        // Splash 이펙트의 최대 scale
+        // Splash 이펙트의 최대 scale과 지속 시간
         float[] splashFullScale;
+        float[] splashSeconds;
+        bool[] splashShowdown;
         int splashCursor;
 
         float lastHitSeen;
@@ -255,6 +266,9 @@ namespace PokerDefense.UI
 
         // 마지막으로 직선 관통 흔들림을 준 시각 (ShakePierceMinGap 간격 확인용)
         float lastPierceShakeAt = -1f;
+
+        // 마지막으로 큰 폭발 흔들림을 준 시각 (ShakeBigSplashMinGap 간격 확인용)
+        float lastBigSplashShakeAt = -1f;
 
         void Awake()
         {
@@ -384,6 +398,8 @@ namespace PokerDefense.UI
             splashPool = new SpriteRenderer[SplashPoolSize];
             splashBornAt = new float[SplashPoolSize];
             splashFullScale = new float[SplashPoolSize];
+            splashSeconds = new float[SplashPoolSize];
+            splashShowdown = new bool[SplashPoolSize];
 
             for (int i = 0; i < SplashPoolSize; i++)
             {
@@ -393,6 +409,10 @@ namespace PokerDefense.UI
                 SpriteRenderer spriteRenderer = gameObject.AddComponent<SpriteRenderer>();
                 spriteRenderer.sortingOrder = 9;
                 spriteRenderer.enabled = false;
+                if (additiveMaterial != null)
+                {
+                    spriteRenderer.sharedMaterial = additiveMaterial;
+                }
 
                 splashPool[i] = spriteRenderer;
                 splashBornAt[i] = float.NegativeInfinity;
@@ -620,6 +640,12 @@ namespace PokerDefense.UI
 
                 float age = Time.time - hitBornAt[i];
 
+                // 범위 공격 타격은 포탄이 닿을 때까지 크기 0으로 기다림
+                if (age < 0f)
+                {
+                    continue;
+                }
+
                 if (age >= HitSeconds)
                 {
                     hitPool[i].enabled = false;
@@ -694,8 +720,8 @@ namespace PokerDefense.UI
                 lastSplashSeen = combat.ElapsedTime;
             }
 
-            // Splash 이펙트는 처음 SplashGrowRatio 구간에서 실제 공격 반경까지 커지고
-            // 그 뒤로는 크기를 유지한 채 옅어짐
+            // Splash 이펙트는 처음 SplashGrowRatio 구간에서 조금 넘치게 커졌다가 원래 크기로 돌아오고
+            // 흰빛에서 주황, 어두운 빨강으로 식으며 옅어짐
             for (int i = 0; i < splashPool.Length; i++)
             {
                 if (splashPool[i].enabled == false)
@@ -705,23 +731,52 @@ namespace PokerDefense.UI
 
                 float age = Time.time - splashBornAt[i];
 
-                if (age >= SplashSeconds)
+                // 포탄이 닿을 때까지 투명하게 기다림
+                if (age < 0f)
+                {
+                    continue;
+                }
+
+                if (age >= splashSeconds[i])
                 {
                     splashPool[i].enabled = false;
                     continue;
                 }
 
-                float t = age / SplashSeconds;
-                float growth = Mathf.Min(1f, t / SplashGrowRatio);
-                float ratio = SplashStartScale + (1f - SplashStartScale) * growth;
+                float t = age / splashSeconds[i];
+                float ratio;
+                if (t < SplashGrowRatio)
+                {
+                    float grow = 1f - (1f - t / SplashGrowRatio) * (1f - t / SplashGrowRatio);
+                    ratio = Mathf.Lerp(SplashStartScale, SplashOvershoot, grow);
+                }
+                else
+                {
+                    ratio = Mathf.Lerp(SplashOvershoot, 1f, Mathf.Min(1f, (t - SplashGrowRatio) / 0.25f));
+                }
                 float scale = splashFullScale[i] * ratio;
 
                 splashPool[i].transform.localScale = new Vector3(scale, scale, 1f);
 
-                Color c = splashPool[i].color;
-                c.a = 1f - t * t;
+                Color c = t < 0.4f
+                    ? Color.Lerp(new Color(1f, 1f, 0.85f), new Color(1f, 0.6f, 0.3f), t / 0.4f)
+                    : Color.Lerp(new Color(1f, 0.6f, 0.3f), new Color(0.75f, 0.22f, 0.12f), (t - 0.4f) / 0.6f);
+
+                // 뒤쪽은 충격파 링·파편이 맡으므로 폭발 그림은 빨리 사라지게 함
+                c.a = (1f - t) * (1f - t);
+                if (splashShowdown[i])
+                {
+                    c = Color.Lerp(new Color(1f, 0.95f, 0.8f), new Color(0.8f, 0.3f, 0.65f), t);
+                    c.a = Mathf.Pow(1f - t, 1.4f);
+                }
                 splashPool[i].color = c;
             }
+        }
+
+        // 폭발 연출 시간 (반경이 클수록 길게 남김)
+        static float SplashSecondsFor(float radius)
+        {
+            return Mathf.Clamp(0.16f + 0.08f * radius, 0.2f, 0.36f);
         }
 
         // 착탄 지점에 splashRadius 크기의 폭발이 나타나도록 함
@@ -730,6 +785,18 @@ namespace PokerDefense.UI
         {
             // 폭발 이펙트가 없어도 포탄 Tracer는 그림
             shotEffects.SpawnTracer(splash.Source, splash.Origin, splash.Direction, splash.Position);
+
+            // 포탄이 닿는 순간에 섬광·충격파 링·파편이 터지도록 늦춤
+            float delay = ShotEffects.ShellTravelSeconds;
+            bool showdown = splash.Source != null && splash.Source.Id == "showdown";
+            float seconds = showdown ? 0.6f : SplashSecondsFor(splash.Radius);
+            shotEffects.SpawnBlast(splash.Position, splash.Radius, delay, seconds, showdown);
+
+            if (splash.Radius >= BigSplashRadius && Time.time - lastBigSplashShakeAt >= ShakeBigSplashMinGap)
+            {
+                shake.Add(ShakeBigSplash, ShakeBigSplashSeconds);
+                lastBigSplashShakeAt = Time.time;
+            }
 
             Sprite sprite = splash.Source != null && splash.Source.SplashEffect != null
                 ? splash.Source.SplashEffect
@@ -747,14 +814,20 @@ namespace PokerDefense.UI
             sr.sprite = sprite;
             sr.transform.localPosition = new Vector3(splash.Position.x, splash.Position.y, 0f);
 
+            // 같은 그림이 같은 모양으로 반복되지 않게 매번 돌리고 뒤집음
+            sr.transform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
+            sr.flipX = Random.value < 0.5f;
+
             Vector2 spriteSize = sprite.bounds.size;
-            float fullScale = splash.Radius * 2f / spriteSize.x;
+            float fullScale = splash.Radius * 2f * SplashFireballRatio / spriteSize.x;
             splashFullScale[index] = fullScale;
+            splashSeconds[index] = seconds;
+            splashShowdown[index] = showdown;
             sr.transform.localScale = new Vector3(fullScale * SplashStartScale, fullScale * SplashStartScale, 1f);
 
-            sr.color = Color.white;
+            sr.color = Color.clear;
             sr.enabled = true;
-            splashBornAt[index] = Time.time;
+            splashBornAt[index] = Time.time + delay;
         }
 
         // 공격 방식별 타격 이펙트 크기
@@ -791,7 +864,10 @@ namespace PokerDefense.UI
             hitScale[index] = HitScaleOf(source);
             sr.color = Color.white;
             sr.enabled = true;
-            hitBornAt[index] = Time.time;
+
+            // 범위 공격은 포탄이 착탄 지점에 닿는 순간 맞은 것으로 보이게 늦춤
+            bool shell = source != null && source.Pattern == AttackPattern.Splash;
+            hitBornAt[index] = Time.time + (shell ? ShotEffects.ShellTravelSeconds : 0f);
         }
 
         void SyncEnemies()
