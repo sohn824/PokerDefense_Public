@@ -92,7 +92,7 @@ namespace PokerDefense.EditorTools
             }
         }
 
-        // 쉼표로 나눈 전략을 한 판씩 차례로 돌림 (판이 끝나 Play가 멈추면 다음 판을 시작함)
+        // 쉼표로 나눈 전략을 한 판씩 차례로 돌림 (Play를 켠 채 판이 끝날 때마다 Game 씬을 다시 불러 다음 판을 시작함)
         public static void StartBatch(string strategies, string runPrefix, string outputCsvPath, float timeScale = 10f)
         {
             SessionState.SetString(QueueKey, strategies);
@@ -161,13 +161,20 @@ namespace PokerDefense.EditorTools
 
         static bool TrySetup()
         {
+            // 다음 판을 위해 씬을 다시 부르는 중이면 이전 씬의 컨트롤러를 잡지 않도록 기다림
+            if (GameSession.IsLoading)
+            {
+                return false;
+            }
+
             flow = Object.FindAnyObjectByType<GameFlowController>();
             round = Object.FindAnyObjectByType<RoundController>();
             placement = Object.FindAnyObjectByType<PlacementController>();
             combat = Object.FindAnyObjectByType<CombatController>();
             stageCtrl = Object.FindAnyObjectByType<StageController>();
 
-            if (flow == null || round == null || placement == null || combat == null || stageCtrl == null)
+            // 끝난 판의 컨트롤러가 아직 남아 있으면 새 씬이 뜰 때까지 기다림
+            if (flow == null || round == null || placement == null || combat == null || stageCtrl == null || flow.IsFinished)
             {
                 return false;
             }
@@ -592,6 +599,13 @@ namespace PokerDefense.EditorTools
             SessionState.SetBool(ActiveKey, false);
             setupDone = false;
             flow = null;
+
+            // 남은 판이 있으면 Play를 유지한 채 Game 씬을 다시 불러 다음 판을 시작함 (Play 진입·종료 시간을 아낌)
+            if (StartNextInQueue())
+            {
+                GameSession.Load(GameSession.GameScene);
+                return;
+            }
 
             EditorApplication.isPlaying = false;
         }
