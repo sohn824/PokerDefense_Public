@@ -404,7 +404,7 @@ namespace PokerDefense.UI
                 }
             }
 
-            float gain = Mathf.Min(sfxVolume * cue.gain, (combatCue ? 0.38f : 0.32f) - usedGain);
+            float gain = Mathf.Min(sfxVolume * cue.gain, (combatCue ? 0.47f : 0.39f) - usedGain);
 
             if (gain < 0.01f)
             {
