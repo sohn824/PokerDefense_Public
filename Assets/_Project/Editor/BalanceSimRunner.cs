@@ -16,6 +16,7 @@ namespace PokerDefense.EditorTools
      * 스테이지를 자동으로 끝까지 플레이해 웨이브별 라이프·성급 변화를 CSV로 남기는 클래스
      * Game 씬을 연 상태에서 StartRun으로 시작함
      * 예 - StartRun("greedy", "run1", "Artifacts/Balance/run1.csv", 10f)
+     * 여러 판 - StartBatch("greedy,greedy,rapid", "b", "Artifacts/Balance/b.csv", 20f)는 판을 차례로 돌림 (run_id는 b1, b2, b3)
      * 전략 - no_exchange : 교체하지 않음, 목록에 없는 문자열은 모두 greedy
      * greedy - 페어·같은 무늬를 남기고 나머지를 교체함
      * expected·rapid·balanced·combo_rush - 교체할 자리를 기대값으로 고름 (전략별 가치 기준은 BalanceSimPolicy)
@@ -33,6 +34,8 @@ namespace PokerDefense.EditorTools
         const string RunIdKey = "PokerDefense.BalanceSim.RunId";
         const string TimeScaleKey = "PokerDefense.BalanceSim.TimeScale";
         const string LogPathKey = "PokerDefense.BalanceSim.LogPath";
+        const string QueueKey = "PokerDefense.BalanceSim.Queue";
+        const string BatchKey = "PokerDefense.BalanceSim.Batch";
         const string UnitTablePath = "Assets/_Project/Data/HandUnitTable.asset";
 
         // 한 라운드에 자리 이동을 최대 몇 번 할지 (점수가 계속 오르는 경우를 끊음)
@@ -88,8 +91,37 @@ namespace PokerDefense.EditorTools
             }
         }
 
+        // 쉼표로 나눈 전략을 한 판씩 차례로 돌림 (판이 끝나 Play가 멈추면 다음 판을 시작함)
+        public static void StartBatch(string strategies, string runPrefix, string outputCsvPath, float timeScale = 10f)
+        {
+            SessionState.SetString(QueueKey, strategies);
+            SessionState.SetString(BatchKey, runPrefix + "|" + outputCsvPath + "|" + timeScale.ToString(CultureInfo.InvariantCulture) + "|0");
+            StartNextInQueue();
+        }
+
+        // 대기 중인 다음 판을 시작함 (남은 판이 없으면 false)
+        static bool StartNextInQueue()
+        {
+            string queue = SessionState.GetString(QueueKey, "");
+            if (queue.Length == 0)
+            {
+                return false;
+            }
+
+            int comma = queue.IndexOf(',');
+            string next = comma < 0 ? queue : queue.Substring(0, comma);
+            SessionState.SetString(QueueKey, comma < 0 ? "" : queue.Substring(comma + 1));
+
+            string[] batch = SessionState.GetString(BatchKey, "").Split('|');
+            int index = int.Parse(batch[3]) + 1;
+            SessionState.SetString(BatchKey, batch[0] + "|" + batch[1] + "|" + batch[2] + "|" + index);
+            StartRun(next.Trim(), batch[0] + index, batch[1], float.Parse(batch[2], CultureInfo.InvariantCulture));
+            return true;
+        }
+
         public static void StopActiveRun()
         {
+            SessionState.SetString(QueueKey, "");
             SessionState.SetBool(ActiveKey, false);
             setupDone = false;
             flow = null;
@@ -104,6 +136,11 @@ namespace PokerDefense.EditorTools
         {
             if (SessionState.GetBool(ActiveKey, false) == false)
             {
+                // 앞 판이 끝나 Play가 완전히 멈춘 뒤 다음 판을 시작함
+                if (EditorApplication.isPlayingOrWillChangePlaymode == false)
+                {
+                    StartNextInQueue();
+                }
                 return;
             }
 
