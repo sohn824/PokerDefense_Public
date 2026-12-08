@@ -24,6 +24,7 @@ namespace PokerDefense.EditorTools
      * 배치·조합 - 모든 전략이 BalanceSimPolicy의 보드 점수로 놓을 자리·교체·조합·자리 이동을 고름
      *
      * 배속은 GameSession.SetSpeed로만 올림
+     * 전투는 CombatController.ResolveImmediately로 한 프레임에 끝까지 계산함 (화면 없이 1/60초 단위로 진행)
      * combat.Tick을 직접 부르면 CombatController와 순서가 어긋나 결과가 빠질 수 있음
      */
     [InitializeOnLoad]
@@ -194,7 +195,6 @@ namespace PokerDefense.EditorTools
             {
                 if (result == PlacementResult.Combined) combos++;
             };
-            combat.CombatStarted += context => bossLaps = 0f;
             combat.CombatFinished += (outcome, unresolved) => LogWaveRow(outcome);
 
             EnsureHeader();
@@ -206,8 +206,6 @@ namespace PokerDefense.EditorTools
         // 지금 상태에서 한 프레임에 플레이어가 할 일 하나를 함
         static void Drive()
         {
-            TrackBoss();
-
             if (flow.IsFinished)
             {
                 FinalizeRun();
@@ -244,22 +242,17 @@ namespace PokerDefense.EditorTools
                 return;
             }
 
-            // 전투는 CombatController가 알아서 진행하므로 시작만 함
+            // 전투는 기다리지 않고 바로 끝까지 계산함
             if (combat.CanStart)
             {
-                combat.StartCombat();
+                bossLaps = 0f;
+                combat.ResolveImmediately(TrackBoss);
             }
         }
 
-        // 전투 중 살아 있는 보스의 진행도를 기록함 (보스가 죽은 프레임 직전 값이 처치까지 돈 바퀴 수)
-        static void TrackBoss()
+        // 전투 중 살아 있는 보스의 진행도를 기록함 (보스가 죽은 Tick 직전 값이 처치까지 돈 바퀴 수)
+        static void TrackBoss(CombatContext context)
         {
-            CombatContext context = combat.LatestCombatContext;
-            if (context == null || combat.IsFighting == false)
-            {
-                return;
-            }
-
             foreach (EnemyInstance enemy in context.Enemies)
             {
                 if (enemy.Definition.Type == EnemyType.Boss)

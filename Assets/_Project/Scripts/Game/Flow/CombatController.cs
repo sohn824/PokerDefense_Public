@@ -61,7 +61,8 @@ namespace PokerDefense.Game
         // 이어하기 - 전투 중에 꺼진 웨이브를 화면 없이 끝까지 계산해 결과만 반영함 (호출부는 RunSaver)
         // 전투에는 무작위가 없으므로 저장한 보드와 웨이브로 돌린 결과를 그대로 씀
         // 지고 있을 때 꺼서 같은 웨이브를 다시 하는 것을 막기 위함
-        public void ResolveImmediately()
+        // afterTick - Tick마다 불림 (밸런스 시뮬레이터가 보스 진행도를 기록하는 데 씀)
+        public void ResolveImmediately(Action<CombatContext> afterTick = null)
         {
             if (CanStart == false)
             {
@@ -73,6 +74,7 @@ namespace PokerDefense.Game
             while (LatestCombatContext.Outcome == CombatOutcome.InProgress)
             {
                 LatestCombatContext.Tick(ResolveStep);
+                afterTick?.Invoke(LatestCombatContext);
             }
 
             Finish();
