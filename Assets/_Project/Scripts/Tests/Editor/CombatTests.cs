@@ -220,24 +220,29 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 전멸시켜도_스폰이_남았으면_다음_스폰까지_기다린다()
+        public void 전멸시키면_남은_스폰을_앞당겨_바로_내보낸다()
         {
-            // 0초에 1기, 10초에 1기라 첫 적을 잡아도 웨이브는 안 끝남
+            // 0초에 1기, 10초에 1기지만 첫 적을 잡으면 둘째 적이 바로 나옴
             var board = BoardWith(new UnitInstance(assets.Unit(1000f, attacksPerSecond: 5f, range: 100f)));
             var combat = new CombatContext(board, assets.Wave(assets.Enemy(100f, 0f), 2, 10f, 30f));
 
             Run(combat, 5f);
 
-            Assert.AreEqual(CombatOutcome.InProgress, combat.Outcome);
-            Assert.AreEqual(0, combat.RemainingEnemies, "화면에는 적이 없다");
-            Assert.AreEqual(1, combat.UnresolvedEnemies, "아직 안 나온 적이 남았다");
-            Assert.AreEqual(10f - combat.ElapsedTime, combat.SecondsToNextSpawn, 0.001f);
-
-            Run(combat, 10f);
-
             Assert.AreEqual(CombatOutcome.Cleared, combat.Outcome);
-            Assert.Less(combat.ElapsedTime, 30f, "제한시간을 기다리지 않는다");
+            Assert.Less(combat.ElapsedTime, 10f, "둘째 적의 원래 스폰 시각을 기다리지 않는다");
             Assert.AreEqual(-1f, combat.SecondsToNextSpawn, "더 나올 적이 없다");
+        }
+
+        [Test]
+        public void 적이_남아_있으면_스폰_간격은_그대로다()
+        {
+            // 유닛이 없어 첫 적이 살아 있으므로 둘째 적은 원래 시각인 10초에 나옴
+            var combat = new CombatContext(new GridBoard(), assets.Wave(assets.Enemy(100f, 0f), 2, 10f, 30f));
+
+            Run(combat, 5f);
+
+            Assert.AreEqual(1, combat.RemainingEnemies);
+            Assert.AreEqual(10f - combat.ElapsedTime, combat.SecondsToNextSpawn, 0.001f);
         }
 
         [Test]

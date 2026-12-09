@@ -169,6 +169,9 @@ namespace PokerDefense.Game
         // 시각표에서 다음에 나올 적의 인덱스
         int nextSpawnIndex;
 
+        // 트랙이 비어서 남은 시각표를 앞당긴 시간(초)
+        float scheduleShift;
+
         public CombatContext(GridBoard board, WaveDefinition wave)
         {
             if (board == null)
@@ -208,7 +211,7 @@ namespace PokerDefense.Game
         public float SecondsToNextSpawn
             => nextSpawnIndex >= waveSchedule.Count
                 ? -1f
-                : Mathf.Max(0f, waveSchedule[nextSpawnIndex].Time - ElapsedTime);
+                : Mathf.Max(0f, waveSchedule[nextSpawnIndex].Time - scheduleShift - ElapsedTime);
 
         // 처치하지 못한 적 중 보스 수
         public int UnresolvedBosses
@@ -369,7 +372,14 @@ namespace PokerDefense.Game
         // 예정 시각이 지난 적을 모두 트랙 시작점에 내보냄
         void Spawn()
         {
-            while (nextSpawnIndex < waveSchedule.Count && waveSchedule[nextSpawnIndex].Time <= ElapsedTime)
+            // 나온 적을 모두 잡아 트랙이 비면 남은 시각표를 앞당겨 다음 적을 바로 내보냄
+            // 첫 적이 나오기 전의 대기는 그대로 둠
+            if (enemies.Count == 0 && nextSpawnIndex > 0 && nextSpawnIndex < waveSchedule.Count)
+            {
+                scheduleShift = Mathf.Max(scheduleShift, waveSchedule[nextSpawnIndex].Time - ElapsedTime);
+            }
+
+            while (nextSpawnIndex < waveSchedule.Count && waveSchedule[nextSpawnIndex].Time - scheduleShift <= ElapsedTime)
             {
                 ScheduledSpawn spawn = waveSchedule[nextSpawnIndex];
                 enemies.Add(new EnemyInstance(spawn.Enemy, spawn.HpMultiplier));
