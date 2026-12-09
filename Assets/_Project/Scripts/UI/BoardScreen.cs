@@ -170,7 +170,6 @@ namespace PokerDefense.UI
             }
             else if (result == PlacementResult.Merged)
             {
-                // 머지 승급음은 BGM을 방해해서 내지 않음 (★3이면 화면만 흔듦)
                 UnitInstance merged = placement.Board[index];
                 int star = merged != null ? merged.Star : 2;
 

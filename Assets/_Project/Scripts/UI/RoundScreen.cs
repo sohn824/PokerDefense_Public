@@ -292,22 +292,10 @@ namespace PokerDefense.UI
             categoryLabel.color = categoryColor;
         }
 
-        // 족보 확정 결과 표시와 등급별 효과음 재생
+        // 족보 확정 결과 표시
         void ShowResult(HandResult result)
         {
             categoryLabel.text = HandCategoryNames.Of(result.Category);
-
-            // 확정 족보 등급에 따라 팡파레를 2단계로 나눠 재생
-            int rarity = HandRarity.RankOf(result.Category);
-
-            if (rarity >= HandRarity.RankOf(HandCategory.Straight))
-            {
-                AudioManager.Instance?.Play(AudioManager.Sfx.HandMid);
-            }
-            else
-            {
-                AudioManager.Instance?.Play(AudioManager.Sfx.HandLow);
-            }
 
             System.Text.StringBuilder keyCards = new System.Text.StringBuilder("키카드");
 
