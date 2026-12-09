@@ -168,9 +168,6 @@ namespace PokerDefense.UI
                 shownHand = new Card[cardViews.Length];
             }
 
-            // 조커를 넣어 바뀐 손패인지 (조커는 넣을 때 자체 효과음이 있어 족보 상승 효과음을 겹치지 않음)
-            bool jokerPlaced = false;
-
             for (int i = 0; i < cardViews.Length; i++)
             {
                 cardViews[i].Show(hand[i]);
@@ -179,7 +176,6 @@ namespace PokerDefense.UI
                 if (exchanged && hand[i] != shownHand[i])
                 {
                     cardViews[i].PlayBurn();
-                    jokerPlaced |= controller.IsJoker(i);
                 }
                 else if (newHand)
                 {
@@ -195,7 +191,7 @@ namespace PokerDefense.UI
 
             if (exchanged && HandRarity.RankOf(shownCategory) > HandRarity.RankOf(before))
             {
-                PlayRankUp(before, shownCategory, jokerPlaced == false);
+                PlayRankUp(before, shownCategory);
             }
 
             Refresh();
@@ -241,7 +237,7 @@ namespace PokerDefense.UI
         }
 
         // 족보 상승 배너를 띄우고 족보 이름 글자를 강조함
-        void PlayRankUp(HandCategory before, HandCategory after, bool playSound)
+        void PlayRankUp(HandCategory before, HandCategory after)
         {
             bool strong = HandRarity.RankOf(after) >= HandRarity.RankOf(HandCategory.Straight);
             Color color = strong ? RankUpStrongColor : RankUpColor;
@@ -253,11 +249,6 @@ namespace PokerDefense.UI
             rankUpBanner.gameObject.SetActive(true);
             rankUpStartedAt = Time.time;
             ApplyRankUp();
-
-            if (playSound)
-            {
-                AudioManager.Instance?.Play(strong ? AudioManager.Sfx.MergeStar3 : AudioManager.Sfx.MergeStar2);
-            }
         }
 
         void Update()
@@ -306,14 +297,10 @@ namespace PokerDefense.UI
         {
             categoryLabel.text = HandCategoryNames.Of(result.Category);
 
-            // 확정 족보 등급에 따라 팡파레를 3단계로 나눠 재생
+            // 확정 족보 등급에 따라 팡파레를 2단계로 나눠 재생
             int rarity = HandRarity.RankOf(result.Category);
 
-            if (rarity >= HandRarity.RankOf(HandCategory.FourOfAKind))
-            {
-                AudioManager.Instance?.Play(AudioManager.Sfx.HandHigh);
-            }
-            else if (rarity >= HandRarity.RankOf(HandCategory.Straight))
+            if (rarity >= HandRarity.RankOf(HandCategory.Straight))
             {
                 AudioManager.Instance?.Play(AudioManager.Sfx.HandMid);
             }

@@ -52,7 +52,6 @@ namespace PokerDefense.UI
         [SerializeField] AudioClip bgmCombat;
         [SerializeField] AudioClip bgmPlan;
         [SerializeField] AudioClip bgmBoss;
-        [SerializeField] AudioClip bgmResult;
         [SerializeField] Cue[] cues = Array.Empty<Cue>();
 
         // 앞 8개는 전투 사운드 전용, 나머지는 그 외 사운드
@@ -72,6 +71,7 @@ namespace PokerDefense.UI
         float blend;
         float targetBlend;
         float duck = 1f;
+        float runEndFade = 1f;
         double duckUntil;
         bool bossWave;
         bool bossDeathPlayed;
@@ -182,27 +182,30 @@ namespace PokerDefense.UI
             }
 
             // Update에서 바뀐 상태를 LateUpdate에서 읽어 이번 프레임의 BGM을 고름
-            AudioClip desired;
+            // 게임오버·스테이지 클리어 뒤에는 BGM을 서서히 끔 (다시 시작하면 씬을 새로 불러와 처음부터 재생함)
+            bool finished = flow != null && flow.IsFinished;
 
-            if (flow != null && flow.IsFinished)
+            if (finished == false)
             {
-                desired = bgmResult;
-            }
-            else if (combat != null && combat.IsFighting)
-            {
-                desired = bossWave && bgmBoss != null ? bgmBoss : bgmCombat;
-            }
-            else
-            {
-                desired = bgmPlan;
-            }
+                AudioClip desired = combat != null && combat.IsFighting
+                    ? (bossWave && bgmBoss != null ? bgmBoss : bgmCombat)
+                    : bgmPlan;
 
-            SelectMusic(desired != null ? desired : bgmCombat);
+                SelectMusic(desired != null ? desired : bgmCombat);
+            }
 
             blend = Mathf.MoveTowards(blend, targetBlend, Time.unscaledDeltaTime / 0.8f);
             duck = Mathf.MoveTowards(duck, AudioSettings.dspTime < duckUntil ? 0.55f : 1f, Time.unscaledDeltaTime * 3f);
+            runEndFade = Mathf.MoveTowards(runEndFade, finished ? 0f : 1f, Time.unscaledDeltaTime / 0.8f);
 
-            float musicGain = AudioPreferences.MusicGain;
+            if (runEndFade == 0f)
+            {
+                musicSource.Stop();
+                musicB.Stop();
+                return;
+            }
+
+            float musicGain = AudioPreferences.MusicGain * runEndFade;
             musicSource.volume = musicVolume * (1f - blend) * duck * musicGain;
             musicB.volume = musicVolume * blend * duck * musicGain;
 
@@ -404,7 +407,10 @@ namespace PokerDefense.UI
                 }
             }
 
-            float gain = Mathf.Min(sfxVolume * cue.gain, (combatCue ? 0.47f : 0.39f) - usedGain);
+            // 런 결과음은 직전 보스 처치음이 남은 볼륨을 차지해도 묻히지 않도록 상한을 받지 않음
+            bool runEndCue = id == Sfx.StageClear || id == Sfx.GameOver;
+            float gain = runEndCue ? sfxVolume * cue.gain
+                : Mathf.Min(sfxVolume * cue.gain, (combatCue ? 0.47f : 0.39f) - usedGain);
 
             if (gain < 0.01f)
             {

@@ -128,7 +128,6 @@ namespace PokerDefense.Editor
             so.FindProperty("bgmPlan").objectReferenceValue = Required("bgm_combat");
             so.FindProperty("bgmCombat").objectReferenceValue = Required("bgm_combat");
             so.FindProperty("bgmBoss").objectReferenceValue = Required("bgm_combat");
-            so.FindProperty("bgmResult").objectReferenceValue = Required("bgm_combat");
             so.FindProperty("combat").objectReferenceValue = UnityEngine.Object.FindAnyObjectByType<PokerDefense.Game.CombatController>();
             so.ApplyModifiedProperties();
 
