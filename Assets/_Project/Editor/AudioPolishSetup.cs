@@ -24,7 +24,11 @@ namespace PokerDefense.Editor
             "ui_card_flip", "ui_card_select", "ui_exchange", "unit_summon",
             "joker_promote", "fire_heavy", "fire_multi", "fire_splash", "fire_pierce",
             "impact_splash", "impact_pierce", "enemy_death_big", "boss_appear", "hand_low", "hand_mid",
-            "state_game_over", "state_stage_clear", "fire_royal_rifle", "fire_pistol"
+            "state_game_over", "state_stage_clear", "fire_royal_rifle", "fire_pistol", "fire_twin",
+            "fire_triple", "fire_straight", "fire_flush", "fire_full_house",
+            "fire_four_kind", "fire_back_straight", "fire_mountain", "fire_straight_flush",
+            "fire_back_straight_flush", "fire_community", "fire_check_raise",
+            "fire_reraise", "fire_all_in"
         };
 
         [MenuItem("Tools/Poker Defense/Apply Audio Polish")]
@@ -134,7 +138,7 @@ namespace PokerDefense.Editor
             EditorSceneManager.MarkSceneDirty(manager.gameObject.scene);
             EditorSceneManager.SaveScene(manager.gameObject.scene);
             AssetDatabase.SaveAssets();
-            Debug.Log("Audio polish V2 configured: 30 cues / 52 SFX clips, 1 streaming music clip.");
+            Debug.Log("Audio polish V2 configured: 44 cues / 94 SFX clips, 1 streaming music clip.");
         }
 
         static AudioClip Required(string name)

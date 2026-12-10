@@ -11,7 +11,7 @@ namespace PokerDefense.EditorTools
      */
     public static class HandCheatTable
     {
-        // 표시 순서 - 일반 족보를 익숙한 포커 순서로 두고 특수 족보를 뒤에 모음
+        // 표시 순서 - 실제 포커 족보 순
         // 희귀도 순(HandRarity)과는 다름
         public static readonly HandCategory[] Order =
         {
@@ -20,12 +20,12 @@ namespace PokerDefense.EditorTools
             HandCategory.TwoPair,
             HandCategory.ThreeOfAKind,
             HandCategory.Straight,
+            HandCategory.BackStraight,
+            HandCategory.Mountain,
             HandCategory.Flush,
             HandCategory.FullHouse,
             HandCategory.FourOfAKind,
             HandCategory.StraightFlush,
-            HandCategory.BackStraight,
-            HandCategory.Mountain,
             HandCategory.BackStraightFlush,
             HandCategory.RoyalStraightFlush,
         };

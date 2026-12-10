@@ -23,7 +23,11 @@ namespace PokerDefense.UI
             CardFlip, CardSelect, Exchange, UnitSummon,
             JokerPromote, FireHeavy, FireMulti, FireSplash, FirePierce,
             ImpactSplash, ImpactPierce, EnemyDeathBig, BossAppear, HandLow,
-            HandMid, GameOver, StageClear, FireRoyalRifle, FirePistol
+            HandMid, GameOver, StageClear, FireRoyalRifle, FirePistol, FireTwin, FireTriple,
+            FireStraight, FireFlush, FireFullHouse, FireFourKind,
+            FireBackStraight, FireMountain, FireStraightFlush,
+            FireBackStraightFlush, FireCommunity, FireCheckRaise,
+            FireReraise, FireAllIn
         }
 
         // 사운드 하나를 담당하는 클래스
@@ -58,6 +62,10 @@ namespace PokerDefense.UI
         // 전투 사운드 중 앞 5개는 발사음, 뒤 3개는 착탄·처치음이 씀
         const int FireVoices = 5;
         const int CombatVoices = 8;
+
+        // 전투 사운드가 볼륨 상한을 차지하는 시간(초)
+        // 뒤쪽의 작은 울림이 다른 전투 사운드를 막지 않게 큰 소리가 나는 앞부분만 셈
+        const double CombatLoudSeconds = 0.3;
         const int TotalVoices = 16;
 
         readonly Dictionary<Sfx, Cue> lookup = new Dictionary<Sfx, Cue>();
@@ -68,6 +76,9 @@ namespace PokerDefense.UI
         readonly AudioSource[] voices = new AudioSource[TotalVoices];
         readonly float[] voiceGains = new float[TotalVoices];
         readonly double[] busyUntil = new double[TotalVoices];
+
+        // 볼륨 상한 계산에 이 보이스를 넣는 시각의 끝
+        readonly double[] loudUntil = new double[TotalVoices];
 
         AudioSource musicB;
         float blend;
@@ -304,7 +315,14 @@ namespace PokerDefense.UI
             return id == Sfx.FireRapid || id == Sfx.FireHeavy || id == Sfx.FireMulti
                 || id == Sfx.FireSplash || id == Sfx.FirePierce || id == Sfx.ImpactHit
                 || id == Sfx.ImpactSplash || id == Sfx.ImpactPierce || id == Sfx.EnemyDeath
-                || id == Sfx.FireRoyalRifle || id == Sfx.FirePistol;
+                || id == Sfx.FireRoyalRifle || id == Sfx.FirePistol
+                || id == Sfx.FireTwin || id == Sfx.FireTriple
+                || id == Sfx.FireStraight || id == Sfx.FireFlush
+                || id == Sfx.FireFullHouse || id == Sfx.FireFourKind
+                || id == Sfx.FireBackStraight || id == Sfx.FireMountain
+                || id == Sfx.FireStraightFlush || id == Sfx.FireBackStraightFlush
+                || id == Sfx.FireCommunity || id == Sfx.FireCheckRaise
+                || id == Sfx.FireReraise || id == Sfx.FireAllIn;
         }
 
         // 착탄·처치음인지 확인
@@ -322,6 +340,76 @@ namespace PokerDefense.UI
             if (unit != null && (unit.Id == "high_card" || unit.Id == "one_pair"))
             {
                 return Sfx.FirePistol;
+            }
+
+            if (unit != null && unit.Id == "two_pair")
+            {
+                return Sfx.FireTwin;
+            }
+
+            if (unit != null && unit.Id == "three_of_a_kind")
+            {
+                return Sfx.FireTriple;
+            }
+
+            if (unit != null && unit.Id == "straight")
+            {
+                return Sfx.FireStraight;
+            }
+
+            if (unit != null && unit.Id == "flush")
+            {
+                return Sfx.FireFlush;
+            }
+
+            if (unit != null && unit.Id == "full_house")
+            {
+                return Sfx.FireFullHouse;
+            }
+
+            if (unit != null && unit.Id == "four_of_a_kind")
+            {
+                return Sfx.FireFourKind;
+            }
+
+            if (unit != null && unit.Id == "back_straight")
+            {
+                return Sfx.FireBackStraight;
+            }
+
+            if (unit != null && unit.Id == "mountain")
+            {
+                return Sfx.FireMountain;
+            }
+
+            if (unit != null && unit.Id == "straight_flush")
+            {
+                return Sfx.FireStraightFlush;
+            }
+
+            if (unit != null && unit.Id == "back_straight_flush")
+            {
+                return Sfx.FireBackStraightFlush;
+            }
+
+            if (unit != null && unit.Id == "community")
+            {
+                return Sfx.FireCommunity;
+            }
+
+            if (unit != null && unit.Id == "check_raise")
+            {
+                return Sfx.FireCheckRaise;
+            }
+
+            if (unit != null && unit.Id == "reraise")
+            {
+                return Sfx.FireReraise;
+            }
+
+            if (unit != null && unit.Id == "all_in")
+            {
+                return Sfx.FireAllIn;
             }
 
             if (unit != null && unit.Id == "royal_straight_flush")
@@ -373,7 +461,7 @@ namespace PokerDefense.UI
             bool hitCue = IsHitCue(id);
             int first = hitCue ? FireVoices : combatCue ? 0 : CombatVoices;
             int end = hitCue ? CombatVoices : combatCue ? FireVoices : TotalVoices;
-            float poolCap = hitCue ? 0.2f : combatCue ? 0.47f : 0.39f;
+            float poolCap = hitCue ? 0.2f : combatCue ? 0.6f : 0.39f;
 
             // 비어 있는 보이스를 찾음
             // 모두 재생 중이면 기존 소리를 끊지 않고 새 소리를 재생하지 않음
@@ -413,7 +501,7 @@ namespace PokerDefense.UI
 
             for (int i = first; i < end; i++)
             {
-                if (busyUntil[i] > now)
+                if (loudUntil[i] > now)
                 {
                     usedGain += voiceGains[i];
                 }
@@ -444,6 +532,7 @@ namespace PokerDefense.UI
             }
 
             busyUntil[slot] = now + clip.length / source.pitch;
+            loudUntil[slot] = combatCue ? Math.Min(busyUntil[slot], now + CombatLoudSeconds) : busyUntil[slot];
             gate.MarkPlayed((int)id, now, cue.cooldown);
 
             // 중요한 효과음이 잘 들리도록 BGM 볼륨을 잠깐 줄임 (최대 1.5초)
@@ -480,6 +569,7 @@ namespace PokerDefense.UI
             }
 
             Array.Clear(busyUntil, 0, busyUntil.Length);
+            Array.Clear(loudUntil, 0, loudUntil.Length);
             gate.Clear();
         }
 
