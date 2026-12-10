@@ -31,6 +31,9 @@ namespace PokerDefense.UI
             [Tooltip("정보 카드 초상화로 자를 정사각형의 폭 (원화 폭 기준 비율)")]
             [Range(0.05f, 1f)] public float faceSize = 0.34f;
 
+            [Tooltip("컷인에서 하나를 골라 재생할 등장 대사 (없으면 대사 없음)")]
+            public AudioClip[] voices = Array.Empty<AudioClip>();
+
             // 원화 텍스처에서 얼굴 중심(faceCenter) 둘레의 정사각형(폭 faceSize)을 가리키는 UV (RawImage.uvRect용)
             public Rect FaceUv()
             {

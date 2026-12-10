@@ -124,6 +124,7 @@ namespace PokerDefense.UI
             elapsed = 0f;
             showing = true;
             panel.SetActive(true);
+            AudioManager.Instance?.PlayVoice(current.voices);
             Draw();
         }
 

@@ -9,7 +9,7 @@ namespace PokerDefense.UI
     /**
      * AudioManager
      *
-     * 게임 진행에 맞춰 BGM과 효과음을 재생하는 클래스
+     * 게임 진행에 맞춰 BGM·효과음·유닛 대사를 재생하는 클래스
      */
     public sealed class AudioManager : MonoBehaviour
     {
@@ -51,6 +51,7 @@ namespace PokerDefense.UI
         [SerializeField] AudioSource sfxSource;
         [SerializeField, Range(0f, 1f)] float musicVolume = 0.4f;
         [SerializeField, Range(0f, 1f)] float sfxVolume = 0.65f;
+        [SerializeField, Range(0f, 1f)] float voiceVolume = 0.5f;
         [SerializeField] GameFlowController flow;
         [SerializeField] CombatController combat;
         [SerializeField] AudioClip bgmCombat;
@@ -81,6 +82,7 @@ namespace PokerDefense.UI
         readonly double[] loudUntil = new double[TotalVoices];
 
         AudioSource musicB;
+        AudioSource voiceSource;
         float blend;
         float targetBlend;
         float duck = 1f;
@@ -122,6 +124,10 @@ namespace PokerDefense.UI
             musicB = gameObject.AddComponent<AudioSource>();
             Configure(musicSource, true);
             Configure(musicB, true);
+
+            voiceSource = gameObject.AddComponent<AudioSource>();
+            Configure(voiceSource, false);
+            voiceSource.priority = 48;
 
             for (int i = 0; i < voices.Length; i++)
             {
@@ -193,6 +199,8 @@ namespace PokerDefense.UI
             {
                 voices[i].volume = voiceGains[i] * effectsGain;
             }
+
+            voiceSource.volume = voiceVolume * effectsGain;
 
             // Update에서 바뀐 상태를 LateUpdate에서 읽어 이번 프레임의 BGM을 고름
             // 게임오버·스테이지 클리어 뒤에는 BGM을 서서히 끔 (다시 시작하면 씬을 새로 불러와 처음부터 재생함)
@@ -543,6 +551,36 @@ namespace PokerDefense.UI
             }
         }
 
+        // 유닛 대사 중 하나를 골라 재생함 (직전 대사와 겹치면 다음 것으로 넘김)
+        // 효과음 볼륨 상한을 받지 않고, 재생 중인 대사가 있으면 끊고 새로 재생함
+        public void PlayVoice(AudioClip[] lines)
+        {
+            if (isActiveAndEnabled == false || lines == null || lines.Length == 0)
+            {
+                return;
+            }
+
+            int pick = random.Next(lines.Length);
+
+            if (lines.Length > 1 && lines[pick] == voiceSource.clip)
+            {
+                pick = (pick + 1) % lines.Length;
+            }
+
+            AudioClip clip = lines[pick];
+
+            if (clip == null)
+            {
+                return;
+            }
+
+            voiceSource.Stop();
+            voiceSource.clip = clip;
+            voiceSource.volume = voiceVolume * AudioPreferences.EffectsGain;
+            voiceSource.Play();
+            duckUntil = Math.Max(duckUntil, AudioSettings.dspTime + clip.length);
+        }
+
         void OnDisable()
         {
             if (Instance != this)
@@ -566,6 +604,11 @@ namespace PokerDefense.UI
             if (musicB != null)
             {
                 musicB.Stop();
+            }
+
+            if (voiceSource != null)
+            {
+                voiceSource.Stop();
             }
 
             Array.Clear(busyUntil, 0, busyUntil.Length);
