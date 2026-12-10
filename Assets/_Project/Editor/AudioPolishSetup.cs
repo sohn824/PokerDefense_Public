@@ -31,6 +31,21 @@ namespace PokerDefense.Editor
             "fire_reraise", "fire_all_in"
         };
 
+        // Sfx 순서와 같은 순서의 볼륨
+        // 자주 나는 소리는 작게, 드문 이벤트의 소리는 크게 함
+        static readonly float[] CueGains = {
+            0.16f, 0.23f, 0.41f, 0.34f, 0.4f,
+            0.36f, 0.045f, 0.16f, 0.4f, 0.46f, 0.22f,
+            0.42f, 0.35f, 0.27f, 0.12f,
+            0.46f, 0.52f, 0.42f, 0.7f, 0.22f,
+            0.15f, 0.05f, 0.31f, 0.18f, 0.2f, 0.28f,
+            0.21f, 0.33f, 0.3f, 0.32f, 0.36f,
+            0.56f, 0.5f, 0.55f, 0.5f,
+            0.68f, 0.37f, 0.62f, 0.6f,
+            0.42f, 0.52f, 0.56f,
+            0.46f, 0.72f
+        };
+
         [MenuItem("Tools/Poker Defense/Apply Audio Polish")]
         public static void Apply()
         {
@@ -94,25 +109,7 @@ namespace PokerDefense.Editor
                         Required("sfx_" + CueFiles[i] + (v == 0 ? "" : "_v" + (v + 1)));
                 }
 
-                cue.FindPropertyRelative("gain").floatValue = fire ? 0.22f : battle ? 0.11f : musical ? 0.33f : 0.20f;
-
-                // 자주 나는 소리는 작게, 드문 이벤트의 소리는 크게 함
-                switch ((AudioManager.Sfx)i)
-                {
-                    case AudioManager.Sfx.UiButton: cue.FindPropertyRelative("gain").floatValue = 0.12f; break;
-                    case AudioManager.Sfx.CardDeal: cue.FindPropertyRelative("gain").floatValue = 0.18f; break;
-                    case AudioManager.Sfx.CardSelect: cue.FindPropertyRelative("gain").floatValue = 0.25f; break;
-                    case AudioManager.Sfx.CardFlip:
-                    case AudioManager.Sfx.Exchange: cue.FindPropertyRelative("gain").floatValue = 0.22f; break;
-                    case AudioManager.Sfx.UnitSummon: cue.FindPropertyRelative("gain").floatValue = 0.12f; break;
-                    case AudioManager.Sfx.HandLow: cue.FindPropertyRelative("gain").floatValue = 0.14f; break;
-                    case AudioManager.Sfx.WaveClear: cue.FindPropertyRelative("gain").floatValue = 0.16f; break;
-                    case AudioManager.Sfx.HandMid: cue.FindPropertyRelative("gain").floatValue = 0.20f; break;
-                    case AudioManager.Sfx.MergeStar2: cue.FindPropertyRelative("gain").floatValue = 0.24f; break;
-                    case AudioManager.Sfx.MergeStar3:
-                    case AudioManager.Sfx.HandHigh: cue.FindPropertyRelative("gain").floatValue = 0.28f; break;
-                }
-
+                cue.FindPropertyRelative("gain").floatValue = CueGains[i];
                 cue.FindPropertyRelative("cooldown").floatValue = fire ? 0.075f : battle ? 0.085f : musical ? 0.3f : 0.035f;
 
                 if ((AudioManager.Sfx)i == AudioManager.Sfx.CardDeal)
@@ -122,7 +119,6 @@ namespace PokerDefense.Editor
 
                 if ((AudioManager.Sfx)i == AudioManager.Sfx.FireRoyalRifle)
                 {
-                    cue.FindPropertyRelative("gain").floatValue = 0.24f;
                     cue.FindPropertyRelative("cooldown").floatValue = AudioManager.RoyalRifleCooldown;
                 }
 
