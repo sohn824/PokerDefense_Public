@@ -55,6 +55,8 @@ namespace PokerDefense.UI
         [SerializeField] Cue[] cues = Array.Empty<Cue>();
 
         // 앞 8개는 전투 사운드 전용, 나머지는 그 외 사운드
+        // 전투 사운드 중 앞 5개는 발사음, 뒤 3개는 착탄·처치음이 씀
+        const int FireVoices = 5;
         const int CombatVoices = 8;
         const int TotalVoices = 16;
 
@@ -305,6 +307,14 @@ namespace PokerDefense.UI
                 || id == Sfx.FireRoyalRifle || id == Sfx.FirePistol;
         }
 
+        // 착탄·처치음인지 확인
+        // 발사음을 밀어내지 않게 보이스와 볼륨 상한을 나눔
+        static bool IsHitCue(Sfx id)
+        {
+            return id == Sfx.ImpactHit || id == Sfx.ImpactSplash
+                || id == Sfx.ImpactPierce || id == Sfx.EnemyDeath;
+        }
+
         // 유닛의 발사음을 고름
         // 지정 유닛은 전용 발사음, 나머지는 공격 패턴별 발사음을 씀
         public static Sfx FireCue(UnitDefinition unit)
@@ -360,8 +370,10 @@ namespace PokerDefense.UI
             }
 
             bool combatCue = IsCombatCue(id);
-            int first = combatCue ? 0 : CombatVoices;
-            int end = combatCue ? CombatVoices : TotalVoices;
+            bool hitCue = IsHitCue(id);
+            int first = hitCue ? FireVoices : combatCue ? 0 : CombatVoices;
+            int end = hitCue ? CombatVoices : combatCue ? FireVoices : TotalVoices;
+            float poolCap = hitCue ? 0.2f : combatCue ? 0.47f : 0.39f;
 
             // 비어 있는 보이스를 찾음
             // 모두 재생 중이면 기존 소리를 끊지 않고 새 소리를 재생하지 않음
@@ -410,7 +422,7 @@ namespace PokerDefense.UI
             // 런 결과음은 직전 보스 처치음이 남은 볼륨을 차지해도 묻히지 않도록 상한을 받지 않음
             bool runEndCue = id == Sfx.StageClear || id == Sfx.GameOver;
             float gain = runEndCue ? sfxVolume * cue.gain
-                : Mathf.Min(sfxVolume * cue.gain, (combatCue ? 0.47f : 0.39f) - usedGain);
+                : Mathf.Min(sfxVolume * cue.gain, poolCap - usedGain);
 
             if (gain < 0.01f)
             {
