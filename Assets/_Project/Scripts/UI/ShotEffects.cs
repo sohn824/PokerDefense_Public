@@ -14,8 +14,8 @@ namespace PokerDefense.UI
      * Bolt - 템페스트가 총구에서 첫 적, 다음 적으로 차례로 튀게 그리는 연쇄 번개
      * Wheel - 템페스트 번개가 처음 닿은 적에 잠깐 도는 눈금 다섯 개짜리 고리 (A-2-3-4-5 바퀴)
      * Royal - 소버린 탄 (진홍 번짐 위의 금백색 심과 빛나는 탄두), 한 발마다 총구에서 쏘는 방향으로 뻗는 금빛 화염
-     * Raise - 체크레이즈 광선 (가는 조준선이 먼저 번쩍이고 굵은 진홍 광선이 뒤따라 덮어씀)
-     * Chip - 체크레이즈 광선이 관통한 적마다 내려앉는 칩 모양 고리
+     * Raise - 체크레이즈 대구경 탄 (탄두가 짧은 빛 꼬리를 끌고 끝까지 날아가고 지나간 자리에 옅은 궤적이 남음)
+     * Chip - 체크레이즈 탄이 관통한 적마다 내려앉는 칩 모양 고리
      * Gold - 잭팟 산탄 (금빛 번짐·심을 끌고 후광에 싸여 날아가는 금색 탄두), 맞은 적의 십자 반짝임
      *
      * 유닛 스프라이트가 4방향뿐이라 총과 탄의 각도가 최대 45도 어긋남
@@ -90,21 +90,25 @@ namespace PokerDefense.UI
         const float RoyalFlameThickness = 0.22f;
         const float RoyalMuzzleGlowSize = 0.45f;
 
-        // 체크레이즈 광선 - 조준선(체크) 시간·굵기, 광선(레이즈)이 늦게 뜨는 시간·뻗는 시간·전체 시간·굵기
+        // 체크레이즈 탄 - 날아가는 속도(초당 월드 단위), 꼬리 길이·심·번짐 굵기, 탄두 길이·굵기, 탄두 둘레 빛 크기
         public const string CheckRaiseId = "check_raise";
         const int RaisePoolSize = 8;
-        const float CheckSeconds = 0.08f;
-        const float CheckThickness = 0.035f;
-        const float RaiseDelay = 0.04f;
-        const float RaiseExtendSeconds = 0.05f;
-        const float RaiseSeconds = 0.24f;
-        const float RaiseCoreThickness = 1.1f;
-        const float RaiseGlowThickness = 0.42f;
-        const float RaiseHeadSize = 0.4f;
-        static readonly Color RaiseGlowColor = new Color(1f, 0.2f, 0.16f, 0.6f);
+        const float RaiseSpeed = 70f;
+        const float RaiseTailLength = 1.5f;
+        const float RaiseCoreThickness = 0.1f;
+        const float RaiseGlowThickness = 0.28f;
+        const float RaiseBulletLength = 0.34f;
+        const float RaiseBulletThickness = 0.13f;
+        const float RaiseHaloSize = 0.38f;
+        static readonly Color RaiseCoreColor = new Color(1f, 0.93f, 0.72f, 1f);
+        static readonly Color RaiseGlowColor = new Color(1f, 0.42f, 0.16f, 0.6f);
+        static readonly Color RaiseBulletColor = new Color(1f, 0.82f, 0.5f, 1f);
+        static readonly Color RaiseHaloColor = new Color(1f, 0.75f, 0.4f, 0.8f);
 
-        // 관통한 적의 타격·칩을 광선이 다 뻗을 때까지 늦추는 시간
-        public const float RaiseHitDelay = RaiseDelay + RaiseExtendSeconds;
+        // 탄이 지나간 자리에 남는 옅은 궤적 - 탄이 끝에 닿은 뒤 사라지기까지의 시간, 굵기
+        const float RaiseTrailSeconds = 0.14f;
+        const float RaiseTrailThickness = 0.07f;
+        static readonly Color RaiseTrailColor = new Color(1f, 0.8f, 0.6f, 0.22f);
 
         // 체크레이즈 칩 - 크기, 시간, 원근으로 납작하게 누르는 세로 비율
         const int ChipPoolSize = 16;
@@ -228,13 +232,14 @@ namespace PokerDefense.UI
             public float BornAt = float.NegativeInfinity;
         }
 
-        // 체크레이즈 광선 1개 (조준선·번짐·심·뻗는 머리 네 장)
+        // 체크레이즈 탄 1개 (궤적·번짐·심·탄두·탄두 빛 다섯 장)
         sealed class Raise
         {
-            public SpriteRenderer Check;
+            public SpriteRenderer Trail;
             public SpriteRenderer Glow;
             public SpriteRenderer Core;
-            public SpriteRenderer Head;
+            public SpriteRenderer Bullet;
+            public SpriteRenderer Halo;
             public Vector2 From;
             public Vector2 End;
             public float BornAt = float.NegativeInfinity;
@@ -491,10 +496,11 @@ namespace PokerDefense.UI
             {
                 raises[i] = new Raise
                 {
-                    Check = MakeRenderer("RaiseCheck", parent, segmentSprite, additive),
-                    Glow = MakeRenderer("RaiseGlow", parent, glowSprite, additive),
-                    Core = MakeRenderer("RaiseCore", parent, null, additive),
-                    Head = MakeRenderer("RaiseHead", parent, dotSprite, additive),
+                    Trail = MakeRenderer("RaiseTrail", parent, streakSprite, additive),
+                    Glow = MakeRenderer("RaiseGlow", parent, streakSprite, additive),
+                    Core = MakeRenderer("RaiseCore", parent, streakSprite, additive),
+                    Bullet = MakeRenderer("RaiseBullet", parent, bulletSprite, null),
+                    Halo = MakeRenderer("RaiseHalo", parent, dotSprite, additive),
                 };
             }
             for (int i = 0; i < chips.Length; i++)
@@ -551,19 +557,25 @@ namespace PokerDefense.UI
             TickRoyalMuzzle(muzzle);
         }
 
-        // 체크레이즈 광선 1발 (심은 유닛의 궤적 스프라이트, 없으면 Glow 모양)
-        void SpawnRaise(UnitDefinition source, AimDirection direction, Vector2 from, Vector2 end)
+        // 체크레이즈 탄 1발을 총구에서 관통 끝까지 날림
+        void SpawnRaise(AimDirection direction, Vector2 from, Vector2 end)
         {
             var raise = raises[raiseCursor];
             raiseCursor = (raiseCursor + 1) % raises.Length;
             raise.From = from;
             raise.End = end;
             raise.BornAt = Time.time;
-            raise.Core.sprite = source.PierceTrailEffect != null ? source.PierceTrailEffect : glowSprite;
-            raise.Glow.sortingOrder = OrderFor(direction, -1);
+            raise.Trail.sortingOrder = raise.Glow.sortingOrder = OrderFor(direction, -1);
             raise.Core.sortingOrder = OrderFor(direction, 0);
-            raise.Check.sortingOrder = raise.Head.sortingOrder = OrderFor(direction, 1);
+            raise.Bullet.sortingOrder = OrderFor(direction, 1);
+            raise.Halo.sortingOrder = OrderFor(direction, 2);
             TickRaise(raise);
+        }
+
+        // 체크레이즈 탄이 총구에서 position까지 날아가는 시간 (관통한 적의 타격·칩을 이만큼 늦춤)
+        public static float RaiseHitDelay(UnitDefinition source, Vector2 origin, AimDirection direction, Vector2 position)
+        {
+            return Vector2.Distance(PierceGeometry.Muzzle(source, origin, direction), position) / RaiseSpeed;
         }
 
         // 관통한 적 자리에 칩을 delay초 뒤 내려앉힘
@@ -576,47 +588,49 @@ namespace PokerDefense.UI
             TickChip(chip);
         }
 
-        // 조준선이 끝까지 번쩍인 뒤 광선이 총구에서 뻗고, 다 뻗은 순간 부풀었다가 가늘어지며 사라짐
+        // 탄두와 꼬리가 끝까지 날아가 사라지고, 지나간 자리의 궤적은 그 뒤로 옅어짐
         static void TickRaise(Raise raise)
         {
             float age = Time.time - raise.BornAt;
-            float check = age / CheckSeconds;
-            raise.Check.enabled = check >= 0f && check < 1f;
-            if (raise.Check.enabled)
-            {
-                Stretch(raise.Check, raise.From, raise.End, CheckThickness);
-                raise.Check.color = new Color(1f, 0.95f, 0.85f, 1f - check);
-            }
-
-            float t = (age - RaiseDelay) / RaiseSeconds;
-            bool visible = t >= 0f && t < 1f;
-            raise.Core.enabled = raise.Glow.enabled = visible;
-            float extend = RaiseExtendSeconds / RaiseSeconds;
-            raise.Head.enabled = visible && t < extend;
+            Vector2 delta = raise.End - raise.From;
+            float distance = delta.magnitude;
+            float travel = distance / RaiseSpeed;
+            bool visible = age >= 0f && distance > 0.0001f && age < travel + RaiseTrailSeconds;
+            bool flying = visible && age < travel;
+            raise.Trail.enabled = visible;
+            raise.Glow.enabled = raise.Core.enabled = raise.Bullet.enabled = raise.Halo.enabled = flying;
             if (visible == false)
             {
                 return;
             }
 
-            float reach = Mathf.Min(1f, t / extend);
-            float fade = Mathf.Max(0f, (t - extend) / (1f - extend));
-            float width = (1f - fade * fade) * (1f + 0.4f * Mathf.Max(0f, 1f - fade * 4f));
-            Vector2 tip = Vector2.Lerp(raise.From, raise.End, reach);
+            Vector2 direction = delta / distance;
+            float reach = Mathf.Min(distance, age * RaiseSpeed);
+            Vector2 tip = raise.From + direction * reach;
+            float fade = Mathf.Max(0f, (age - travel) / RaiseTrailSeconds);
 
-            Stretch(raise.Core, raise.From, tip, RaiseCoreThickness * width);
-            raise.Core.color = new Color(1f, 1f, 1f, 1f - fade);
+            Stretch(raise.Trail, raise.From, tip, RaiseTrailThickness * (1f - 0.5f * fade));
+            Color trail = RaiseTrailColor;
+            trail.a *= 1f - fade;
+            raise.Trail.color = trail;
 
-            Stretch(raise.Glow, raise.From, tip, RaiseGlowThickness * (0.6f + 0.4f * width));
-            Color glow = RaiseGlowColor;
-            glow.a *= 1f - fade;
-            raise.Glow.color = glow;
-
-            if (raise.Head.enabled)
+            if (flying == false)
             {
-                raise.Head.transform.localPosition = tip;
-                raise.Head.transform.localScale = new Vector3(RaiseHeadSize, RaiseHeadSize, 1f);
-                raise.Head.color = new Color(1f, 0.92f, 0.75f, 1f);
+                return;
             }
+
+            Vector2 tail = raise.From + direction * Mathf.Max(0f, reach - RaiseTailLength);
+            Stretch(raise.Glow, tail, tip, RaiseGlowThickness);
+            raise.Glow.color = RaiseGlowColor;
+            Stretch(raise.Core, tail, tip, RaiseCoreThickness);
+            raise.Core.color = RaiseCoreColor;
+
+            // 총구를 막 벗어날 때는 탄두가 총 안쪽으로 튀어나오지 않게 짧게 그림
+            Stretch(raise.Bullet, tip - direction * Mathf.Min(RaiseBulletLength, reach), tip, RaiseBulletThickness);
+            raise.Bullet.color = RaiseBulletColor;
+            raise.Halo.transform.localPosition = tip - direction * RaiseBulletLength * 0.3f;
+            raise.Halo.transform.localScale = new Vector3(RaiseHaloSize, RaiseHaloSize, 1f);
+            raise.Halo.color = RaiseHaloColor;
         }
 
         // 잭팟 산탄 1발을 금빛 탄으로 그림 (발마다 조금씩 늦게·크기를 달리해 부채꼴이 딱딱해 보이지 않게 함)
@@ -1008,7 +1022,7 @@ namespace PokerDefense.UI
                 var muzzle = PierceGeometry.Muzzle(source, origin, direction);
                 if (source.Id == CheckRaiseId)
                 {
-                    SpawnRaise(source, direction, muzzle, PierceGeometry.End(muzzle, target, source.PierceLength));
+                    SpawnRaise(direction, muzzle, PierceGeometry.End(muzzle, target, source.PierceLength));
                     SpawnSniperImpact(muzzle, 0.75f, OrderFor(direction, 1));
                     return;
                 }
@@ -1057,13 +1071,13 @@ namespace PokerDefense.UI
         }
 
         // 짧은 백색 충격과 흩어지는 황동색 파편. 원형 마법진이나 지속 광선은 사용하지 않는다.
-        public void SpawnSniperImpact(Vector2 position, float size = 1f, int order = FrontOrder + 2)
+        public void SpawnSniperImpact(Vector2 position, float size = 1f, int order = FrontOrder + 2, float delay = 0f)
         {
             var impact = impacts[impactCursor];
             impactCursor = (impactCursor + 1) % impacts.Length;
             impact.Position = position;
             impact.Size = size;
-            impact.BornAt = Time.time;
+            impact.BornAt = Time.time + delay;
             impact.Core.sortingOrder = order;
             foreach (var spark in impact.Sparks) spark.sortingOrder = order;
             TickImpact(impact);
@@ -1158,7 +1172,7 @@ namespace PokerDefense.UI
             foreach (var raise in raises)
             {
                 raise.BornAt = float.NegativeInfinity;
-                raise.Check.enabled = raise.Glow.enabled = raise.Core.enabled = raise.Head.enabled = false;
+                raise.Trail.enabled = raise.Glow.enabled = raise.Core.enabled = raise.Bullet.enabled = raise.Halo.enabled = false;
             }
             foreach (var chip in chips)
             {

@@ -616,10 +616,10 @@ namespace PokerDefense.UI
                     bool tempest = recent[i].Source != null && recent[i].Source.Id == TempestId;
                     float hitDelay = tempest ? SpawnTempestChain(recent[i]) : 0f;
 
-                    // 체크레이즈는 굵은 광선이 다 뻗을 때 맞은 것으로 보이게 늦추고 칩을 내려앉힘
+                    // 체크레이즈는 탄이 그 적에 닿을 때 맞은 것으로 보이게 늦추고 칩을 내려앉힘
                     if (recent[i].Source != null && recent[i].Source.Id == ShotEffects.CheckRaiseId)
                     {
-                        hitDelay = ShotEffects.RaiseHitDelay;
+                        hitDelay = ShotEffects.RaiseHitDelay(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Position);
                         shotEffects.SpawnChip(recent[i].Position, hitDelay);
                     }
 
@@ -637,7 +637,7 @@ namespace PokerDefense.UI
 
                     Spawn(recent[i].Position, recent[i].Source, hitDelay);
                     if (recent[i].Source != null && recent[i].Source.StraightPierce)
-                        shotEffects.SpawnSniperImpact(recent[i].Position);
+                        shotEffects.SpawnSniperImpact(recent[i].Position, delay: hitDelay);
                     anyNewHit = true;
 
                     // 범위 공격은 맞은 적마다가 아니라 한 발에 한 번 착탄 지점으로 Tracer를 그림 (SpawnSplash)
