@@ -8,12 +8,12 @@ namespace PokerDefense.UI
     /**
      * GameSpeedButton
      *
-     * 누를 때마다 배속을 1x -> 2x -> 3x 순서로 바꾸는 배속 버튼
+     * 누를 때마다 배속을 1x -> 2x 순서로 바꾸는 배속 버튼
      * 일시정지 중에는 눌러도 바뀌지 않음
      */
     public sealed class GameSpeedButton : MonoBehaviour
     {
-        static readonly float[] Steps = { 1f, 2f, 3f };
+        static readonly float[] Steps = { 1f, 2f };
 
         [SerializeField] Button button;
         [SerializeField] TMP_Text label;

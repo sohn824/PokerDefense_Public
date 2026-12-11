@@ -280,6 +280,7 @@ namespace PokerDefense.UI
         // 소버린 탄 - 지금 보고 있는 발의 시각·쏜 칸 (한 발에 총구 화염을 한 번만 띄우기 위함)
         const string SovereignId = "royal_straight_flush";
         const float RoyalImpactSize = 0.6f;
+        const float RoyalImpactSeconds = 0.12f;
         float royalTime = -1f;
         Vector2 royalOrigin;
 
@@ -952,7 +953,7 @@ namespace PokerDefense.UI
         void SpawnRoyalShot(CombatContext.HitEvent hit)
         {
             shotEffects.SpawnRoyalShot(hit.Source, hit.Origin, hit.Direction, hit.Position);
-            shotEffects.SpawnSniperImpact(hit.Position, RoyalImpactSize);
+            shotEffects.SpawnSniperImpact(hit.Position, RoyalImpactSize, seconds: RoyalImpactSeconds);
             if (hit.Time == royalTime && hit.Origin == royalOrigin)
             {
                 return;

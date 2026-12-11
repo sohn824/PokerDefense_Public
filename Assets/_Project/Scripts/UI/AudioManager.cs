@@ -44,8 +44,8 @@ namespace PokerDefense.UI
 
         public static AudioManager Instance { get; private set; }
 
-        // 로열 라이플은 초당 발사 수가 많아 쿨타임을 따로 짧게 잡음
-        public const float RoyalRifleCooldown = 0.04f;
+        // 로열 라이플은 2배속에서 발사음이 이어져 들리지 않게 쿨타임을 따로 잡음
+        public const float RoyalRifleCooldown = 0.1f;
 
         // 클릭 대사를 다시 낼 수 있기까지의 시간(초), 모든 유닛이 함께 씀
         const float ClickVoiceCooldown = 2f;
@@ -544,7 +544,9 @@ namespace PokerDefense.UI
             }
 
             busyUntil[slot] = now + clip.length / source.pitch;
-            loudUntil[slot] = combatCue ? Math.Min(busyUntil[slot], now + CombatLoudSeconds) : busyUntil[slot];
+            // 로열 라이플은 다음 발과 볼륨이 겹쳐 잡히지 않게 해 다른 발사음의 자리를 남김
+            double loudSeconds = id == Sfx.FireRoyalRifle ? RoyalRifleCooldown : CombatLoudSeconds;
+            loudUntil[slot] = combatCue ? Math.Min(busyUntil[slot], now + loudSeconds) : busyUntil[slot];
             gate.MarkPlayed((int)id, now, cue.cooldown);
 
             // 중요한 효과음이 잘 들리도록 BGM 볼륨을 잠깐 줄임 (최대 1.5초)

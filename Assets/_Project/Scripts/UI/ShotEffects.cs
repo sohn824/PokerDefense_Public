@@ -75,7 +75,7 @@ namespace PokerDefense.UI
 
         // 소버린 탄 - 번짐·심 굵기, 탄두 크기, 시간 (탄두가 적에 닿기까지 RoyalTravelRatio)
         const int RoyalPoolSize = 32;
-        const float RoyalSeconds = 0.11f;
+        const float RoyalSeconds = 0.06f;
         const float RoyalTravelRatio = 0.35f;
         const float RoyalGlowThickness = 0.26f;
         const float RoyalCoreThickness = 0.075f;
@@ -85,7 +85,7 @@ namespace PokerDefense.UI
 
         // 소버린 총구 화염 - 뻗는 길이·굵기, 둥근 번짐 크기, 시간
         const int RoyalMuzzlePoolSize = 8;
-        const float RoyalMuzzleSeconds = 0.07f;
+        const float RoyalMuzzleSeconds = 0.05f;
         const float RoyalFlameLength = 0.55f;
         const float RoyalFlameThickness = 0.22f;
         const float RoyalMuzzleGlowSize = 0.45f;
@@ -319,6 +319,7 @@ namespace PokerDefense.UI
             public Vector2 Position;
             public float BornAt = float.NegativeInfinity;
             public float Size;
+            public float Seconds;
         }
 
         // 총구에서 적까지 날아가는 Tracer 1개
@@ -1071,12 +1072,13 @@ namespace PokerDefense.UI
         }
 
         // 짧은 백색 충격과 흩어지는 황동색 파편. 원형 마법진이나 지속 광선은 사용하지 않는다.
-        public void SpawnSniperImpact(Vector2 position, float size = 1f, int order = FrontOrder + 2, float delay = 0f)
+        public void SpawnSniperImpact(Vector2 position, float size = 1f, int order = FrontOrder + 2, float delay = 0f, float seconds = 0.24f)
         {
             var impact = impacts[impactCursor];
             impactCursor = (impactCursor + 1) % impacts.Length;
             impact.Position = position;
             impact.Size = size;
+            impact.Seconds = seconds;
             impact.BornAt = Time.time + delay;
             impact.Core.sortingOrder = order;
             foreach (var spark in impact.Sparks) spark.sortingOrder = order;
@@ -1085,7 +1087,7 @@ namespace PokerDefense.UI
 
         static void TickImpact(Impact impact)
         {
-            float t = (Time.time - impact.BornAt) / 0.24f;
+            float t = (Time.time - impact.BornAt) / impact.Seconds;
             bool visible = t >= 0 && t < 1;
             impact.Core.enabled = visible && t < 0.38f;
             if (impact.Core.enabled)
