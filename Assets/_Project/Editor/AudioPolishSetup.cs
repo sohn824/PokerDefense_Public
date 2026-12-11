@@ -28,7 +28,7 @@ namespace PokerDefense.Editor
             "fire_triple", "fire_straight", "fire_flush", "fire_full_house",
             "fire_four_kind", "fire_back_straight", "fire_mountain", "fire_straight_flush",
             "fire_back_straight_flush", "fire_community", "fire_check_raise",
-            "fire_reraise", "fire_all_in"
+            "fire_reraise", "fire_all_in", "fire_high_card"
         };
 
         // Sfx 순서와 같은 순서의 볼륨
@@ -39,11 +39,11 @@ namespace PokerDefense.Editor
             0.42f, 0.35f, 0.27f, 0.12f,
             0.46f, 0.52f, 0.42f, 0.7f, 0.22f,
             0.15f, 0.05f, 0.31f, 0.18f, 0.2f, 0.28f,
-            0.21f, 0.33f, 0.3f, 0.32f, 0.36f,
+            0.21f, 0.33f, 0.4f, 0.32f, 0.36f,
             0.56f, 0.5f, 0.55f, 0.5f,
             0.68f, 0.37f, 0.62f, 0.6f,
             0.42f, 0.52f, 0.56f,
-            0.46f, 0.72f
+            0.46f, 0.72f, 0.32f
         };
 
         [MenuItem("Tools/Poker Defense/Apply Audio Polish")]

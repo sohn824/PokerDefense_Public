@@ -27,7 +27,7 @@ namespace PokerDefense.UI
             FireStraight, FireFlush, FireFullHouse, FireFourKind,
             FireBackStraight, FireMountain, FireStraightFlush,
             FireBackStraightFlush, FireCommunity, FireCheckRaise,
-            FireReraise, FireAllIn
+            FireReraise, FireAllIn, FireHighCard
         }
 
         // 사운드 하나를 담당하는 클래스
@@ -44,8 +44,14 @@ namespace PokerDefense.UI
 
         public static AudioManager Instance { get; private set; }
 
-        // 로열 라이플은 2배속에서 발사음이 이어져 들리지 않게 쿨타임을 따로 잡음
-        public const float RoyalRifleCooldown = 0.1f;
+        // 로열 라이플은 연사 한 묶음이 한 클립이라 세 발에 한 번꼴로 나게 쿨타임을 따로 잡음
+        public const float RoyalRifleCooldown = 0.35f;
+
+        // 로열 라이플이 이 시간(게임 시간 초) 동안 쏘지 않으면 남은 발사음을 끊음
+        const float RoyalRifleStopDelay = 0.2f;
+
+        // 끊을 때 잡음이 나지 않게 줄이는 속도 (초당 줄어드는 볼륨, 0.05초쯤 걸림)
+        const float RoyalRifleFadeSpeed = 6f;
 
         // 클릭 대사를 다시 낼 수 있기까지의 시간(초), 모든 유닛이 함께 씀
         const float ClickVoiceCooldown = 2f;
@@ -83,6 +89,10 @@ namespace PokerDefense.UI
 
         // 볼륨 상한 계산에 이 보이스를 넣는 시각의 끝
         readonly double[] loudUntil = new double[TotalVoices];
+
+        // 이 보이스가 로열 라이플 발사음을 재생하는지
+        readonly bool[] royalRifleVoices = new bool[TotalVoices];
+        float lastRoyalRifleShotAt;
 
         AudioSource musicB;
         AudioSource voiceSource;
@@ -199,6 +209,8 @@ namespace PokerDefense.UI
             // AudioPreferences 속성은 읽을 때마다 PlayerPrefs를 다시 읽으므로 루프 밖에서 한 번만 읽음
             float effectsGain = AudioPreferences.EffectsGain;
 
+            CutRoyalRifle();
+
             for (int i = 0; i < voices.Length; i++)
             {
                 voices[i].volume = voiceGains[i] * effectsGain;
@@ -242,6 +254,34 @@ namespace PokerDefense.UI
             if (blend == 1f && targetBlend == 1f && musicSource.isPlaying)
             {
                 musicSource.Stop();
+            }
+        }
+
+        // 로열 라이플이 사격을 멈추면 재생 중인 발사음을 짧게 줄여 끊음
+        // 게임 시간으로 재서 일시정지 중에는 끊지 않음
+        void CutRoyalRifle()
+        {
+            if (Time.time - lastRoyalRifleShotAt <= RoyalRifleStopDelay)
+            {
+                return;
+            }
+
+            for (int i = 0; i < FireVoices; i++)
+            {
+                if (royalRifleVoices[i] == false)
+                {
+                    continue;
+                }
+
+                voiceGains[i] = Mathf.MoveTowards(voiceGains[i], 0f, RoyalRifleFadeSpeed * Time.deltaTime);
+
+                if (voiceGains[i] == 0f)
+                {
+                    voices[i].Stop();
+                    royalRifleVoices[i] = false;
+                    busyUntil[i] = 0;
+                    loudUntil[i] = 0;
+                }
             }
         }
 
@@ -334,7 +374,8 @@ namespace PokerDefense.UI
                 || id == Sfx.FireBackStraight || id == Sfx.FireMountain
                 || id == Sfx.FireStraightFlush || id == Sfx.FireBackStraightFlush
                 || id == Sfx.FireCommunity || id == Sfx.FireCheckRaise
-                || id == Sfx.FireReraise || id == Sfx.FireAllIn;
+                || id == Sfx.FireReraise || id == Sfx.FireAllIn
+                || id == Sfx.FireHighCard;
         }
 
         // 착탄·처치음인지 확인
@@ -349,7 +390,12 @@ namespace PokerDefense.UI
         // 지정 유닛은 전용 발사음, 나머지는 공격 패턴별 발사음을 씀
         public static Sfx FireCue(UnitDefinition unit)
         {
-            if (unit != null && (unit.Id == "high_card" || unit.Id == "one_pair"))
+            if (unit != null && unit.Id == "high_card")
+            {
+                return Sfx.FireHighCard;
+            }
+
+            if (unit != null && unit.Id == "one_pair")
             {
                 return Sfx.FirePistol;
             }
@@ -462,6 +508,12 @@ namespace PokerDefense.UI
                 return;
             }
 
+            // 쿨타임에 걸려 소리가 나지 않는 발도 쏜 것으로 기록함
+            if (id == Sfx.FireRoyalRifle)
+            {
+                lastRoyalRifleShotAt = Time.time;
+            }
+
             double now = AudioSettings.dspTime;
 
             if (gate.IsReady((int)id, now) == false)
@@ -535,6 +587,7 @@ namespace PokerDefense.UI
             source.clip = clip;
             source.pitch = 1f + (float)(random.NextDouble() * 2 - 1) * cue.pitchVariation;
             voiceGains[slot] = gain;
+            royalRifleVoices[slot] = id == Sfx.FireRoyalRifle;
             source.volume = gain * AudioPreferences.EffectsGain;
             source.Play();
 
