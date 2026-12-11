@@ -51,8 +51,23 @@ namespace PokerDefense.UI
         // 로열 라이플이 이 시간(게임 시간 초) 동안 쏘지 않으면 남은 발사음을 끊음
         const float RoyalRifleStopDelay = 0.2f;
 
-        // 끊을 때 잡음이 나지 않게 줄이는 속도 (초당 줄어드는 볼륨, 0.05초쯤 걸림)
-        const float RoyalRifleFadeSpeed = 6f;
+        // 발사음을 끊을 때 잡음이 나지 않게 줄이는 속도 (초당 줄어드는 볼륨, 0.1초 안에 꺼짐)
+        const float FireFadeSpeed = 6f;
+
+        // 같은 발사음이 동시에 나는 최대 개수, 넘으면 가장 오래된 소리를 끊음
+        const int MaxSameFire = 2;
+
+        // 발사음을 모두 합친 볼륨 상한, 넘으면 새 소리를 막지 않고 큰 한 방이 아닌 발사음을 같은 비율로 줄임
+        const float FireCap = 1f;
+
+        // 큰 한 방이 상한을 다 차지해도 나머지 발사음에 남기는 볼륨
+        const float FireCapFloor = 0.25f;
+
+        // 줄인 발사음 볼륨이 원래대로 돌아오는 속도 (초당)
+        const float FireScaleRecovery = 3f;
+
+        // 볼륨이 이 값 이상인 발사음은 큰 한 방으로 보고 줄이지 않음
+        const float BigShotGain = 0.7f;
 
         // 클릭 대사를 다시 낼 수 있기까지의 시간(초), 모든 유닛이 함께 씀
         const float ClickVoiceCooldown = 2f;
@@ -69,15 +84,15 @@ namespace PokerDefense.UI
         [SerializeField] AudioClip bgmBoss;
         [SerializeField] Cue[] cues = Array.Empty<Cue>();
 
-        // 앞 8개는 전투 사운드 전용, 나머지는 그 외 사운드
-        // 전투 사운드 중 앞 5개는 발사음, 뒤 3개는 착탄·처치음이 씀
-        const int FireVoices = 5;
-        const int CombatVoices = 8;
+        // 앞 13개는 전투 사운드 전용, 나머지는 그 외 사운드
+        // 전투 사운드 중 앞 10개는 발사음, 뒤 3개는 착탄·처치음이 씀
+        const int FireVoices = 10;
+        const int CombatVoices = 13;
 
         // 전투 사운드가 볼륨 상한을 차지하는 시간(초)
         // 뒤쪽의 작은 울림이 다른 전투 사운드를 막지 않게 큰 소리가 나는 앞부분만 셈
         const double CombatLoudSeconds = 0.3;
-        const int TotalVoices = 16;
+        const int TotalVoices = 21;
 
         readonly Dictionary<Sfx, Cue> lookup = new Dictionary<Sfx, Cue>();
         readonly Dictionary<Sfx, int> lastVariant = new Dictionary<Sfx, int>();
@@ -91,9 +106,14 @@ namespace PokerDefense.UI
         // 볼륨 상한 계산에 이 보이스를 넣는 시각의 끝
         readonly double[] loudUntil = new double[TotalVoices];
 
-        // 이 보이스가 로열 라이플 발사음을 재생하는지
-        readonly bool[] royalRifleVoices = new bool[TotalVoices];
+        // 보이스마다 재생 중인 사운드와 재생을 시작한 시각, 줄여서 끊는 중인지
+        readonly Sfx[] voiceIds = new Sfx[TotalVoices];
+        readonly double[] startedAt = new double[TotalVoices];
+        readonly bool[] fading = new bool[TotalVoices];
         float lastRoyalRifleShotAt;
+
+        // 큰 한 방이 아닌 발사음에 곱하는 볼륨
+        float fireScale = 1f;
 
         AudioSource musicB;
         AudioSource voiceSource;
@@ -211,10 +231,13 @@ namespace PokerDefense.UI
             float effectsGain = AudioPreferences.EffectsGain;
 
             CutRoyalRifle();
+            FadeFireVoices();
+            MixFireVoices();
 
             for (int i = 0; i < voices.Length; i++)
             {
-                voices[i].volume = voiceGains[i] * effectsGain;
+                float scale = i < FireVoices ? FireScaleOf(i) : 1f;
+                voices[i].volume = voiceGains[i] * scale * effectsGain;
             }
 
             voiceSource.volume = voiceVolume * effectsGain;
@@ -269,21 +292,114 @@ namespace PokerDefense.UI
 
             for (int i = 0; i < FireVoices; i++)
             {
-                if (royalRifleVoices[i] == false)
+                if (voiceIds[i] == Sfx.FireRoyalRifle && busyUntil[i] > 0)
+                {
+                    fading[i] = true;
+                }
+            }
+        }
+
+        // 끊기로 한 발사음을 줄이고, 다 줄면 보이스를 비움
+        void FadeFireVoices()
+        {
+            for (int i = 0; i < FireVoices; i++)
+            {
+                if (fading[i] == false)
                 {
                     continue;
                 }
 
-                voiceGains[i] = Mathf.MoveTowards(voiceGains[i], 0f, RoyalRifleFadeSpeed * Time.deltaTime);
+                voiceGains[i] = Mathf.MoveTowards(voiceGains[i], 0f, FireFadeSpeed * Time.unscaledDeltaTime);
 
                 if (voiceGains[i] == 0f)
                 {
                     voices[i].Stop();
-                    royalRifleVoices[i] = false;
+                    fading[i] = false;
                     busyUntil[i] = 0;
                     loudUntil[i] = 0;
                 }
             }
+        }
+
+        // 지금 울리는 발사음의 볼륨 합에 맞춰 큰 한 방이 아닌 발사음의 볼륨을 정함
+        // 줄일 때는 바로, 돌아올 때는 서서히 바꿈
+        void MixFireVoices()
+        {
+            double now = AudioSettings.dspTime;
+            float big = 0f;
+            float rest = 0f;
+
+            for (int i = 0; i < FireVoices; i++)
+            {
+                if (loudUntil[i] <= now)
+                {
+                    continue;
+                }
+
+                if (IsBigShot(i))
+                {
+                    big += voiceGains[i];
+                }
+                else
+                {
+                    rest += voiceGains[i];
+                }
+            }
+
+            float room = Mathf.Max(FireCap - big, FireCapFloor);
+            float target = rest > room ? room / rest : 1f;
+            fireScale = target < fireScale ? target
+                : Mathf.MoveTowards(fireScale, target, FireScaleRecovery * Time.unscaledDeltaTime);
+        }
+
+        bool IsBigShot(int i) => lookup.TryGetValue(voiceIds[i], out Cue cue) && cue.gain >= BigShotGain;
+
+        float FireScaleOf(int i) => IsBigShot(i) ? 1f : fireScale;
+
+        // 발사음을 낼 보이스를 고름 (낼 수 없으면 -1)
+        // 빈 보이스가 없으면 여운만 남았거나 새 소리보다 작은 소리 중 가장 작은 것을 끊고 씀
+        int PickFireVoice(Sfx id, float gain, double now)
+        {
+            int free = -1;
+            int quietest = -1;
+            float lowest = float.MaxValue;
+            int same = 0;
+            int oldest = -1;
+
+            for (int i = 0; i < FireVoices; i++)
+            {
+                if (busyUntil[i] <= now)
+                {
+                    free = free < 0 ? i : free;
+                    continue;
+                }
+
+                bool tail = loudUntil[i] <= now;
+                float weight = tail ? voiceGains[i] - 1f : voiceGains[i];
+
+                if ((tail || voiceGains[i] < gain) && weight < lowest)
+                {
+                    lowest = weight;
+                    quietest = i;
+                }
+
+                if (voiceIds[i] == id && fading[i] == false)
+                {
+                    same++;
+
+                    if (oldest < 0 || startedAt[i] < startedAt[oldest])
+                    {
+                        oldest = i;
+                    }
+                }
+            }
+
+            if (same >= MaxSameFire)
+            {
+                fading[oldest] = true;
+            }
+
+            return free >= 0 ? free : quietest;
         }
 
         void SelectMusic(AudioClip clip)
@@ -542,13 +658,14 @@ namespace PokerDefense.UI
             bool hitCue = IsHitCue(id);
             int first = hitCue ? FireVoices : combatCue ? 0 : CombatVoices;
             int end = hitCue ? CombatVoices : combatCue ? FireVoices : TotalVoices;
-            float poolCap = hitCue ? 0.2f : combatCue ? 0.6f : 0.39f;
+            bool fireCue = combatCue && hitCue == false;
+            float poolCap = hitCue ? 0.2f : 0.39f;
 
             // 비어 있는 보이스를 찾음
-            // 모두 재생 중이면 기존 소리를 끊지 않고 새 소리를 재생하지 않음
-            int slot = -1;
+            // 발사음이 아니면 모두 재생 중일 때 기존 소리를 끊지 않고 새 소리를 재생하지 않음
+            int slot = fireCue ? PickFireVoice(id, sfxVolume * cue.gain, now) : -1;
 
-            for (int i = first; i < end; i++)
+            for (int i = first; i < end && fireCue == false; i++)
             {
                 if (busyUntil[i] <= now)
                 {
@@ -588,9 +705,10 @@ namespace PokerDefense.UI
                 }
             }
 
+            // 발사음은 여기서 막지 않고 MixFireVoices가 함께 줄임
             // 런 결과음은 직전 보스 처치음이 남은 볼륨을 차지해도 묻히지 않도록 상한을 받지 않음
             bool runEndCue = id == Sfx.StageClear || id == Sfx.GameOver;
-            float gain = runEndCue ? sfxVolume * cue.gain
+            float gain = fireCue || runEndCue ? sfxVolume * cue.gain
                 : Mathf.Min(sfxVolume * cue.gain, poolCap - usedGain);
 
             if (gain < 0.01f)
@@ -604,8 +722,10 @@ namespace PokerDefense.UI
             source.clip = clip;
             source.pitch = 1f + (float)(random.NextDouble() * 2 - 1) * cue.pitchVariation;
             voiceGains[slot] = gain;
-            royalRifleVoices[slot] = id == Sfx.FireRoyalRifle;
-            source.volume = gain * AudioPreferences.EffectsGain;
+            voiceIds[slot] = id;
+            startedAt[slot] = now;
+            fading[slot] = false;
+            source.volume = gain * (fireCue ? FireScaleOf(slot) : 1f) * AudioPreferences.EffectsGain;
             source.Play();
 
             if (id == Sfx.EnemyDeathBig)
@@ -717,6 +837,7 @@ namespace PokerDefense.UI
 
             Array.Clear(busyUntil, 0, busyUntil.Length);
             Array.Clear(loudUntil, 0, loudUntil.Length);
+            Array.Clear(fading, 0, fading.Length);
             gate.Clear();
         }
 
