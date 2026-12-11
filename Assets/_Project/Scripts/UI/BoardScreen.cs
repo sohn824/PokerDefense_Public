@@ -349,7 +349,7 @@ namespace PokerDefense.UI
             UnitInstance pending = placement.Pending;
             if (pending != null)
             {
-                decision.Open($"{pending.DisplayLabel} 소환을 포기할까요?\n이번 라운드에는 다시 소환되지 않습니다.", () =>
+                decision.Open($"{pending.DisplayLabel} 소환을 포기할까요?\n이번 라운드에는 다시 소환되지 않습니다.\n\n{RetireRewardText(pending)}", () =>
                 {
                     if (placement.Pending == pending) placement.TryDiscardPending();
                 });
@@ -370,7 +370,7 @@ namespace PokerDefense.UI
             }
         }
 
-        // 퇴장하면 받는 점수를 확인 창에 적는 문구
+        // 퇴장·교체·소환 포기로 받는 점수를 확인 창에 적는 문구
         string RetireRewardText(UnitInstance unit)
         {
             int now = placement.RetirePoints;

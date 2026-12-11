@@ -275,9 +275,11 @@ namespace PokerDefense.Game
             {
                 return false;
             }
+            UnitInstance discarded = Pending;
             Pending = null;
             PendingChanged?.Invoke(null);
             BoardActed?.Invoke(BoardAction.Discarded);
+            RewardRetire(discarded);
             return true;
         }
 
@@ -312,7 +314,7 @@ namespace PokerDefense.Game
         // 퇴장 점수를 다 모아 조커를 받았을 때 발생 (인자는 받은 장수, 구독 - BoardScreen)
         public event Action<int> RetireJokerGained;
 
-        // 퇴장 확인 창에 쓰는 값 - 지금 퇴장 점수
+        // 퇴장·교체·소환 포기 확인 창에 쓰는 값 - 지금 퇴장 점수
         public int RetirePoints => stage.Stage.RetirePoints;
 
 #if UNITY_EDITOR
