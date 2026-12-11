@@ -10,10 +10,11 @@ namespace PokerDefense.UI
      *
      * 보드 한 칸의 월드 스페이스 표현과 클릭 판정 영역
      *
-     * highlight - 놓을 수 있는 칸·고를 수 있는 칸(흰색)과 고른 칸(노랑)
+     * highlight - 놓을 수 있는 칸·고를 수 있는 칸(흰색), 고른 칸(노랑), 합칠 수 있는 칸(깜빡이는 금색)
      * art - 유닛 아트
      * muzzle - 발사 순간의 총구 화염 (총구가 여럿이면 복제해 씀)
      * starLabel - 성급 별
+     * combineMark - 조합할 수 있는 유닛 표시 (같은 조합의 두 재료는 같은 색)
      * actionHint - 이 칸을 누르면 일어날 일 (배치·합치기·유닛 교체·이동·교환 등)
      * hitbox - BoardScreen의 Physics2D 클릭 검사 대상 (누를 수 없는 칸은 꺼 둠)
      */
@@ -21,6 +22,16 @@ namespace PokerDefense.UI
     {
         static readonly Color PlaceableColor = new Color(1f, 1f, 1f, 0.22f);
         static readonly Color SelectedColor = new Color(1f, 0.82f, 0.15f, 0.45f);
+
+        // 합칠 수 있는 칸의 깜빡임 (투명도가 최소·최대 사이를 오감)
+        static readonly Color MergeColor = new Color(1f, 0.72f, 0.1f);
+        const float MergePulseSpeed = 5f;
+        const float MergeAlphaMin = 0.3f;
+        const float MergeAlphaMax = 1f;
+
+        // 조합 표시의 위치 오프셋 (칸 오른쪽 위)과 커졌다 작아지는 정도
+        static readonly Vector3 CombineMarkPosition = new Vector3(0.34f, 0.2f, 0f);
+        const float CombineMarkPulse = 0.15f;
 
         // 아트는 칸 높이의 85%로 두고 발끝을 칸 바닥에 붙임
         const float ArtScale = 0.85f;
@@ -103,6 +114,12 @@ namespace PokerDefense.UI
 
         // 선택 후 이 칸을 누르면 무슨 일이 일어나는지 미리 보여주는 문구
         TextMeshPro actionHint;
+
+        // 조합할 수 있는 유닛에 띄우는 표시
+        TextMeshPro combineMark;
+
+        // 합칠 수 있는 칸이라 깜빡이는 중인지
+        bool mergePulse;
 
         UnitInstance current;
 
@@ -188,7 +205,52 @@ namespace PokerDefense.UI
             if (actionHint == null)
             {
                 BuildActionHint();
+                BuildCombineMark();
                 BuildPromote();
+            }
+        }
+
+        // Bind에서 처음 한 번 호출
+        // starLabel을 복제해 조합 표시용 라벨을 만듦
+        void BuildCombineMark()
+        {
+            combineMark = Instantiate(starLabel, transform);
+            combineMark.name = "CombineMark";
+            combineMark.transform.localPosition = CombineMarkPosition;
+            combineMark.rectTransform.sizeDelta = new Vector2(1f, 0.5f);
+            combineMark.fontSize = starLabel.fontSize * 1.4f;
+            combineMark.color = Color.white;
+            combineMark.outlineColor = new Color32(0, 0, 0, 255);
+            combineMark.outlineWidth = 0.3f;
+            combineMark.alignment = TextAlignmentOptions.Center;
+            combineMark.sortingOrder = 8;
+            combineMark.textWrappingMode = TextWrappingModes.NoWrap;
+            combineMark.text = string.Empty;
+            combineMark.gameObject.SetActive(false);
+        }
+
+        // 조합 표시를 바꿈 (빈 문자열이면 숨김)
+        public void SetCombineMark(string text)
+        {
+            combineMark.text = text;
+            combineMark.gameObject.SetActive(string.IsNullOrEmpty(text) == false);
+        }
+
+        // 합칠 수 있는 칸의 깜빡임과 조합 표시의 움직임 (일시정지 중에도 실제 시간으로 움직임)
+        void Update()
+        {
+            float wave = (Mathf.Sin(Time.unscaledTime * MergePulseSpeed) + 1f) * 0.5f;
+
+            if (mergePulse)
+            {
+                Color color = MergeColor;
+                color.a = Mathf.Lerp(MergeAlphaMin, MergeAlphaMax, wave);
+                highlight.color = color;
+            }
+
+            if (combineMark != null && combineMark.gameObject.activeSelf)
+            {
+                combineMark.transform.localScale = Vector3.one * (1f + CombineMarkPulse * wave);
             }
         }
 
@@ -659,10 +721,11 @@ namespace PokerDefense.UI
             return scale;
         }
 
-        // 고른 칸은 노랑, 나머지 켜진 칸(놓을 수 있는 칸·고를 수 있는 칸)은 흰색
-        public void SetHighlight(bool on, bool selected)
+        // 고른 칸은 노랑, 합칠 수 있는 칸은 깜빡이는 금색, 나머지 켜진 칸은 흰색
+        public void SetHighlight(bool on, bool selected, bool merge = false)
         {
             highlight.enabled = on;
+            mergePulse = on && merge && selected == false;
             highlight.color = selected ? SelectedColor : PlaceableColor;
         }
 

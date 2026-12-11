@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using PokerDefense.Poker;
 using UnityEngine;
 
@@ -159,6 +160,34 @@ namespace PokerDefense.Game
                 || Pending != null || round.Phase != RoundPhase.Place || combat == null || combat.IsFighting
                 || flow == null || flow.IsWaitingForBreak || flow.IsFinished) return null;
             return unitTable.FindCombination(board[from], board[to]);
+        }
+
+        // 지금 보드의 재료로 만들 수 있는 레시피 목록 (등록 순서, 조합 표시용)
+        // 손패 확정 뒤 전투 시작 전이 아니면 빈 목록 (대기 유닛이 있어도 보여줌)
+        public List<HandUnitTable.Combination> ReadyCombinations()
+        {
+            List<HandUnitTable.Combination> ready = new List<HandUnitTable.Combination>();
+
+            if (round.Phase != RoundPhase.Place || combat == null || combat.IsFighting
+                || flow == null || flow.IsWaitingForBreak || flow.IsFinished)
+            {
+                return ready;
+            }
+
+            for (int i = 0; i < GridBoard.SlotCount; i++)
+            {
+                for (int j = i + 1; j < GridBoard.SlotCount; j++)
+                {
+                    HandUnitTable.Combination recipe = unitTable.FindCombination(board[i], board[j]);
+
+                    if (recipe != null && ready.Contains(recipe) == false)
+                    {
+                        ready.Add(recipe);
+                    }
+                }
+            }
+
+            return ready;
         }
 
         // 정보 카드용 성급 없음 안내와 재료로 쓰는 레시피 (현재 조합 가능 여부와는 무관함)

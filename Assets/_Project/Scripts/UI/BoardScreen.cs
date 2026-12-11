@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using PokerDefense.Game;
 using TMPro;
 using UnityEngine;
@@ -15,7 +16,7 @@ namespace PokerDefense.UI
      * 슬롯은 월드 스페이스라 UI 버튼이 아니고 Update에서 포인터 위치를 Physics2D로 직접 검사
      *
      * 슬롯 눌렀을 때 처리
-     * Pending(배치 대기)이 있을 때 - 배치·합치기, 다른 유닛이 있는 칸이면 교체 확인 창
+     * Pending(배치 대기)이 있을 때 - 배치·합치기, 다른 유닛이 있는 칸이면 정보 보기 (빈 칸이 없을 때만 교체 확인 창)
      * 고른 유닛이 없을 때 - 그 유닛 선택
      * 고른 유닛이 있을 때 - 빈 칸이면 이동, 조합 가능하면 확인 창, 같은 유닛·성급이면 머지, 그 외엔 자리 교환
      *
@@ -55,7 +56,16 @@ namespace PokerDefense.UI
         const float ShakePromoteMax = 0.06f;
         const float ShakePromoteMaxSeconds = 0.3f;
 
+        // 조합 표시에 쓰는 글자와 레시피별 색 (같은 조합의 두 재료를 같은 색으로 이음)
+        const string CombineSymbol = "◆";
+        static readonly string[] CombineColors = { "#C98BFF", "#5FE3FF", "#FF9A3D", "#7DFF8A", "#FF7DB8" };
+
         int selected = NoSelection;
+
+        // 배치 대기 중에 정보를 보고 있는 칸 (대기 유닛을 놓을 때까지만 씀)
+        int inspected = NoSelection;
+
+        HoldButton retireHold;
 
         ScreenShake shake;
 
@@ -72,6 +82,9 @@ namespace PokerDefense.UI
             }
 
             sellButton.onClick.AddListener(OnSell);
+            retireHold = sellButton.gameObject.AddComponent<HoldButton>();
+            retireHold.Build(sellLabel.transform);
+            retireHold.Held += OnRetireHeld;
 
             BuildRangeRing();
             shake = new ScreenShake(boardCamera != null ? boardCamera.transform : null);
@@ -127,9 +140,10 @@ namespace PokerDefense.UI
             if (hit == null)
             {
                 // 빈 배경을 누르면 유닛 선택 해제
-                if (selected != NoSelection)
+                if (selected != NoSelection || inspected != NoSelection)
                 {
                     selected = NoSelection;
+                    inspected = NoSelection;
                     Refresh();
                 }
 
@@ -154,6 +168,7 @@ namespace PokerDefense.UI
             }
 
             selected = NoSelection;
+            inspected = NoSelection;
             Refresh();
         }
 
@@ -229,11 +244,15 @@ namespace PokerDefense.UI
             {
                 if (placement.TryPlace(slot.Index) == false)
                 {
-                    // 다른 유닛이 있는 칸이면 교체 확인 창을 엶
+                    // 다른 유닛이 있는 칸이면, 빈 칸이 남았을 때는 정보만 보여주고 꽉 찼을 때만 교체 확인 창을 엶
                     UnitInstance old = placement.Board[slot.Index];
                     UnitInstance next = placement.Pending;
                     int index = slot.Index;
-                    if (old != null)
+                    if (old != null && HasEmptySlot())
+                    {
+                        Inspect(index);
+                    }
+                    else if (old != null)
                     {
                         decision.Open($"{old.DisplayLabel} 퇴장\n↓\n{next.DisplayLabel} 배치\n\n기존 유닛은 사라집니다.", () =>
                         {
@@ -297,7 +316,33 @@ namespace PokerDefense.UI
             Refresh();
         }
 
-        // 소환 포기·퇴장 버튼
+        // 배치 대기 중에 index 유닛의 정보를 보여줌 (같은 칸을 다시 누르면 대기 유닛 정보로 돌아감)
+        void Inspect(int index)
+        {
+            inspected = inspected == index ? NoSelection : index;
+
+            if (inspected != NoSelection)
+            {
+                AudioManager.Instance?.PlayClickVoice(unitCard.VisualOf(placement.Board[index].Definition)?.clickVoices);
+            }
+
+            Refresh();
+        }
+
+        bool HasEmptySlot()
+        {
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (placement.Board[i] == null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // 소환 포기 버튼 (퇴장은 길게 눌러야 해서 OnRetireHeld가 맡음)
         void OnSell()
         {
             UnitInstance pending = placement.Pending;
@@ -308,7 +353,12 @@ namespace PokerDefense.UI
                     if (placement.Pending == pending) placement.TryDiscardPending();
                 });
             }
-            else if (selected != NoSelection)
+        }
+
+        // 퇴장 버튼을 끝까지 길게 눌렀을 때
+        void OnRetireHeld()
+        {
+            if (placement.Pending == null && selected != NoSelection)
             {
                 int index = selected;
                 UnitInstance unit = placement.Board[index];
@@ -331,23 +381,30 @@ namespace PokerDefense.UI
                 selected = NoSelection;
             }
 
+            // 퇴장할 때만 길게 누르기를 켬 (소환 포기는 그냥 누름)
+            retireHold.enabled = pending == null && selected != NoSelection;
+
+            bool hasEmpty = HasEmptySlot();
+            List<HandUnitTable.Combination> ready = placement.ReadyCombinations();
+
             for (int i = 0; i < slots.Length; i++)
             {
                 slots[i].Show(board[i]);
+                slots[i].SetCombineMark(CombineMarkFor(board[i], ready));
 
                 if (pending != null)
                 {
                     // 대기 유닛이 있으면 배치 가능한 슬롯을 하이라이트
                     bool placeable = board.CanPlaceAt(i, pending);
-                    slots[i].SetHighlight(placeable, false);
+                    slots[i].SetHighlight(placeable || i == inspected, i == inspected, board[i] != null);
                     slots[i].SetInteractable(true);
-                    slots[i].SetActionHint(board[i] == null ? "배치" : placeable ? "합치기" : "유닛 교체");
+                    slots[i].SetActionHint(board[i] == null ? "배치" : placeable ? "합치기" : hasEmpty ? string.Empty : "유닛 교체");
                 }
                 else if (selected == NoSelection)
                 {
                     // 아무것도 안 고른 상태에서는 고를 수 있는 슬롯들을 하이라이트
                     bool hasUnit = board[i] != null;
-                    slots[i].SetHighlight(board.HasMergePartner(i), false);
+                    slots[i].SetHighlight(board.HasMergePartner(i), false, true);
                     slots[i].SetInteractable(hasUnit);
                     slots[i].SetActionHint(string.Empty);
                 }
@@ -355,13 +412,29 @@ namespace PokerDefense.UI
                 {
                     // 유닛을 고른 상태 - 각 칸을 누르면 무슨 일이 일어나는지 문구로 미리 보여주기
                     slots[i].SetInteractable(true);
-                    slots[i].SetHighlight(true, i == selected);
+                    slots[i].SetHighlight(true, i == selected, board.CanMergeSlots(selected, i));
                     slots[i].SetActionHint(HintFor(board, i));
                 }
             }
 
             UpdateLabels(pending);
             UpdateRangeRing();
+        }
+
+        // 이 유닛이 재료인 조합마다 그 조합의 색으로 표시를 하나씩 이어 붙임 (없으면 빈 문자열)
+        static string CombineMarkFor(UnitInstance unit, List<HandUnitTable.Combination> ready)
+        {
+            string mark = string.Empty;
+
+            for (int i = 0; i < ready.Count; i++)
+            {
+                if (ready[i].Uses(unit))
+                {
+                    mark += $"<color={CombineColors[i % CombineColors.Length]}>{CombineSymbol}</color>";
+                }
+            }
+
+            return mark;
         }
 
         // 사거리 링용 LineRenderer를 한 번 만들어 두고, 표시할 때 점 위치만 갱신
@@ -388,14 +461,16 @@ namespace PokerDefense.UI
         // 고른 유닛의 사거리를 그 칸 위에 원으로 표시
         void UpdateRangeRing()
         {
-            if (selected == NoSelection || placement.Board[selected] == null)
+            int shown = selected != NoSelection ? selected : inspected;
+
+            if (shown == NoSelection || placement.Board[shown] == null)
             {
                 rangeRing.enabled = false;
                 return;
             }
 
-            Vector3 center = slots[selected].transform.position;
-            float radius = placement.Board[selected].Range;
+            Vector3 center = slots[shown].transform.position;
+            float radius = placement.Board[shown].Range;
 
             for (int i = 0; i < RingSegments; i++)
             {
@@ -437,6 +512,13 @@ namespace PokerDefense.UI
             if (pending != null)
             {
                 sellLabel.text = "이번 소환 포기";
+
+                if (inspected != NoSelection && placement.Board[inspected] != null)
+                {
+                    unitCard.Show(placement.Board[inspected], "배치 대기 중 · 빈 칸을 누르면 새 유닛을 놓습니다");
+                    return;
+                }
+
                 unitCard.Show(pending, pending.HasStars == false
                     ? placement.CombinationHint(pending)
                     : $"같은 유닛·성급 칸에 겹치면 ★{pending.Star + 1}");
@@ -445,7 +527,7 @@ namespace PokerDefense.UI
 
             if (selected != NoSelection)
             {
-                sellLabel.text = "선택 유닛 퇴장";
+                sellLabel.text = "길게 눌러 퇴장";
                 unitCard.Show(placement.Board[selected], MergeHintFor(selected));
                 return;
             }

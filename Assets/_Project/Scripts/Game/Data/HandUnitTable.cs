@@ -56,6 +56,12 @@ namespace PokerDefense.Game
                         || (a.Definition == second && b.Definition == first));
             }
 
+            // unit이 이 레시피의 재료로 바로 쓸 수 있는 유닛인지
+            public bool Uses(UnitInstance unit)
+            {
+                return unit != null && IsReady(unit) && (unit.Definition == first || unit.Definition == second);
+            }
+
             // 재료로 쓸 수 있는 성급인지 (성급이 있으면 ★3, 없으면 그대로)
             public static bool IsReady(UnitInstance unit)
             {
