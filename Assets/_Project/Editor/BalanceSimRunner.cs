@@ -549,6 +549,8 @@ namespace PokerDefense.EditorTools
                 topUnit, topShare.ToString("F2", CultureInfo.InvariantCulture),
                 bossLaps.ToString("F2", CultureInfo.InvariantCulture),
                 string.Join(";", roster.OrderBy(r => r)),
+                // 유닛 묶음별 피해 (예: one_pair*3:1200;kicker:850)
+                string.Join(";", damage.Select(d => UnitLabel(d.Unit) + ":" + d.Amount.ToString("F0", CultureInfo.InvariantCulture))),
             });
 
             File.AppendAllText(logPath, row + "\n");
@@ -570,7 +572,7 @@ namespace PokerDefense.EditorTools
 
             File.WriteAllText(logPath,
                 "run_id,strategy,wave,outcome,combat_sec,time_limit,life,jokers,star1,star2,star3,occupied,wall_sec,"
-                + "combos,legendary,mythic,top_unit,top_share,boss_laps,roster\n");
+                + "combos,legendary,mythic,top_unit,top_share,boss_laps,roster,damage\n");
         }
 
         static void FinalizeRun()
@@ -586,7 +588,7 @@ namespace PokerDefense.EditorTools
                 stage.Life.ToString(), stage.Jokers.ToString(),
                 "", "", "", "",
                 (Time.realtimeSinceStartup - startedRealtime).ToString("F1", CultureInfo.InvariantCulture),
-                combos.ToString(), "", "", "", "", "", "",
+                combos.ToString(), "", "", "", "", "", "", "",
             });
 
             File.AppendAllText(logPath, summary + "\n");
