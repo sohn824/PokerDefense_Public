@@ -65,6 +65,9 @@ namespace PokerDefense.UI
 
         bool[] previousInput;
 
+        // 결과 화면이 뜨면 버튼을 숨기려고 봄
+        GameFlowController flow;
+
         // 휠 한 칸에 움직이는 거리 (족보표 한 줄 높이)
         const float WheelStep = 150f;
 
@@ -78,6 +81,7 @@ namespace PokerDefense.UI
 
         void Awake()
         {
+            flow = FindAnyObjectByType<GameFlowController>();
             openButton.onClick.AddListener(Open);
             combinationButton.onClick.AddListener(OpenCombinations);
             closeButton.onClick.AddListener(Close);
@@ -98,7 +102,13 @@ namespace PokerDefense.UI
                 Scroll(Mouse.current.scroll.ReadValue().y);
             }
 
-            bool showCombination = combat == null || combat.IsFighting == false;
+            bool finished = flow != null && flow.IsFinished;
+            if (openButton.gameObject.activeSelf == finished)
+            {
+                openButton.gameObject.SetActive(finished == false);
+            }
+
+            bool showCombination = finished == false && (combat == null || combat.IsFighting == false);
             if (combinationButton.gameObject.activeSelf != showCombination)
             {
                 combinationButton.gameObject.SetActive(showCombination);

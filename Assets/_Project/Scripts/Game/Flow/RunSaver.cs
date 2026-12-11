@@ -159,6 +159,7 @@ namespace PokerDefense.Game
                 waitingForBreak = flow.IsWaitingForBreak,
                 roundSeed = round.LastSeed,
                 summons = stats.Summons,
+                combinations = stats.Combinations,
                 bestHand = stats.BestHand.HasValue ? (int)stats.BestHand.Value : -1,
             };
 #if UNITY_EDITOR
@@ -272,7 +273,7 @@ namespace PokerDefense.Game
             }
 
             // 2. 되돌림 - StageController.Restore는 값을 검사한 뒤에만 바꾸므로 여기가 마지막 실패 지점임
-            stage.Restore(data.life, data.jokers, data.waveIndex, data.summons, bestHand, bestUnit);
+            stage.Restore(data.life, data.jokers, data.waveIndex, data.summons, bestHand, bestUnit, data.combinations);
             placement.Restore(slots, pending);
             round.Restore(data.roundSeed, actions);
             flow.RestoreProgress(data.roundNumber, data.elapsedSeconds, data.usedDevSkip);

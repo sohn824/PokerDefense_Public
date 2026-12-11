@@ -132,7 +132,7 @@ namespace PokerDefense.Game
             }
 
             Pending = null;
-            stage.Stats.RecordSummon(board[index]);
+            stage.Stats.RecordSummon(board[index], unitTable);
             Placed?.Invoke(index, result);
             PendingChanged?.Invoke(null);
             return true;
@@ -147,7 +147,7 @@ namespace PokerDefense.Game
                 return false;
             }
 
-            stage.Stats.RecordUnit(board[to]);
+            stage.Stats.RecordUnit(board[to], unitTable);
             Placed?.Invoke(to, PlacementResult.Merged);
             return true;
         }
@@ -212,13 +212,13 @@ namespace PokerDefense.Game
 
         // 확인 창을 열 때의 두 재료가 그대로 있으면 소비하고 to에 결과를 놓음
         // 일시정지·로딩·준비 상태·재료가 맞지 않으면 실패함
-        // 조합은 손패 소환 횟수에 더하지 않고 최고 유닛 통계와 Placed(Combined)를 갱신함
+        // 조합은 손패 소환 횟수에 더하지 않고 조합 수·최고 유닛 통계와 Placed(Combined)를 갱신함
         public bool TryCombineSlots(int from, int to, UnitInstance expectedFrom, UnitInstance expectedTo)
         {
             if (GameSession.IsPaused || GameSession.IsLoading) return false;
             HandUnitTable.Combination recipe = CombinationFor(from, to);
             if (!board.TryCombine(from, to, expectedFrom, expectedTo, recipe)) return false;
-            stage.Stats.RecordUnit(board[to]);
+            stage.Stats.RecordCombination(board[to], unitTable);
             Placed?.Invoke(to, PlacementResult.Combined);
             return true;
         }
@@ -289,7 +289,7 @@ namespace PokerDefense.Game
                 return false;
             }
             Pending = null;
-            stage.Stats.RecordSummon(board[index]);
+            stage.Stats.RecordSummon(board[index], unitTable);
             Placed?.Invoke(index, PlacementResult.Replaced);
             PendingChanged?.Invoke(null);
             return true;

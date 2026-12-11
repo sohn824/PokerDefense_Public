@@ -24,8 +24,8 @@ namespace PokerDefense.UI
         // 빈 막대 칸 색
         const string EmptyColor = "#3A3F4A";
 
-        // 문구 왼쪽 여백 (문구 폭의 비율, 줄들이 대략 가운데에 오도록 맞춘 값)
-        const string LeftMargin = "18%";
+        // 문구 왼쪽 여백 (문구 폭의 비율, 긴 유닛 이름도 한 줄에 들어가게 맞춘 값)
+        const string LeftMargin = "6%";
 
         // damage의 앞에서부터 최대 limit줄을 적음 (유닛이 없으면 빈 문자열)
         public static string Lines(IReadOnlyList<CombatContext.UnitDamage> damage, int limit)

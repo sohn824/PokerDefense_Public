@@ -27,8 +27,13 @@ namespace PokerDefense.UI
         [SerializeField] Button restartButton;
         [SerializeField] RunReporter reporter;  // 없으면 랭킹 줄을 표시하지 않음
 
+        // 본문과 제목 중심 사이의 최소 간격, 씬에 놓인 제목 높이
+        const float TitleGap = 90f;
+        float titleY;
+
         void Awake()
         {
+            titleY = titleLabel.rectTransform.anchoredPosition.y;
             restartButton.onClick.AddListener(Restart);
             flow.FlowChanged += Refresh;
             if (reporter != null)
@@ -56,9 +61,9 @@ namespace PokerDefense.UI
 
             StringBuilder body = new StringBuilder();
             body.AppendLine($"도달 웨이브   {context.WaveIndex} / {context.TotalWaves}");
-            body.AppendLine($"최고 족보   {BestHand(stats)}");
+            body.AppendLine($"직접 만든 최고 족보   {BestHand(stats)}");
             body.AppendLine($"최고 유닛   {BestUnit(stats)}");
-            body.AppendLine($"총 소환   {stats.Summons}");
+            body.AppendLine($"총 소환   {stats.Summons}회 · 조합   {stats.Combinations}회");
             body.Append($"남은 라이프   {context.Life}");
 
             if (cleared)
@@ -96,6 +101,17 @@ namespace PokerDefense.UI
             }
 
             bodyLabel.text = body.ToString();
+            FitTitle();
+        }
+
+        // 본문은 가운데를 기준으로 위아래로 늘어나므로, 줄이 많으면 제목을 위로 밀어냄
+        void FitTitle()
+        {
+            RectTransform body = bodyLabel.rectTransform;
+            float height = bodyLabel.GetPreferredValues(bodyLabel.text, body.rect.width, 0f).y;
+            RectTransform title = titleLabel.rectTransform;
+            title.anchoredPosition = new Vector2(title.anchoredPosition.x,
+                Mathf.Max(titleY, body.anchoredPosition.y + height * 0.5f + TitleGap));
         }
 
         // RankingLine - 결과 화면에 넣을 랭킹 줄 문구를 만듦
@@ -125,10 +141,19 @@ namespace PokerDefense.UI
         static string BestHand(RunStats stats)
             => stats.BestHand.HasValue ? HandCategoryNames.Of(stats.BestHand.Value) : "-";
 
+        // 유닛 이름과 희귀도 (성급이 있는 유닛은 별도 붙임)
         static string BestUnit(RunStats stats)
-            => stats.BestUnit == null
-                ? "-"
-                : stats.BestUnit.DisplayLabel;
+        {
+            UnitInstance unit = stats.BestUnit;
+
+            if (unit == null)
+            {
+                return "-";
+            }
+
+            string star = unit.HasStars ? $" {unit.GradeLabel}" : "";
+            return $"{unit.Definition.DisplayName}{star} · {UnitRarityNames.Tag(unit.Definition.Rarity)}";
+        }
 
         static string Duration(float seconds)
         {

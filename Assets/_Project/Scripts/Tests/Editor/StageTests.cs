@@ -173,6 +173,31 @@ namespace PokerDefense.Tests
             Assert.AreSame(strong, stats.BestUnit, "약한 유닛으로 덮이지 않는다");
         }
 
+        [Test]
+        public void 최고_유닛은_희귀도가_DPS보다_먼저다()
+        {
+            var stats = new RunStats();
+            var epic = MakeUnit("epic", 1000f, 1f);
+            var mythic = MakeUnit("mythic", 10f, 1f);
+            SetRarity(epic, UnitRarity.Epic);
+            SetRarity(mythic, UnitRarity.Mythic);
+
+            var best = new UnitInstance(mythic);
+            stats.RecordCombination(best);
+            stats.RecordUnit(new UnitInstance(epic));
+
+            Assert.AreSame(best, stats.BestUnit, "DPS가 높아도 희귀도가 낮으면 덮지 않는다");
+            Assert.AreEqual(1, stats.Combinations);
+            Assert.AreEqual(0, stats.Summons, "조합은 소환으로 치지 않는다");
+        }
+
+        static void SetRarity(UnitDefinition unit, UnitRarity rarity)
+        {
+            var serialized = new UnityEditor.SerializedObject(unit);
+            serialized.FindProperty("rarity").intValue = (int)rarity;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         // ---------- 이어하기 복원 ----------
 
         [Test]
