@@ -34,6 +34,12 @@ namespace PokerDefense.UI
             [Tooltip("컷인에서 하나를 골라 재생할 등장 대사 (없으면 대사 없음)")]
             public AudioClip[] voices = Array.Empty<AudioClip>();
 
+            [Tooltip("보드에서 유닛을 고를 때 하나를 골라 재생할 대사 (없으면 대사 없음)")]
+            public AudioClip[] clickVoices = Array.Empty<AudioClip>();
+
+            [Tooltip("승급 대사 (첫 번째가 ★2, 두 번째가 ★3, 없으면 대사 없음)")]
+            public AudioClip[] promoteVoices = Array.Empty<AudioClip>();
+
             // 원화 텍스처에서 얼굴 중심(faceCenter) 둘레의 정사각형(폭 faceSize)을 가리키는 UV (RawImage.uvRect용)
             public Rect FaceUv()
             {

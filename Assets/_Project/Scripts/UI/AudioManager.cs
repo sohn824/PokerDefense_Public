@@ -47,6 +47,9 @@ namespace PokerDefense.UI
         // 로열 라이플은 초당 발사 수가 많아 쿨타임을 따로 짧게 잡음
         public const float RoyalRifleCooldown = 0.04f;
 
+        // 클릭 대사를 다시 낼 수 있기까지의 시간(초), 모든 유닛이 함께 씀
+        const float ClickVoiceCooldown = 2f;
+
         [SerializeField] AudioSource musicSource;
         [SerializeField] AudioSource sfxSource;
         [SerializeField, Range(0f, 1f)] float musicVolume = 0.4f;
@@ -83,6 +86,7 @@ namespace PokerDefense.UI
 
         AudioSource musicB;
         AudioSource voiceSource;
+        float nextClickVoiceAt;
         float blend;
         float targetBlend;
         float duck = 1f;
@@ -567,8 +571,36 @@ namespace PokerDefense.UI
                 pick = (pick + 1) % lines.Length;
             }
 
-            AudioClip clip = lines[pick];
+            Speak(lines[pick]);
+        }
 
+        // 유닛을 골랐을 때의 대사
+        // 쿨타임이 남았거나 다른 대사가 나오는 중이면 재생하지 않음
+        public void PlayClickVoice(AudioClip[] lines)
+        {
+            if (lines == null || lines.Length == 0 || voiceSource.isPlaying || Time.unscaledTime < nextClickVoiceAt)
+            {
+                return;
+            }
+
+            nextClickVoiceAt = Time.unscaledTime + ClickVoiceCooldown;
+            PlayVoice(lines);
+        }
+
+        // 승급한 성급에 맞는 대사 (★2는 첫 번째, ★3은 두 번째)
+        public void PlayPromoteVoice(AudioClip[] lines, int star)
+        {
+            int index = star - 2;
+
+            if (isActiveAndEnabled && lines != null && index >= 0 && index < lines.Length)
+            {
+                Speak(lines[index]);
+            }
+        }
+
+        // 재생 중인 대사를 끊고 새 대사를 재생함
+        void Speak(AudioClip clip)
+        {
             if (clip == null)
             {
                 return;

@@ -184,6 +184,7 @@ namespace PokerDefense.UI
                 if (merged != null)
                 {
                     slots[index].PlayPromote(merged);
+                    AudioManager.Instance?.PlayPromoteVoice(unitCard.VisualOf(merged.Definition)?.promoteVoices, merged.Star);
                 }
             }
 
@@ -256,6 +257,13 @@ namespace PokerDefense.UI
             if (selected == NoSelection)
             {
                 selected = slot.Index;
+                UnitInstance picked = placement.Board[selected];
+
+                if (picked != null)
+                {
+                    AudioManager.Instance?.PlayClickVoice(unitCard.VisualOf(picked.Definition)?.clickVoices);
+                }
+
                 Refresh();
                 return;
             }

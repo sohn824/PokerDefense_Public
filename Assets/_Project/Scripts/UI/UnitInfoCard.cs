@@ -90,6 +90,12 @@ namespace PokerDefense.UI
             bodyRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height - bodyTop);
         }
 
+        // 원화 표에 등록된 유닛 항목 (없으면 null)
+        public SummonVisualTable.Entry VisualOf(UnitDefinition definition)
+        {
+            return visuals != null && visuals.TryGet(definition, out SummonVisualTable.Entry visual) ? visual : null;
+        }
+
         // 원화 표에 적힌 짧은 이름 (없으면 유닛 이름)
         public string ShortNameOf(UnitDefinition definition)
         {
