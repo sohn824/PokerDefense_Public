@@ -259,9 +259,11 @@ namespace PokerDefense.Game
             {
                 return false;
             }
+            UnitInstance retired = board[index];
             board.ClearAt(index);
             BoardChanged?.Invoke();
             BoardActed?.Invoke(BoardAction.Retired);
+            RewardRetire(retired);
             return true;
         }
 
@@ -292,8 +294,26 @@ namespace PokerDefense.Game
             stage.Stats.RecordSummon(board[index], unitTable);
             Placed?.Invoke(index, PlacementResult.Replaced);
             PendingChanged?.Invoke(null);
+            RewardRetire(expected);
             return true;
         }
+
+        // 퇴장 점수를 더하고, 조커를 받았으면 알림
+        void RewardRetire(UnitInstance unit)
+        {
+            int jokers = stage.RewardRetire(unit);
+
+            if (jokers > 0)
+            {
+                RetireJokerGained?.Invoke(jokers);
+            }
+        }
+
+        // 퇴장 점수를 다 모아 조커를 받았을 때 발생 (인자는 받은 장수, 구독 - BoardScreen)
+        public event Action<int> RetireJokerGained;
+
+        // 퇴장 확인 창에 쓰는 값 - 지금 퇴장 점수
+        public int RetirePoints => stage.Stage.RetirePoints;
 
 #if UNITY_EDITOR
         // 지금 DevSummon을 쓸 수 있는지 (손패 확정 뒤 전투 전, HandCheatWindow 버튼 표시용)

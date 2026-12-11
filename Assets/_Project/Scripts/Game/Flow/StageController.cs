@@ -15,7 +15,7 @@ namespace PokerDefense.Game
     {
         [SerializeField] StageDefinition definition;
 
-        // 라이프·조커 수가 바뀌면 알림 (ActionBarController·RoundScreen·RunSaver가 구독)
+        // 라이프·조커 수·퇴장 점수가 바뀌면 알림 (ActionBarController·RoundScreen·RunSaver가 구독)
         public event Action Changed;
 
         StageContext stage;
@@ -44,9 +44,18 @@ namespace PokerDefense.Game
             return true;
         }
 
-        // 이어하기 - 라이프·조커·웨이브와 결과 기록을 되돌림 (호출부는 RunSaver)
+        // 퇴장한 유닛만큼 퇴장 점수를 더함 (호출부는 PlacementController)
+        // 이번에 받은 조커 수를 반환
+        public int RewardRetire(UnitInstance unit)
+        {
+            int gained = Stage.AddRetirePoints(unit.RetirePoints);
+            Changed?.Invoke();
+            return gained;
+        }
+
+        // 이어하기 - 라이프·조커·웨이브·퇴장 점수와 결과 기록을 되돌림 (호출부는 RunSaver)
         // 값이 범위 밖이면 아무것도 바꾸지 않고 예외
-        public void Restore(int life, int jokers, int waveIndex, int summons, HandCategory? bestHand, UnitInstance bestUnit, int combinations)
+        public void Restore(int life, int jokers, int waveIndex, int summons, HandCategory? bestHand, UnitInstance bestUnit, int combinations, int retirePoints)
         {
             if (summons < 0)
             {
@@ -58,7 +67,7 @@ namespace PokerDefense.Game
                 throw new ArgumentOutOfRangeException(nameof(combinations), $"조합 수는 0 이상이어야 함: {combinations}");
             }
 
-            Stage.Restore(life, jokers, waveIndex);
+            Stage.Restore(life, jokers, waveIndex, retirePoints);
             Stats.Restore(summons, bestHand, bestUnit, combinations);
             Changed?.Invoke();
         }

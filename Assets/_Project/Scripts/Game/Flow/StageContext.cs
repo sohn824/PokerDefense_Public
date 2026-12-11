@@ -6,11 +6,14 @@ namespace PokerDefense.Game
      * StageContext
      *
      * 한 Run의 웨이브 진행(WaveIndex)과 라이프·보유 조커 카드 수를 소유함
-     * 조커는 웨이브 클리어 보상으로 받고 손패에 넣어 씀 (넣는 동작은 RoundContext)
+     * 조커는 웨이브 클리어 보상이나 퇴장 점수로 받고 손패에 넣어 씀 (넣는 동작은 RoundContext)
      * 손패와 교체 상태는 라운드마다 새로 만드는 RoundContext가 소유함
      */
     public sealed class StageContext
     {
+        // 조커 1장을 받는 데 필요한 퇴장 점수
+        public const int RetirePointsPerJoker = 8;
+
         readonly StageDefinition definition;
 
         public StageContext(StageDefinition definition)
@@ -21,6 +24,9 @@ namespace PokerDefense.Game
 
         public int Life { get; private set; }
         public int Jokers { get; private set; }
+
+        // 다음 조커까지 모은 퇴장 점수 (0~RetirePointsPerJoker - 1)
+        public int RetirePoints { get; private set; }
         public int WaveIndex { get; private set; }
         public int TotalWaves => definition.Waves.Count;
 
@@ -70,9 +76,25 @@ namespace PokerDefense.Game
             return true;
         }
 
-        // 이어하기 - 저장해 둔 라이프·조커·웨이브 번호로 되돌림
+        // 퇴장 점수를 더하고, 다 모을 때마다 조커를 1장 받음 (남은 점수는 이월)
+        // 받은 조커 수를 반환
+        public int AddRetirePoints(int points)
+        {
+            if (points < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(points), $"퇴장 점수는 0 이상이어야 함: {points}");
+            }
+
+            int total = RetirePoints + points;
+            int gained = total / RetirePointsPerJoker;
+            RetirePoints = total % RetirePointsPerJoker;
+            Jokers += gained;
+            return gained;
+        }
+
+        // 이어하기 - 저장해 둔 라이프·조커·웨이브 번호·퇴장 점수로 되돌림
         // 끝난 Run(라이프 0, 모든 웨이브 클리어)은 저장하지 않으므로 그런 값이 오면 예외
-        public void Restore(int life, int jokers, int waveIndex)
+        public void Restore(int life, int jokers, int waveIndex, int retirePoints = 0)
         {
             if (life <= 0 || life > definition.StartingLife)
             {
@@ -87,8 +109,14 @@ namespace PokerDefense.Game
                 throw new ArgumentOutOfRangeException(nameof(waveIndex), $"웨이브 번호는 0~{TotalWaves - 1}이어야 함: {waveIndex}");
             }
 
+            if (retirePoints < 0 || retirePoints >= RetirePointsPerJoker)
+            {
+                throw new ArgumentOutOfRangeException(nameof(retirePoints), $"퇴장 점수는 0~{RetirePointsPerJoker - 1}이어야 함: {retirePoints}");
+            }
+
             Life = life;
             Jokers = jokers;
+            RetirePoints = retirePoints;
             WaveIndex = waveIndex;
             LastLifeLost = 0;
         }

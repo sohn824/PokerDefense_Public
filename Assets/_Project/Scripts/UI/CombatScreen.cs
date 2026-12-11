@@ -199,6 +199,10 @@ namespace PokerDefense.UI
         [SerializeField] Image failFlash;
         [SerializeField] TMP_Text lifeLabel;
         [SerializeField] TMP_Text jokerLabel;
+
+        [Tooltip("상단 바 조커 카드 그림의 바탕과 문양")]
+        [SerializeField] Sprite jokerCardFront;
+        [SerializeField] Sprite jokerEmblem;
         [SerializeField] TMP_Text waveLabel;
         [SerializeField] TMP_Text combatLabel;
         [SerializeField] Button startButton;
@@ -244,6 +248,9 @@ namespace PokerDefense.UI
         float lastSplashSeen;
 
         string lastOutcome = string.Empty;
+
+        // 상단 바의 조커 수·퇴장 점수 표시
+        JokerHud jokerHud;
 
         Coroutine failFlashRoutine;
         Coroutine lifePopRoutine;
@@ -1313,13 +1320,9 @@ namespace PokerDefense.UI
             StageContext stage = controller.Stage;
             lifeLabel.text = $"<color=#FF6B6E>♥</color> {stage.Life}";
 
-            bool hasJoker = stage.Jokers > 0;
-            jokerLabel.gameObject.SetActive(hasJoker);
-
-            if (hasJoker)
-            {
-                jokerLabel.text = $"<color=#C9A3FF>조커</color> {stage.Jokers}";
-            }
+            // 퇴장할지 바로 정할 수 있게 0이어도 늘 보여줌
+            jokerHud ??= new JokerHud(jokerLabel, jokerCardFront, jokerEmblem);
+            jokerHud.Show(stage.Jokers, stage.RetirePoints);
 
             if (stage.IsGameOver)
             {

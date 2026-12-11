@@ -80,6 +80,9 @@ namespace PokerDefense.Game
         // 사거리는 성급과 무관
         public float Range => Definition.Range;
 
+        // 퇴장할 때 받는 퇴장 점수 (★1 1점, ★2 2점, ★3 4점, 성급 없는 유닛은 ★3과 같음)
+        public int RetirePoints => HasStars ? 1 << (Star - 1) : 4;
+
         // other와 종류·성급이 같고 더 올릴 수 있으면 true (other가 null이면 false)
         public bool CanMergeWith(UnitInstance other)
             => other != null

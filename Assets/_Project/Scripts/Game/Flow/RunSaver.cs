@@ -152,6 +152,7 @@ namespace PokerDefense.Game
             {
                 life = context.Life,
                 jokers = context.Jokers,
+                retirePoints = context.RetirePoints,
                 waveIndex = context.WaveIndex,
                 roundNumber = flow.RoundNumber,
                 elapsedSeconds = flow.CurrentElapsedSeconds,
@@ -273,7 +274,7 @@ namespace PokerDefense.Game
             }
 
             // 2. 되돌림 - StageController.Restore는 값을 검사한 뒤에만 바꾸므로 여기가 마지막 실패 지점임
-            stage.Restore(data.life, data.jokers, data.waveIndex, data.summons, bestHand, bestUnit, data.combinations);
+            stage.Restore(data.life, data.jokers, data.waveIndex, data.summons, bestHand, bestUnit, data.combinations, data.retirePoints);
             placement.Restore(slots, pending);
             round.Restore(data.roundSeed, actions);
             flow.RestoreProgress(data.roundNumber, data.elapsedSeconds, data.usedDevSkip);

@@ -24,6 +24,8 @@ namespace PokerDefense.Game
         // 스테이지 진행
         public int life;
         public int jokers;
+        // 이 값이 없던 저장은 0으로 읽힘 (형식 버전은 그대로 둠)
+        public int retirePoints;
         public int waveIndex;
 
         // Run 진행

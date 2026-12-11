@@ -131,6 +131,28 @@ namespace PokerDefense.Tests
             Assert.AreEqual(2, stage.Jokers);
         }
 
+        [Test]
+        public void 퇴장_점수를_다_모으면_Joker를_받고_남은_점수는_이월된다()
+        {
+            var cannon = MakeUnit("cannon", 100f, 0.5f);
+            Assert.AreEqual(1, UnitInstance.Restore(cannon, 1).RetirePoints);
+            Assert.AreEqual(2, UnitInstance.Restore(cannon, 2).RetirePoints);
+            Assert.AreEqual(4, UnitInstance.Restore(cannon, 3).RetirePoints);
+
+            var stage = new StageContext(MakeStage(15, 5, MakeWave(1, 0)));
+            Assert.AreEqual(0, stage.AddRetirePoints(7));
+            Assert.AreEqual(0, stage.Jokers);
+
+            Assert.AreEqual(1, stage.AddRetirePoints(4));
+            Assert.AreEqual(1, stage.Jokers);
+            Assert.AreEqual(3, stage.RetirePoints, "남은 점수는 이월된다");
+
+            var restored = new StageContext(MakeStage(15, 5, MakeWave(1, 0)));
+            restored.Restore(10, 1, 0, 3);
+            Assert.AreEqual(3, restored.RetirePoints);
+            Assert.Throws<ArgumentOutOfRangeException>(() => restored.Restore(10, 1, 0, 8));
+        }
+
         // ---------- Run 통계 ----------
 
         [Test]

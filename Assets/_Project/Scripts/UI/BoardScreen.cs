@@ -93,6 +93,7 @@ namespace PokerDefense.UI
             placement.PendingChanged += OnPendingChanged;
             placement.Placed += OnPlaced;
             placement.BoardChanged += Refresh;
+            placement.RetireJokerGained += OnRetireJokerGained;
 
             // RoundController 이벤트 구독
             round.PhaseChanged += OnPhaseChanged;
@@ -254,7 +255,7 @@ namespace PokerDefense.UI
                     }
                     else if (old != null)
                     {
-                        decision.Open($"{old.DisplayLabel} 퇴장\n↓\n{next.DisplayLabel} 배치\n\n기존 유닛은 사라집니다.", () =>
+                        decision.Open($"{old.DisplayLabel} 퇴장\n↓\n{next.DisplayLabel} 배치\n\n기존 유닛은 사라집니다.\n{RetireRewardText(old)}", () =>
                         {
                             if (placement.Pending == next) placement.TryReplacePending(index, old);
                         });
@@ -362,11 +363,28 @@ namespace PokerDefense.UI
             {
                 int index = selected;
                 UnitInstance unit = placement.Board[index];
-                decision.Open($"{unit.DisplayLabel}을 퇴장시킬까요?\n퇴장한 유닛은 돌아오지 않습니다.", () =>
+                decision.Open($"{unit.DisplayLabel}을 퇴장시킬까요?\n퇴장한 유닛은 돌아오지 않습니다.\n\n{RetireRewardText(unit)}", () =>
                 {
                     if (placement.Board[index] == unit) placement.TryRetireSlot(index);
                 });
             }
+        }
+
+        // 퇴장하면 받는 점수를 확인 창에 적는 문구
+        string RetireRewardText(UnitInstance unit)
+        {
+            int now = placement.RetirePoints;
+            int next = now + unit.RetirePoints;
+            int goal = StageContext.RetirePointsPerJoker;
+            return next >= goal
+                ? $"<color=#C9A3FF>퇴장 점수 +{unit.RetirePoints} · 조커 1장 획득!</color>"
+                : $"<color=#C9A3FF>퇴장 점수 +{unit.RetirePoints} ({now} → {next} / {goal})</color>\n<size=80%>{goal}점을 모으면 조커 1장을 받습니다.</size>";
+        }
+
+        // 퇴장 점수로 조커를 받으면 효과음을 냄
+        void OnRetireJokerGained(int jokers)
+        {
+            AudioManager.Instance?.Play(AudioManager.Sfx.JokerPromote);
         }
 
         // 슬롯·버튼 라벨·안내 문구·사거리 링을 지금 보드 상태로 다시 그림
