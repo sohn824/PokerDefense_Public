@@ -27,7 +27,8 @@ namespace PokerDefense.UI
             FireStraight, FireFlush, FireFullHouse, FireFourKind,
             FireBackStraight, FireMountain, FireStraightFlush,
             FireBackStraightFlush, FireCommunity, FireCheckRaise,
-            FireReraise, FireAllIn, FireHighCard
+            FireReraise, FireAllIn, FireHighCard, FireKicker, FireSplitPot,
+            FireJackpot
         }
 
         // 사운드 하나를 담당하는 클래스
@@ -375,7 +376,8 @@ namespace PokerDefense.UI
                 || id == Sfx.FireStraightFlush || id == Sfx.FireBackStraightFlush
                 || id == Sfx.FireCommunity || id == Sfx.FireCheckRaise
                 || id == Sfx.FireReraise || id == Sfx.FireAllIn
-                || id == Sfx.FireHighCard;
+                || id == Sfx.FireHighCard || id == Sfx.FireKicker
+                || id == Sfx.FireSplitPot || id == Sfx.FireJackpot;
         }
 
         // 착탄·처치음인지 확인
@@ -455,6 +457,16 @@ namespace PokerDefense.UI
                 return Sfx.FireCommunity;
             }
 
+            if (unit != null && unit.Id == "kicker")
+            {
+                return Sfx.FireKicker;
+            }
+
+            if (unit != null && unit.Id == "split_pot")
+            {
+                return Sfx.FireSplitPot;
+            }
+
             if (unit != null && unit.Id == "check_raise")
             {
                 return Sfx.FireCheckRaise;
@@ -468,6 +480,11 @@ namespace PokerDefense.UI
             if (unit != null && unit.Id == "all_in")
             {
                 return Sfx.FireAllIn;
+            }
+
+            if (unit != null && unit.Id == "jackpot")
+            {
+                return Sfx.FireJackpot;
             }
 
             if (unit != null && unit.Id == "royal_straight_flush")
