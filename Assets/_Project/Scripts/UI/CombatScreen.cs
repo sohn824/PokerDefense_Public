@@ -295,6 +295,10 @@ namespace PokerDefense.UI
         float royalTime = -1f;
         Vector2 royalOrigin;
 
+        // 올인 착탄 섬광 크기·시간
+        const float AllInImpactSize = 1.6f;
+        const float AllInImpactSeconds = 0.32f;
+
         // 커뮤니티 연쇄 폭발 - 착탄 뒤 반경 안 다섯 곳이 플랍(세 곳)·턴·리버 차례로 작게 터짐
         // 다섯 곳은 오각형 꼭짓점이고, 터지는 순서는 서로 떨어진 세 곳 다음 남은 두 곳
         const string CommunityId = "community";
@@ -663,14 +667,23 @@ namespace PokerDefense.UI
                         SpawnRoyalShot(recent[i]);
                     }
 
+                    // 올인은 전용 관통탄을 쏘고, 탄이 닿을 때 맞은 것으로 보이게 늦춰 큰 착탄 섬광을 띄움
+                    bool allIn = recent[i].Source != null && recent[i].Source.Id == ShotEffects.AllInId;
+                    if (allIn)
+                    {
+                        hitDelay = ShotEffects.AllInHitDelay(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Position);
+                        shotEffects.SpawnAllInShot(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Position);
+                        shotEffects.SpawnSniperImpact(recent[i].Position, AllInImpactSize, delay: hitDelay, seconds: AllInImpactSeconds);
+                    }
+
                     Spawn(recent[i].Position, recent[i].Source, hitDelay);
                     if (recent[i].Source != null && recent[i].Source.StraightPierce)
                         shotEffects.SpawnSniperImpact(recent[i].Position, delay: hitDelay);
                     anyNewHit = true;
 
                     // 범위 공격은 맞은 적마다가 아니라 한 발에 한 번 착탄 지점으로 Tracer를 그림 (SpawnSplash)
-                    // 템페스트는 Tracer 대신 연쇄 번개를, 소버린은 전용 탄을 그림
-                    if (tempest == false && sovereign == false && recent[i].Source != null && recent[i].Source.Pattern != AttackPattern.Splash
+                    // 템페스트는 Tracer 대신 연쇄 번개를, 소버린·올인은 전용 탄을 그림
+                    if (tempest == false && sovereign == false && allIn == false && recent[i].Source != null && recent[i].Source.Pattern != AttackPattern.Splash
                         && recent[i].Source.Pattern != AttackPattern.Shotgun)
                     {
                         shotEffects.SpawnTracer(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Position);

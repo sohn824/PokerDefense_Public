@@ -28,7 +28,7 @@ namespace PokerDefense.UI
             FireBackStraight, FireMountain, FireStraightFlush,
             FireBackStraightFlush, FireCommunity, FireCheckRaise,
             FireReraise, FireAllIn, FireHighCard, FireKicker, FireSplitPot,
-            FireJackpot
+            FireJackpot, FireShowdown
         }
 
         // 사운드 하나를 담당하는 클래스
@@ -493,7 +493,8 @@ namespace PokerDefense.UI
                 || id == Sfx.FireCommunity || id == Sfx.FireCheckRaise
                 || id == Sfx.FireReraise || id == Sfx.FireAllIn
                 || id == Sfx.FireHighCard || id == Sfx.FireKicker
-                || id == Sfx.FireSplitPot || id == Sfx.FireJackpot;
+                || id == Sfx.FireSplitPot || id == Sfx.FireJackpot
+                || id == Sfx.FireShowdown;
         }
 
         // 착탄·처치음인지 확인
@@ -601,6 +602,11 @@ namespace PokerDefense.UI
             if (unit != null && unit.Id == "jackpot")
             {
                 return Sfx.FireJackpot;
+            }
+
+            if (unit != null && unit.Id == "showdown")
+            {
+                return Sfx.FireShowdown;
             }
 
             if (unit != null && unit.Id == "royal_straight_flush")

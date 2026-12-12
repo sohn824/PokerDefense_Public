@@ -17,6 +17,7 @@ namespace PokerDefense.UI
      * Raise - 체크레이즈 대구경 탄 (탄두가 짧은 빛 꼬리를 끌고 끝까지 날아가고 지나간 자리에 옅은 궤적이 남음)
      * Chip - 체크레이즈 탄이 관통한 적마다 내려앉는 칩 모양 고리
      * Gold - 잭팟 산탄 (금빛 번짐·심을 끌고 후광에 싸여 날아가는 금색 탄두), 맞은 적의 십자 반짝임
+     * AllIn - 올인 관통탄 (총구 섬광·충격 링, 긴 꼬리를 끄는 굵은 탄두, 적을 뚫고 조금 더 날아가며 뒤로 튀는 파편)
      *
      * 유닛 스프라이트가 4방향뿐이라 총과 탄의 각도가 최대 45도 어긋남
      * 탄이 날아가는 움직임과 총구 Flash로 시선을 끌어 어긋남이 덜 보이게 함
@@ -138,6 +139,38 @@ namespace PokerDefense.UI
         // 맞은 적의 타격을 탄두가 닿을 때까지 늦추는 시간
         public const float GoldHitDelay = GoldShotSeconds * GoldTravelRatio;
 
+        // 올인 관통탄 - 속도(초당 월드 단위), 적 너머로 더 날아가는 거리, 꼬리 길이·번짐·심 굵기, 탄두 길이·굵기, 탄두 빛 크기
+        public const string AllInId = "all_in";
+        const int AllInPoolSize = 4;
+        const float AllInSpeed = 60f;
+        const float AllInOvershoot = 0.5f;
+        const float AllInTailLength = 2.2f;
+        const float AllInGlowThickness = 0.42f;
+        const float AllInCoreThickness = 0.14f;
+        const float AllInBulletLength = 0.46f;
+        const float AllInBulletThickness = 0.18f;
+        const float AllInHaloSize = 0.55f;
+        static readonly Color AllInGlowColor = new Color(1f, 0.25f, 0.15f, 0.65f);
+        static readonly Color AllInCoreColor = new Color(1f, 0.9f, 0.65f, 1f);
+        static readonly Color AllInBulletColor = new Color(1f, 0.75f, 0.4f, 1f);
+        static readonly Color AllInHaloColor = new Color(1f, 0.45f, 0.25f, 0.85f);
+
+        // 탄이 사라진 뒤 지나간 자리에 남는 궤적 - 옅어지는 시간, 굵기
+        const float AllInTrailSeconds = 0.35f;
+        const float AllInTrailThickness = 0.12f;
+        static readonly Color AllInTrailColor = new Color(1f, 0.55f, 0.35f, 0.32f);
+
+        // 총구 섬광·충격 링 - 시간, 크기
+        const float AllInMuzzleSeconds = 0.18f;
+        const float AllInFlashSize = 1.1f;
+        const float AllInRingSize = 1.2f;
+
+        // 적 뒤로 튀는 파편 - 개수, 퍼지는 각도(한쪽), 시간, 날아가는 거리
+        const int AllInExitSparks = 7;
+        const float AllInExitSpread = 35f;
+        const float AllInExitSeconds = 0.3f;
+        const float AllInExitDistance = 0.9f;
+
         // 십자 반짝임 크기·시간
         const int GlintPoolSize = 16;
         const float GlintSeconds = 0.2f;
@@ -209,6 +242,26 @@ namespace PokerDefense.UI
         int goldShotCursor;
         readonly Glint[] glints = new Glint[GlintPoolSize];
         int glintCursor;
+        readonly AllInShot[] allInShots = new AllInShot[AllInPoolSize];
+        int allInShotCursor;
+
+        // 올인 관통탄 1발 (궤적·번짐·심·탄두·탄두 빛, 총구 섬광·충격 링, 관통 빛·파편)
+        sealed class AllInShot
+        {
+            public SpriteRenderer Trail;
+            public SpriteRenderer Glow;
+            public SpriteRenderer Core;
+            public SpriteRenderer Bullet;
+            public SpriteRenderer Halo;
+            public SpriteRenderer Flash;
+            public SpriteRenderer Ring;
+            public SpriteRenderer ExitGlow;
+            public SpriteRenderer[] Sparks;
+            public Vector2 From;
+            public Vector2 Target;
+            public Vector2 End;
+            public float BornAt = float.NegativeInfinity;
+        }
 
         // 잭팟 금빛 산탄 1발 (번짐·심·탄두·후광 네 장)
         sealed class GoldShot
@@ -519,6 +572,28 @@ namespace PokerDefense.UI
                     Halo = MakeRenderer("GoldHalo", parent, dotSprite, additive),
                 };
             }
+            for (int i = 0; i < allInShots.Length; i++)
+            {
+                var shot = new AllInShot
+                {
+                    Trail = MakeRenderer("AllInTrail", parent, streakSprite, additive),
+                    Glow = MakeRenderer("AllInGlow", parent, streakSprite, additive),
+                    Core = MakeRenderer("AllInCore", parent, streakSprite, additive),
+                    Bullet = MakeRenderer("AllInBullet", parent, bulletSprite, null),
+                    Halo = MakeRenderer("AllInHalo", parent, dotSprite, additive),
+                    Flash = MakeRenderer("AllInFlash", parent, dotSprite, additive),
+                    Ring = MakeRenderer("AllInRing", parent, ringSprite, additive),
+                    ExitGlow = MakeRenderer("AllInExitGlow", parent, dotSprite, additive),
+                    Sparks = new SpriteRenderer[AllInExitSparks],
+                };
+                shot.ExitGlow.sortingOrder = FrontOrder + 2;
+                for (int j = 0; j < shot.Sparks.Length; j++)
+                {
+                    shot.Sparks[j] = MakeRenderer("AllInExitSpark", parent, streakSprite, additive);
+                    shot.Sparks[j].sortingOrder = FrontOrder + 2;
+                }
+                allInShots[i] = shot;
+            }
             for (int i = 0; i < glints.Length; i++)
             {
                 glints[i] = new Glint
@@ -632,6 +707,134 @@ namespace PokerDefense.UI
             raise.Halo.transform.localPosition = tip - direction * RaiseBulletLength * 0.3f;
             raise.Halo.transform.localScale = new Vector3(RaiseHaloSize, RaiseHaloSize, 1f);
             raise.Halo.color = RaiseHaloColor;
+        }
+
+        // 올인 관통탄 1발을 총구에서 적을 지나 AllInOvershoot만큼 더 날림 (피해는 겨눈 적 하나만)
+        public void SpawnAllInShot(UnitDefinition source, Vector2 origin, AimDirection direction, Vector2 target)
+        {
+            var shot = allInShots[allInShotCursor];
+            allInShotCursor = (allInShotCursor + 1) % allInShots.Length;
+            shot.From = origin + MuzzleOffsetOf(source, direction);
+            shot.Target = target;
+            Vector2 delta = target - shot.From;
+            shot.End = target + (delta.sqrMagnitude > 0.0001f ? delta.normalized : Vector2.down) * AllInOvershoot;
+            shot.BornAt = Time.time;
+            shot.Trail.sortingOrder = shot.Glow.sortingOrder = OrderFor(direction, -1);
+            shot.Core.sortingOrder = OrderFor(direction, 0);
+            shot.Bullet.sortingOrder = OrderFor(direction, 1);
+            shot.Halo.sortingOrder = shot.Flash.sortingOrder = shot.Ring.sortingOrder = OrderFor(direction, 2);
+            TickAllInShot(shot);
+        }
+
+        // 올인 탄이 총구에서 position까지 날아가는 시간 (맞은 적의 타격을 이만큼 늦춤)
+        public static float AllInHitDelay(UnitDefinition source, Vector2 origin, AimDirection direction, Vector2 position)
+        {
+            return Vector2.Distance(origin + MuzzleOffsetOf(source, direction), position) / AllInSpeed;
+        }
+
+        // 총구 섬광과 충격 링이 먼저 터지고, 탄두가 꼬리를 끌고 적을 지나 끝까지 날아가 사라짐
+        // 적에 닿는 순간 진행 방향으로 관통 빛과 파편이 튀고, 지나간 자리의 궤적은 그 뒤로 옅어짐
+        static void TickAllInShot(AllInShot shot)
+        {
+            float age = Time.time - shot.BornAt;
+            Vector2 delta = shot.End - shot.From;
+            float distance = delta.magnitude;
+            float travel = distance / AllInSpeed;
+            float hit = Vector2.Distance(shot.From, shot.Target) / AllInSpeed;
+            bool alive = age >= 0f && distance > 0.0001f;
+            bool visible = alive && age < travel + AllInTrailSeconds;
+            bool flying = visible && age < travel;
+            Vector2 direction = distance > 0.0001f ? delta / distance : Vector2.down;
+
+            shot.Trail.enabled = visible;
+            shot.Glow.enabled = shot.Core.enabled = shot.Bullet.enabled = shot.Halo.enabled = flying;
+
+            // 총구 섬광·충격 링
+            float muzzle = alive ? age / AllInMuzzleSeconds : 1f;
+            shot.Flash.enabled = shot.Ring.enabled = muzzle < 1f;
+            if (muzzle < 1f)
+            {
+                float flash = AllInFlashSize * Mathf.Lerp(0.6f, 1f, Mathf.Min(1f, muzzle / 0.3f));
+                shot.Flash.transform.localPosition = shot.From;
+                shot.Flash.transform.localScale = new Vector3(flash, flash, 1f);
+                shot.Flash.color = new Color(1f, 0.85f, 0.6f, 1f - muzzle * muzzle);
+                float ring = AllInRingSize * Mathf.Lerp(0.3f, 1f, 1f - (1f - muzzle) * (1f - muzzle));
+                shot.Ring.transform.localPosition = shot.From;
+                shot.Ring.transform.localScale = new Vector3(ring, ring, 1f);
+                shot.Ring.color = new Color(1f, 0.6f, 0.35f, 0.8f * (1f - muzzle));
+            }
+
+            // 관통 빛·파편 (적에 닿은 순간부터)
+            float exit = alive ? (age - hit) / AllInExitSeconds : -1f;
+            bool exiting = exit >= 0f && exit < 1f;
+            shot.ExitGlow.enabled = exiting;
+            if (exiting)
+            {
+                float glow = 0.7f * Mathf.Lerp(0.6f, 1.2f, exit);
+                shot.ExitGlow.transform.localPosition = shot.Target + direction * 0.2f;
+                shot.ExitGlow.transform.localScale = new Vector3(glow, glow, 1f);
+                shot.ExitGlow.color = new Color(1f, 0.7f, 0.4f, 0.9f * (1f - exit));
+            }
+            for (int i = 0; i < shot.Sparks.Length; i++)
+            {
+                SpriteRenderer spark = shot.Sparks[i];
+                spark.enabled = exiting;
+                if (exiting == false)
+                {
+                    continue;
+                }
+                // 진행 방향을 가운데로 부채꼴로 퍼짐 (가운데 파편이 가장 멀리 감)
+                float side = shot.Sparks.Length > 1 ? (float)i / (shot.Sparks.Length - 1) * 2f - 1f : 0f;
+                float angle = side * AllInExitSpread * Mathf.Deg2Rad;
+                Vector2 way = new Vector2(direction.x * Mathf.Cos(angle) - direction.y * Mathf.Sin(angle),
+                    direction.x * Mathf.Sin(angle) + direction.y * Mathf.Cos(angle));
+                float reach = AllInExitDistance * (1f - 0.4f * Mathf.Abs(side)) * (1f - (1f - exit) * (1f - exit));
+                Vector2 head = shot.Target + way * (0.1f + reach);
+                float length = 0.35f * (1f - 0.6f * exit);
+                Stretch(spark, head - way * length, head, 0.07f * (1f - exit));
+                spark.color = new Color(1f, 0.6f + 0.3f * (1f - exit), 0.3f, (1f - exit) * (1f - exit));
+            }
+
+            if (visible == false)
+            {
+                return;
+            }
+
+            float reachAll = Mathf.Min(distance, age * AllInSpeed);
+            Vector2 tip = shot.From + direction * reachAll;
+            float fade = Mathf.Max(0f, (age - travel) / AllInTrailSeconds);
+            Stretch(shot.Trail, shot.From, tip, AllInTrailThickness * (1f - 0.5f * fade));
+            Color trail = AllInTrailColor;
+            trail.a *= 1f - fade;
+            shot.Trail.color = trail;
+
+            if (flying == false)
+            {
+                return;
+            }
+
+            // 적을 지난 뒤에는 끝까지 가며 옅어짐
+            float past = age > hit ? Mathf.Clamp01((age - hit) / Mathf.Max(0.0001f, travel - hit)) : 0f;
+            float alpha = 1f - past * past;
+            Vector2 tail = shot.From + direction * Mathf.Max(0f, reachAll - AllInTailLength);
+            Stretch(shot.Glow, tail, tip, AllInGlowThickness);
+            Color glowColor = AllInGlowColor;
+            glowColor.a *= alpha;
+            shot.Glow.color = glowColor;
+            Stretch(shot.Core, tail, tip, AllInCoreThickness);
+            Color core = AllInCoreColor;
+            core.a *= alpha;
+            shot.Core.color = core;
+
+            Stretch(shot.Bullet, tip - direction * Mathf.Min(AllInBulletLength, reachAll), tip, AllInBulletThickness);
+            Color bullet = AllInBulletColor;
+            bullet.a *= alpha;
+            shot.Bullet.color = bullet;
+            shot.Halo.transform.localPosition = tip - direction * AllInBulletLength * 0.3f;
+            shot.Halo.transform.localScale = new Vector3(AllInHaloSize, AllInHaloSize, 1f);
+            Color halo = AllInHaloColor;
+            halo.a *= alpha;
+            shot.Halo.color = halo;
         }
 
         // 잭팟 산탄 1발을 금빛 탄으로 그림 (발마다 조금씩 늦게·크기를 달리해 부채꼴이 딱딱해 보이지 않게 함)
@@ -1124,6 +1327,7 @@ namespace PokerDefense.UI
             foreach (var chip in chips) TickChip(chip);
             foreach (var shot in goldShots) TickGoldShot(shot);
             foreach (var glint in glints) TickGlint(glint);
+            foreach (var shot in allInShots) TickAllInShot(shot);
             for (int i = 0; i < tracers.Length; i++)
             {
                 TickTracer(tracers[i]);
@@ -1190,6 +1394,11 @@ namespace PokerDefense.UI
             {
                 glint.BornAt = float.NegativeInfinity;
                 glint.Horizontal.enabled = glint.Vertical.enabled = false;
+            }
+            foreach (var shot in allInShots)
+            {
+                shot.BornAt = float.NegativeInfinity;
+                TickAllInShot(shot);
             }
             foreach (Tracer tracer in tracers)
             {
