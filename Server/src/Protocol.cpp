@@ -6,12 +6,13 @@ namespace rank
 {
     namespace
     {
-        // hand-loop-v4 규칙에서 나올 수 있는 값의 범위
+        // hand-loop-v5 규칙에서 나올 수 있는 값의 범위
         // 게임 데이터(Stage_1.asset, HandCategory)가 바뀌면 같이 고침
         // v2 - 클리어는 라이프가 남아야 함 (v1 기록은 받지 않고, 파일에 남은 v1 줄도 Load에서 건너뜀)
         // v3 - 키커 조합 추가 (v1·v2 제출과 저장된 랭킹 줄은 받지 않음)
         // v4 - 선택 교체 삭제, 승급권 대신 조커 카드 (v3 이하 제출과 저장된 랭킹 줄은 받지 않음)
-        constexpr const char* HandLoopRuleset = "hand-loop-v4";
+        // v5 - 50웨이브 뒤 계속 도전(기록은 본편 50웨이브까지), 특수·조합 변경 (v4 이하 제출과 저장된 랭킹 줄은 받지 않음)
+        constexpr const char* HandLoopRuleset = "hand-loop-v5";
         constexpr uint16_t HandLoopTotalWaves = 50;
         constexpr uint16_t HandLoopStartingLife = 20;
         constexpr uint8_t HandLoopLastHand = 12;  // 가장 높은 족보 (RoyalStraightFlush)

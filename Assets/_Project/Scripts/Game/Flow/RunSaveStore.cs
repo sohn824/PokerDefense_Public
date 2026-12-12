@@ -107,12 +107,12 @@ namespace PokerDefense.Game
 
         // 형식 버전·규칙이 지금과 같고 보드 배열 길이가 맞는지
         // 값 범위(라이프·성급 등)와 행동 기록은 복원하면서 Restore·Replay가 확인함
-        // v1·v2·v3 저장은 형식이 같아 그대로 이어서 함 (다음 저장부터 현재 규칙으로 기록됨)
+        // v1~v4 저장은 형식이 같아 그대로 이어서 함 (다음 저장부터 현재 규칙으로 기록됨)
         static bool IsUsable(RunSaveData data)
         {
             return data != null
                 && data.version == RunSaveData.FormatVersion
-                && (data.ruleset == RunResult.CurrentRuleset || data.ruleset == PreviousRuleset || data.ruleset == "hand-loop-v2" || data.ruleset == "hand-loop-v3")
+                && (data.ruleset == RunResult.CurrentRuleset || data.ruleset == PreviousRuleset || data.ruleset == "hand-loop-v2" || data.ruleset == "hand-loop-v3" || data.ruleset == "hand-loop-v4")
                 && data.boardUnitIds != null && data.boardUnitIds.Length == GridBoard.SlotCount
                 && data.boardStars != null && data.boardStars.Length == GridBoard.SlotCount
                 && data.roundActions != null;
