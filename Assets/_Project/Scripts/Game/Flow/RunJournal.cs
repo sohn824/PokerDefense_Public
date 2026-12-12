@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using PokerDefense.Poker;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace PokerDefense.Game
@@ -16,6 +17,7 @@ namespace PokerDefense.Game
      * 저장 위치 - persistentDataPath/RunJournals (Run마다 파일 하나)
      * 저장 시점 - Run 종료, 앱이 백그라운드로 갈 때, 씬을 떠날 때(재시작·메뉴로 나가기·앱 종료)
      * 저장할 때마다 같은 파일을 덮어씀
+     * 실기기 성능을 보려고 기기 정보와 웨이브마다 전투 중 프레임·메모리·배터리도 남김
      */
     public sealed class RunJournal : MonoBehaviour
     {
@@ -49,6 +51,30 @@ namespace PokerDefense.Game
             public int life;
         }
 
+        // 웨이브 전투 하나의 성능 (일시정지 동안의 프레임은 빠짐)
+        [Serializable]
+        sealed class WavePerf
+        {
+            public int wave;
+            public int frames;
+
+            // 평균 FPS와 가장 느린 1% 프레임의 FPS
+            public float averageFps;
+            public float low1Fps;
+
+            // 가장 긴 프레임(밀리초)과 33밀리초(30FPS)를 넘긴 프레임 수
+            public float maxFrameMs;
+            public int slowFrames;
+
+            // 전투 중 앱이 쓴 메모리의 최댓값(MB), 읽을 수 없는 기기면 0
+            public float peakMemoryMb;
+
+            // 전투가 끝난 순간의 배터리 잔량 (0~1, 알 수 없으면 -1)
+            public float battery;
+
+            public int enemies;
+        }
+
         // 파일 하나에 저장되는 한 Run의 기록
         [Serializable]
         sealed class Journal
@@ -67,8 +93,22 @@ namespace PokerDefense.Game
             public float combatSeconds;
             public float breakSeconds;
 
+            // 기기 정보 (SystemInfo는 직렬화 중에 읽을 수 없어 Awake에서 채움)
+            public string device;
+            public string os;
+            public string gpu;
+            public int systemMemoryMb;
+            public string screen;
+            public int targetFrameRate;
+
             public List<Entry> entries = new List<Entry>();
+            public List<WavePerf> waves = new List<WavePerf>();
         }
+
+        // 이보다 긴 프레임은 앱이 백그라운드에 갔다 온 것으로 보고 성능 집계에서 뺌
+        const float MaxCountedFrame = 1f;
+
+        const float SlowFrame = 1f / 30f;
 
         [SerializeField] RoundController round;
         [SerializeField] StageController stage;
@@ -83,9 +123,27 @@ namespace PokerDefense.Game
         // run:resumed를 이미 남겼는지
         bool resumeRecorded;
 
+        // 이번 전투의 프레임 시간(초)과 메모리 최댓값(바이트)
+        readonly List<float> frameTimes = new List<float>();
+        long peakMemory;
+        int peakEnemies;
+
+        // 앱이 쓰는 전체 메모리 (릴리스 빌드에서도 읽힘)
+        ProfilerRecorder memoryRecorder;
+
         void Awake()
         {
-            journal = new Journal { startedUtc = DateTime.UtcNow.ToString("O"), trackLength = GridBoard.TrackLength };
+            journal = new Journal
+            {
+                startedUtc = DateTime.UtcNow.ToString("O"),
+                trackLength = GridBoard.TrackLength,
+                device = SystemInfo.deviceModel,
+                os = SystemInfo.operatingSystem,
+                gpu = SystemInfo.graphicsDeviceName,
+                systemMemoryMb = SystemInfo.systemMemorySize,
+                screen = Screen.width + "x" + Screen.height,
+                targetFrameRate = Application.targetFrameRate,
+            };
             fileName = "run-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + ".json";
             round.Evaluated += OnEvaluated;
             round.JokerPlaced += OnJokerPlaced;
@@ -94,6 +152,7 @@ namespace PokerDefense.Game
             combat.CombatFinished += OnFinished;
             placement.Placed += OnPlaced;
             placement.BoardActed += OnBoardActed;
+            memoryRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "System Used Memory");
         }
 
         // 일시정지 중이나 Run 종료 뒤가 아니면 프레임 시간을 지금 단계에 더함
@@ -113,6 +172,7 @@ namespace PokerDefense.Game
             else if (combat.IsFighting)
             {
                 journal.combatSeconds += delta;
+                SampleFrame();
             }
             else if (round.Phase == RoundPhase.Exchange)
             {
@@ -122,8 +182,81 @@ namespace PokerDefense.Game
         }
 
         void OnEvaluated(HandResult result) => Record("hand:" + result.Category);
-        void OnCombat(CombatContext context) => Record("combat:start");
-        void OnFinished(CombatOutcome outcome, int unresolved) => Record("combat:" + outcome);
+        void OnCombat(CombatContext context)
+        {
+            Record("combat:start");
+            frameTimes.Clear();
+            peakMemory = 0;
+            peakEnemies = 0;
+        }
+
+        void OnFinished(CombatOutcome outcome, int unresolved)
+        {
+            Record("combat:" + outcome);
+            RecordPerf();
+        }
+
+        // 전투 중 한 프레임의 시간·메모리·적 수를 모음 (배속과 상관없는 실제 시간)
+        void SampleFrame()
+        {
+            float frame = Time.unscaledDeltaTime;
+
+            if (frame > 0f && frame < MaxCountedFrame)
+            {
+                frameTimes.Add(frame);
+            }
+
+            if (memoryRecorder.Valid)
+            {
+                peakMemory = Math.Max(peakMemory, memoryRecorder.LastValue);
+            }
+
+            if (combat.LatestCombatContext != null)
+            {
+                peakEnemies = Math.Max(peakEnemies, combat.LatestCombatContext.RemainingEnemies);
+            }
+        }
+
+        // 모은 프레임으로 이번 전투의 성능을 WavePerf 한 건으로 남김 (프레임이 없으면 건너뜀)
+        void RecordPerf()
+        {
+            if (frameTimes.Count == 0)
+            {
+                return;
+            }
+
+            float total = 0f;
+            int slow = 0;
+
+            foreach (float frame in frameTimes)
+            {
+                total += frame;
+                slow += frame > SlowFrame ? 1 : 0;
+            }
+
+            // 가장 느린 1%의 평균 프레임 시간으로 FPS를 셈
+            frameTimes.Sort();
+            int worst = Math.Max(1, frameTimes.Count / 100);
+            float worstTotal = 0f;
+
+            for (int i = frameTimes.Count - worst; i < frameTimes.Count; i++)
+            {
+                worstTotal += frameTimes[i];
+            }
+
+            journal.waves.Add(new WavePerf
+            {
+                wave = flow.RoundNumber,
+                frames = frameTimes.Count,
+                averageFps = frameTimes.Count / total,
+                low1Fps = worst / worstTotal,
+                maxFrameMs = frameTimes[frameTimes.Count - 1] * 1000f,
+                slowFrames = slow,
+                peakMemoryMb = peakMemory / (1024f * 1024f),
+                battery = SystemInfo.batteryLevel,
+                enemies = peakEnemies,
+            });
+        }
         void OnJokerPlaced(int index) => Record("round:joker");
         void OnPlaced(int index, PlacementResult result) => Record("board:" + result);
         void OnBoardActed(BoardAction action) => Record("board:" + action);
@@ -175,6 +308,7 @@ namespace PokerDefense.Game
             combat.CombatFinished -= OnFinished;
             placement.Placed -= OnPlaced;
             placement.BoardActed -= OnBoardActed;
+            memoryRecorder.Dispose();
             Save();
         }
 
