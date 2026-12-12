@@ -86,7 +86,7 @@ namespace PokerDefense.Game
         [SerializeField] string displayName;
         // 성급·머지·승급 없이 기본 스탯을 그대로 쓰는 조합 결과 유닛인지
         [SerializeField] bool combinationOnly;
-        // 성급·머지·승급 없이 기본 스탯을 그대로 쓰는 특수 족보 유닛인지 (마운틴·백스트레이트 계열·로열)
+        // 성급·머지·승급 없이 기본 스탯을 그대로 쓰는 특수 족보 유닛인지 (풀하우스·포카드·마운틴·백스트레이트 계열·로열)
         [SerializeField] bool special;
         // 화면에 보여주는 희귀도 (UnitRarity 참고)
         [SerializeField] UnitRarity rarity;

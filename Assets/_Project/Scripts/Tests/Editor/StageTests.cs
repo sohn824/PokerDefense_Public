@@ -97,6 +97,43 @@ namespace PokerDefense.Tests
             Assert.AreEqual(13, survived.Life);
         }
 
+        [Test]
+        public void 본편을_깨면_계속_도전에서_져도_클리어로_남는다()
+        {
+            var definition = MakeStage(15, 3, MakeWave(1, 0), MakeWave(2, 0), MakeWave(3, 0));
+            var so = new UnityEditor.SerializedObject(definition);
+            so.FindProperty("mainWaves").intValue = 2;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var stage = new StageContext(definition);
+            Assert.AreEqual(2, stage.MainWaves);
+            Assert.AreEqual(3, stage.TotalWaves);
+
+            stage.ApplyResult(CombatOutcome.Cleared, 0, 0);
+            Assert.IsFalse(stage.IsCleared, "본편이 남았다");
+            stage.ApplyResult(CombatOutcome.Cleared, 0, 0);
+            Assert.IsTrue(stage.IsCleared, "본편을 모두 깼다");
+            Assert.IsFalse(stage.IsAllWavesCleared, "계속 도전 웨이브가 남았다");
+
+            stage.ApplyResult(CombatOutcome.TimedOut, 1, 1);
+            Assert.IsTrue(stage.IsGameOver);
+            Assert.IsTrue(stage.IsCleared, "계속 도전에서 져도 본편 클리어는 남는다");
+        }
+
+        [Test]
+        public void 본편_마지막_웨이브에서_지면_클리어가_아니다()
+        {
+            var definition = MakeStage(15, 3, MakeWave(1, 0), MakeWave(2, 0));
+            var so = new UnityEditor.SerializedObject(definition);
+            so.FindProperty("mainWaves").intValue = 1;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var stage = new StageContext(definition);
+            stage.ApplyResult(CombatOutcome.TimedOut, 1, 1);
+            Assert.IsTrue(stage.IsGameOver);
+            Assert.IsFalse(stage.IsCleared);
+        }
+
         // ---------- 조커 카드 ----------
 
         [Test]

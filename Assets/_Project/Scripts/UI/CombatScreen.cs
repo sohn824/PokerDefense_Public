@@ -1352,9 +1352,13 @@ namespace PokerDefense.UI
             {
                 waveLabel.text = "스테이지 클리어";
             }
+            else if (stage.CurrentWave.WaveNumber > stage.MainWaves)
+            {
+                waveLabel.text = $"도전 {stage.CurrentWave.WaveNumber}/{stage.TotalWaves}";
+            }
             else
             {
-                waveLabel.text = $"라운드 {stage.CurrentWave.WaveNumber}/{stage.TotalWaves}";
+                waveLabel.text = $"라운드 {stage.CurrentWave.WaveNumber}/{stage.MainWaves}";
             }
 
             startButton.interactable = controller.CanStart;

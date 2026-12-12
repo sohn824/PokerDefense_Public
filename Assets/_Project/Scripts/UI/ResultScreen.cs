@@ -10,6 +10,8 @@ namespace PokerDefense.UI
      * ResultScreen
      *
      * 게임이 끝나면(클리어 또는 게임 오버) 이번 판 결과를 보여주고, 재시작 버튼으로 새 판을 시작함
+     * 본편을 깨면 계속 도전 버튼도 보여 주고, 누르면 다음 웨이브부터 이어 감 (버튼은 Awake에서 재시작 버튼을 복제해 만듦)
+     * 계속 도전이 끝나면 도전 기록(도달 웨이브)을 보여 줌
      *
      * 재시작하면 이번 판의 진행 상태(웨이브·라이프·덱·보드의 유닛과 적 등)를 하나씩 되돌리지 않고
      * Game 씬을 다시 로드해 통째로 새로 만듦 (상태가 늘어날 때 초기화 누락 방지)
@@ -31,9 +33,14 @@ namespace PokerDefense.UI
         const float TitleGap = 90f;
         float titleY;
 
+        // 계속 도전 버튼을 보일 때 두 버튼을 좌우로 벌리는 거리
+        const float ButtonSpread = 215f;
+        Button continueButton;
+
         void Awake()
         {
             titleY = titleLabel.rectTransform.anchoredPosition.y;
+            BuildContinueButton();
             restartButton.onClick.AddListener(Restart);
             flow.FlowChanged += Refresh;
             if (reporter != null)
@@ -42,6 +49,16 @@ namespace PokerDefense.UI
             }
 
             panel.SetActive(false);
+        }
+
+        // 재시작 버튼을 복제해 계속 도전 버튼을 만듦 (모양·크기를 그대로 씀)
+        void BuildContinueButton()
+        {
+            continueButton = Instantiate(restartButton, restartButton.transform.parent);
+            continueButton.name = "Continue";
+            continueButton.GetComponentInChildren<TMP_Text>().text = "계속 도전";
+            continueButton.onClick.AddListener(flow.ContinueChallenge);
+            continueButton.gameObject.SetActive(false);
         }
 
         void Refresh()
@@ -56,20 +73,46 @@ namespace PokerDefense.UI
             StageContext context = stage.Stage;
             RunStats stats = stage.Stats;
             bool cleared = context.IsCleared;
+            bool canContinue = flow.CanContinueChallenge;
+            bool challenge = context.WaveIndex > context.MainWaves;
 
-            titleLabel.text = cleared ? "스테이지 클리어" : "게임 오버";
+            // 계속 도전을 고를 수 있으면 두 버튼을 좌우로 나란히 둠
+            continueButton.gameObject.SetActive(canContinue);
+            PlaceButton(restartButton, canContinue ? -ButtonSpread : 0f);
+            PlaceButton(continueButton, ButtonSpread);
+
+            titleLabel.text = challenge ? (context.IsAllWavesCleared && context.IsGameOver == false ? "도전 완료" : "도전 종료")
+                : cleared ? "스테이지 클리어" : "게임 오버";
 
             StringBuilder body = new StringBuilder();
-            body.AppendLine($"도달 웨이브   {context.WaveIndex} / {context.TotalWaves}");
+            if (challenge)
+            {
+                body.AppendLine($"도전 기록   {context.WaveIndex} / {context.TotalWaves} 웨이브");
+                body.AppendLine($"본편 {context.MainWaves}웨이브   클리어");
+            }
+            else
+            {
+                body.AppendLine($"도달 웨이브   {context.WaveIndex} / {context.MainWaves}");
+            }
             body.AppendLine($"직접 만든 최고 족보   {BestHand(stats)}");
             body.AppendLine($"최고 유닛   {BestUnit(stats)}");
             body.AppendLine($"총 소환   {stats.Summons}회 · 조합   {stats.Combinations}회");
             body.Append($"남은 라이프   {context.Life}");
 
-            if (cleared)
+            if (challenge)
+            {
+                body.AppendLine();
+                body.Append($"총 플레이 시간   {Duration(flow.ElapsedSeconds)}");
+            }
+            else if (cleared)
             {
                 body.AppendLine();
                 body.Append($"클리어 시간   {Duration(flow.ElapsedSeconds)}");
+                if (canContinue)
+                {
+                    body.AppendLine();
+                    body.Append($"<color=#EBC787>계속 도전하면 {context.MainWaves + 1}~{context.TotalWaves}웨이브에 도전합니다</color>");
+                }
             }
             else if (flow.LastRound.HasValue)
             {
@@ -159,6 +202,12 @@ namespace PokerDefense.UI
         {
             int total = Mathf.RoundToInt(seconds);
             return $"{total / 60}분 {total % 60}초";
+        }
+
+        static void PlaceButton(Button button, float x)
+        {
+            RectTransform rect = (RectTransform)button.transform;
+            rect.anchoredPosition = new Vector2(x, rect.anchoredPosition.y);
         }
 
         static void Restart()

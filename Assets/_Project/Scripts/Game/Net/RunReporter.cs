@@ -120,11 +120,12 @@ namespace PokerDefense.Game
         }
 
         // Capture - 현재 스테이지 상태로 결과 생성 (runId 새로 발급)
+        // 본편이 끝날 때 한 번만 보내므로 웨이브는 본편 기준 (계속 도전 기록은 보내지 않음)
         RunResult Capture()
         {
             StageContext context = stage.Stage;
             RunStats stats = stage.Stats;
-            return new RunResult(Guid.NewGuid(), RunResult.CurrentRuleset, context.WaveIndex, context.TotalWaves,
+            return new RunResult(Guid.NewGuid(), RunResult.CurrentRuleset, Mathf.Min(context.WaveIndex, context.MainWaves), context.MainWaves,
                 context.IsCleared, context.Life, stats.Summons, stats.BestHand,
                 Mathf.RoundToInt(flow.ElapsedSeconds * 1000f));
         }

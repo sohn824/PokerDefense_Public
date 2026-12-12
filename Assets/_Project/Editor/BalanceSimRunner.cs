@@ -213,6 +213,13 @@ namespace PokerDefense.EditorTools
         // 지금 상태에서 한 프레임에 플레이어가 할 일 하나를 함
         static void Drive()
         {
+            // 본편을 깨면 계속 도전으로 이어 가 도전 웨이브까지 잼
+            if (flow.CanContinueChallenge)
+            {
+                flow.ContinueChallenge();
+                return;
+            }
+
             if (flow.IsFinished)
             {
                 FinalizeRun();
@@ -590,7 +597,7 @@ namespace PokerDefense.EditorTools
 
             string best = stageCtrl.Stats.BestUnit != null ? stageCtrl.Stats.BestUnit.ToString() : "none";
             File.AppendAllText(logPath + ".summary.txt",
-                $"{runId},{strategy},{reason},wave={stage.WaveIndex}/{stage.TotalWaves},life={stage.Life},summons={stageCtrl.Stats.Summons},bestHand={stageCtrl.Stats.BestHand},bestUnit={best},combos={combos},firstLegendary={firstLegendaryWave},firstMythic={firstMythicWave}\n");
+                $"{runId},{strategy},{reason},wave={stage.WaveIndex}/{stage.TotalWaves},life={stage.Life},summons={stageCtrl.Stats.Summons},bestHand={stageCtrl.Stats.BestHand},bestUnit={best},combos={combos},firstLegendary={firstLegendaryWave},firstMythic={firstMythicWave},mainCleared={stage.IsCleared}\n");
 
             GameSession.SetSpeed(1f);
             SessionState.SetBool(ActiveKey, false);
