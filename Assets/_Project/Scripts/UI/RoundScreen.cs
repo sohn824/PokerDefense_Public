@@ -15,6 +15,8 @@ namespace PokerDefense.UI
      * RoundController 이벤트를 받아 갱신하고, 입력은 RoundController 메서드로만 넘김
      * 손패 크기가 상수 5라 카드 칸을 씬에 고정해 두고 생성하지 않음
      * 교체·조커로 족보가 오르면 손패 위에 족보 상승 배너를 잠깐 띄움 (배너는 Awake에서 코드로 만듦)
+     * 카드를 고르면 그 교체가 족보를 깨는지·노리는지·지키는지 한 줄로 알림 (어느 카드를 바꿀지는 골라 주지 않음)
+     * 소환될 유닛이 보드에서 합쳐지거나 ★3·조합으로 이어지면 안내 문구에 꼬리표를 붙임
      */
     public sealed class RoundScreen : MonoBehaviour
     {
@@ -56,6 +58,9 @@ namespace PokerDefense.UI
         [SerializeField] Button jokerButton;
         [SerializeField] TMP_Text jokerLabel;
         [SerializeField] BoardDecisionScreen decision;
+
+        // 족보 유닛이 지금 보드와 어떻게 이어지는지 보여줄 때 씀
+        [SerializeField] PlacementController placement;
 
         RoundPhase phase;
 
@@ -509,11 +514,12 @@ namespace PokerDefense.UI
             UnitDefinition unit = unitTable.GetDefinition(preview.Category);
             categoryLabel.text = HandCategoryNames.Of(preview.Category);
             confirmLabel.text = "손패 확정\n<size=30>유닛 소환</size>";
+            string summon = unit.DisplayName + " 소환" + TagSuffix(BoardTag(preview.Category));
             statusLabel.text = lockedPicked > 0 ? "이미 바꾼 카드는 조커로만 바꿀 수 있습니다"
-                : picked > 0 ? $"선택한 {picked}장을 새 카드로 바꿉니다"
-                : GuideProgress.IsLearning == false ? $"확정하면 {unit.DisplayName} 소환 · 교체 가능 {controller.ExchangeableCount}장"
-                : controller.ExchangeableCount > 0 ? $"바꿀 카드를 고르고 교체를 누르세요 · 지금 확정하면 {unit.DisplayName} 소환"
-                : $"교체를 다 썼습니다 · 손패 확정을 누르면 {unit.DisplayName} 소환";
+                : picked > 0 ? BoardTarget() ?? $"선택한 {picked}장을 새 카드로 바꿉니다"
+                : GuideProgress.IsLearning == false ? $"확정하면 {summon} · 교체 가능 {controller.ExchangeableCount}장"
+                : controller.ExchangeableCount > 0 ? $"바꿀 카드를 고르고 교체를 누르세요 · 지금 확정하면 {summon}"
+                : $"교체를 다 썼습니다 · 손패 확정을 누르면 {summon}";
 
             // 교체할 수 있는 카드만 골랐을 때 그 교체의 확률을 보여줌 (고르기 전에 족보를 추천하지는 않음)
             bool showOdds = picked > 0 && picked <= HandOdds.MaxSlots && lockedPicked == 0;
@@ -521,9 +527,12 @@ namespace PokerDefense.UI
 
             if (showOdds)
             {
-                controller.RequestOdds(SelectedIndices());
-                oddsButton.interactable = controller.OddsState == HandOddsState.Ready;
-                goalLabel.text = $"선택한 {picked}장 교체 시\n" + (controller.OddsState == HandOddsState.Ready ? HandOddsText.Summary(controller.Odds, preview.Category)
+                List<int> indices = SelectedIndices();
+                controller.RequestOdds(indices);
+                bool ready = controller.OddsState == HandOddsState.Ready;
+                oddsButton.interactable = ready;
+                string advice = HandAdvice.Exchange(controller.Hand, indices, ready ? controller.Odds : null);
+                goalLabel.text = (advice ?? $"선택한 {picked}장 교체 시") + "\n" + (ready ? HandOddsText.Summary(controller.Odds, preview.Category)
                     : controller.OddsState == HandOddsState.Failed ? "확률을 계산하지 못했지만 교체는 할 수 있습니다."
                     : "교체 확률 계산 중...");
             }
@@ -535,7 +544,45 @@ namespace PokerDefense.UI
 
         void OpenOdds()
         {
-            oddsScreen.Open($"선택한 {SelectedIndices().Count}장 교체 시");
+            oddsScreen.Open($"선택한 {SelectedIndices().Count}장 교체 시", BoardTag);
+        }
+
+        // category 유닛을 지금 소환하면 보드와 어떻게 이어지는지 (해당 없으면 null)
+        string BoardTag(HandCategory category)
+        {
+            return HandAdvice.BoardTag(unitTable.GetDefinition(category), placement.Board, unitTable);
+        }
+
+        static string TagSuffix(string tag)
+        {
+            return tag == null ? "" : $" <color=#6FD08C>({tag})</color>";
+        }
+
+        // 이번 교체로 나올 수 있는 족보 중 보드와 이어지는 것 (조합 가능 > ★3 완성 > 그 밖, 같으면 확률 높은 쪽)
+        // 확률 계산이 끝나지 않았거나 이어지는 족보가 없으면 null
+        string BoardTarget()
+        {
+            if (controller.OddsState != HandOddsState.Ready || controller.Odds == null)
+            {
+                return null;
+            }
+
+            HandOddsEntry best = default;
+            string bestTag = null;
+            foreach (HandOddsEntry entry in controller.Odds)
+            {
+                string tag = entry.Count > 0 ? BoardTag(entry.Category) : null;
+                int weight = HandAdvice.TagWeight(tag);
+                int bestWeight = HandAdvice.TagWeight(bestTag);
+                if (weight > bestWeight || (weight > 0 && weight == bestWeight && entry.Count > best.Count))
+                {
+                    best = entry;
+                    bestTag = tag;
+                }
+            }
+
+            return bestTag == null ? null
+                : $"{HandCategoryNames.Of(best.Category)} {HandOddsText.Percent(best.Count, best.Total)} → <color=#6FD08C>{bestTag}</color>";
         }
 
         List<int> SelectedIndices()

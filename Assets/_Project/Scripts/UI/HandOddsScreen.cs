@@ -12,6 +12,7 @@ namespace PokerDefense.UI
      * HandOddsScreen
      *
      * 족보별 교체 확률을 희귀도 순으로 보여 주는 상세 창
+     * 족보 유닛이 지금 보드와 이어지면(합치기·★3 완성·조합) 줄마다 꼬리표를 붙임
      * 결과를 보여 주기만 하고 손패·덱은 바꾸지 않음
      * 열린 동안 게임을 일시정지하고 입력을 막음
      * 닫으면 열기 전 상태로 되돌림
@@ -40,7 +41,8 @@ namespace PokerDefense.UI
 
         // 확률 계산이 끝났을 때만 엶 (계산 중이거나 실패했으면 보여 줄 결과가 없음)
         // context - 제목 문구
-        public void Open(string context)
+        // boardTag - 족보 유닛이 지금 보드와 어떻게 이어지는지 (꼬리표가 없으면 null)
+        public void Open(string context, System.Func<HandCategory, string> boardTag)
         {
             if (panel.activeSelf || GameSession.IsPaused || GameSession.IsLoading
                 || round.OddsState != HandOddsState.Ready || round.Odds == null)
@@ -66,11 +68,13 @@ namespace PokerDefense.UI
                     continue;
                 }
                 HandOddsEntry entry = entries[i];
+                string tag = boardTag(entry.Category);
                 rows[i].text = HandCategoryNames.Of(entry.Category)
                     + (entry.Category == current ? " · 현재" : "") + "   " + HandOddsText.Percent(entry.Count, entry.Total)
                     + "\n<size=26><color=#9AA0B0>"
                     + entry.Count.ToString("N0", CultureInfo.InvariantCulture) + " / "
-                    + entry.Total.ToString("N0", CultureInfo.InvariantCulture) + "가지</color></size>";
+                    + entry.Total.ToString("N0", CultureInfo.InvariantCulture) + "가지</color>"
+                    + (tag == null ? "" : " · <color=#6FD08C>" + tag + "</color>") + "</size>";
                 rows[i].color = entry.Category == current ? UiStyle.Accent : UiStyle.TextPrimary;
                 bars[i].anchorMax = new Vector2(entry.Probability, 1f);
             }

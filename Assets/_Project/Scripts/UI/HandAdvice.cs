@@ -1,0 +1,282 @@
+using System.Collections.Generic;
+using PokerDefense.Game;
+using PokerDefense.Poker;
+
+namespace PokerDefense.UI
+{
+    /**
+     * HandAdvice
+     *
+     * 교체 안내 문구와 보드 꼬리표를 만드는 함수 모음 (RoundScreen·HandOddsScreen이 함께 씀)
+     * 어느 카드를 바꿀지 골라 주지 않고, 고른 교체와 족보가 어떤 결과로 이어지는지만 알려 줌
+     *
+     * Exchange - 고른 카드를 바꿀 때 지금 족보를 깨는지, 플러시·스트레이트를 노리는지, 족보를 지키는지
+     * BoardTag - 그 족보 유닛이 지금 보드에서 합쳐지는지, ★3이 되는지, 조합으로 이어지는지
+     */
+    public static class HandAdvice
+    {
+        const string Green = "#6FD08C";
+        const string Red = "#FF6B6E";
+
+        static readonly HandCategory[] FlushFamily =
+        {
+            HandCategory.Flush, HandCategory.StraightFlush, HandCategory.BackStraightFlush, HandCategory.RoyalStraightFlush,
+        };
+
+        static readonly HandCategory[] StraightFamily =
+        {
+            HandCategory.Straight, HandCategory.BackStraight, HandCategory.Mountain,
+            HandCategory.StraightFlush, HandCategory.BackStraightFlush, HandCategory.RoyalStraightFlush,
+        };
+
+        // 고른 카드를 바꿀 때의 안내 한 줄 (해당 없으면 null)
+        // odds가 null이면 확률 없이 문구만 만듦 (계산 중·실패)
+        public static string Exchange(IReadOnlyList<Card> hand, IReadOnlyList<int> picked, IReadOnlyList<HandOddsEntry> odds)
+        {
+            HandResult current = HandEvaluator.Evaluate(hand);
+            string name = HandCategoryNames.Of(current.Category);
+            bool breaks = Breaks(current, hand, picked);
+            HandCategory[] draw = DrawFamily(hand, picked, current.Category, out HandCategory target);
+
+            if (breaks && draw != null)
+            {
+                return $"<color={Red}>{WithObject(name)} 깨고</color> <color={Green}>{WithObject(HandCategoryNames.Of(target))} 노립니다</color>"
+                    + Chance(" · 성공 ", odds, draw);
+            }
+            if (breaks)
+            {
+                return $"<color={Red}>완성된 {WithObject(name)} 깹니다</color>"
+                    + (odds == null ? "" : $" · {name} 이상 {AtLeast(odds, current.Category)}");
+            }
+            if (draw != null)
+            {
+                return $"<color={Green}>{HandCategoryNames.Of(target)}까지 {picked.Count}장</color>" + Chance(" · 성공 ", odds, draw);
+            }
+            if (current.Category != HandCategory.HighCard)
+            {
+                return $"{WithObject(name)} 지키는 교체 · 내려가지 않습니다";
+            }
+            return null;
+        }
+
+        // 고른 자리에 지금 족보를 이루는 카드가 있는지 (하이카드는 깰 족보가 없음)
+        public static bool Breaks(HandResult current, IReadOnlyList<Card> hand, IReadOnlyList<int> picked)
+        {
+            if (current.Category == HandCategory.HighCard)
+            {
+                return false;
+            }
+            foreach (int index in picked)
+            {
+                foreach (Card key in current.KeyCards)
+                {
+                    if (key == hand[index])
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // 남길 카드 3장 이상이 모두 같은 무늬면 플러시, 서로 다른 숫자가 5칸 안에 모이면 스트레이트를 노리는 교체로 봄
+        // 둘 다면 플러시, 지금 족보보다 희귀하지 않으면 노리는 것으로 보지 않음 (조커가 남으면 판정하지 않음)
+        public static HandCategory[] DrawFamily(IReadOnlyList<Card> hand, IReadOnlyList<int> picked,
+            HandCategory current, out HandCategory target)
+        {
+            target = default;
+            List<Card> kept = new List<Card>();
+            for (int i = 0; i < hand.Count; i++)
+            {
+                if (Contains(picked, i) == false)
+                {
+                    if (hand[i].IsJoker)
+                    {
+                        return null;
+                    }
+                    kept.Add(hand[i]);
+                }
+            }
+            if (kept.Count < 3 || kept.Count >= hand.Count)
+            {
+                return null;
+            }
+
+            int rank = HandRarity.RankOf(current);
+            if (SameSuit(kept) && HandRarity.RankOf(HandCategory.Flush) > rank)
+            {
+                target = HandCategory.Flush;
+                return FlushFamily;
+            }
+            if (StraightReady(kept) && HandRarity.RankOf(HandCategory.Straight) > rank)
+            {
+                target = HandCategory.Straight;
+                return StraightFamily;
+            }
+            return null;
+        }
+
+        // 그 족보 유닛(★1로 소환)이 지금 보드와 어떻게 이어지는지 (해당 없으면 null)
+        // 같은 유닛·같은 성급을 차례로 합쳐 오를 수 있는 성급까지 본 뒤
+        // 조합 재료가 되면 짝이 보드에 준비됐는지 확인함
+        public static string BoardTag(UnitDefinition unit, GridBoard board, HandUnitTable table)
+        {
+            if (unit == null || board == null || table == null)
+            {
+                return null;
+            }
+
+            int star = unit.HasStars ? 1 : UnitInstance.NoStar;
+            bool merged = false;
+            while (unit.HasStars && star < UnitDefinition.MaxStar && Has(board, unit, star))
+            {
+                star++;
+                merged = true;
+            }
+            bool ready = unit.HasStars == false || star == UnitDefinition.MaxStar;
+
+            HandUnitTable.Combination material = null;
+            foreach (HandUnitTable.Combination recipe in table.Combinations)
+            {
+                UnitDefinition partner = recipe.first == unit ? recipe.second : recipe.second == unit ? recipe.first : null;
+                if (partner == null || recipe.result == null || HasReady(board, partner) == false)
+                {
+                    continue;
+                }
+                if (ready)
+                {
+                    return $"{recipe.result.DisplayName} 조합 가능";
+                }
+                material ??= recipe;
+            }
+
+            string grade = merged && ready ? "★3 완성" : merged ? $"합치면 ★{star}" : null;
+            string use = material == null ? null : $"{material.result.DisplayName} 재료";
+            return grade != null && use != null ? grade + " · " + use : grade ?? use;
+        }
+
+        // 꼬리표의 우선순위 (조합 가능 > ★3 완성 > 그 밖, 비교용)
+        public static int TagWeight(string tag)
+        {
+            return tag == null ? 0 : tag.EndsWith("조합 가능") ? 3 : tag.StartsWith("★3") ? 2 : 1;
+        }
+
+        static bool Has(GridBoard board, UnitDefinition unit, int star)
+        {
+            for (int i = 0; i < GridBoard.SlotCount; i++)
+            {
+                if (board[i] != null && board[i].Definition == unit && board[i].Star == star)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        static bool HasReady(GridBoard board, UnitDefinition unit)
+        {
+            for (int i = 0; i < GridBoard.SlotCount; i++)
+            {
+                if (board[i] != null && board[i].Definition == unit && HandUnitTable.Combination.IsReady(board[i]))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // family에 드는 족보가 나올 확률 문구 (odds가 없으면 빈 문자열)
+        static string Chance(string prefix, IReadOnlyList<HandOddsEntry> odds, HandCategory[] family)
+        {
+            if (odds == null || odds.Count == 0)
+            {
+                return "";
+            }
+            int count = 0;
+            foreach (HandOddsEntry entry in odds)
+            {
+                if (System.Array.IndexOf(family, entry.Category) >= 0)
+                {
+                    count += entry.Count;
+                }
+            }
+            return prefix + HandOddsText.Percent(count, odds[0].Total);
+        }
+
+        // current 이상(희귀도 기준) 족보가 나올 확률 문구
+        static string AtLeast(IReadOnlyList<HandOddsEntry> odds, HandCategory current)
+        {
+            if (odds.Count == 0)
+            {
+                return "0%";
+            }
+            int rank = HandRarity.RankOf(current);
+            int count = 0;
+            foreach (HandOddsEntry entry in odds)
+            {
+                if (HandRarity.RankOf(entry.Category) >= rank)
+                {
+                    count += entry.Count;
+                }
+            }
+            return HandOddsText.Percent(count, odds[0].Total);
+        }
+
+        static bool SameSuit(List<Card> cards)
+        {
+            foreach (Card card in cards)
+            {
+                if (card.Suit != cards[0].Suit)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // 서로 다른 숫자이고 가장 큰 수와 작은 수의 차가 4 이하인지 (A는 14와 1로 모두 봄)
+        static bool StraightReady(List<Card> cards)
+        {
+            return Within(cards, false) || Within(cards, true);
+        }
+
+        static bool Within(List<Card> cards, bool aceLow)
+        {
+            int mask = 0;
+            int low = int.MaxValue;
+            int high = int.MinValue;
+            foreach (Card card in cards)
+            {
+                int value = aceLow && card.Rank == Rank.Ace ? 1 : (int)card.Rank;
+                if ((mask & (1 << value)) != 0)
+                {
+                    return false;
+                }
+                mask |= 1 << value;
+                low = System.Math.Min(low, value);
+                high = System.Math.Max(high, value);
+            }
+            return high - low <= 4;
+        }
+
+        static bool Contains(IReadOnlyList<int> values, int value)
+        {
+            foreach (int item in values)
+            {
+                if (item == value)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // 받침 유무로 목적격 조사를 붙임 (원페어를, 트리플을)
+        static string WithObject(string word)
+        {
+            char last = word[word.Length - 1];
+            bool batchim = last >= '가' && last <= '힣' && (last - '가') % 28 != 0;
+            return word + (batchim ? "을" : "를");
+        }
+    }
+}

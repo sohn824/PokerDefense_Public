@@ -1,0 +1,113 @@
+using System.Linq;
+using NUnit.Framework;
+using PokerDefense.Game;
+using PokerDefense.Poker;
+using PokerDefense.UI;
+using UnityEditor;
+
+namespace PokerDefense.Tests
+{
+    /**
+     * HandAdviceTests
+     *
+     * 교체 안내 문구(깸·노림·지킴)와 보드 꼬리표(합치기·★3 완성·조합)를 검사함
+     */
+    public class HandAdviceTests
+    {
+        HandUnitTable table;
+
+        [SetUp]
+        public void SetUp()
+        {
+            table = AssetDatabase.LoadAssetAtPath<HandUnitTable>("Assets/_Project/Data/HandUnitTable.asset");
+        }
+
+        [Test]
+        public void 페어_카드를_고르면_깬다고_알린다()
+        {
+            var hand = Hand.Of("As Ah 3d 5c 9h");
+            StringAssert.Contains("완성된 원페어를 깹니다", HandAdvice.Exchange(hand, new[] { 0 }, null));
+        }
+
+        [Test]
+        public void 페어를_남기면_지키는_교체로_알린다()
+        {
+            var hand = Hand.Of("As Ah 3d 5c 9h");
+            StringAssert.Contains("원페어를 지키는 교체", HandAdvice.Exchange(hand, new[] { 2, 3, 4 }, null));
+        }
+
+        [Test]
+        public void 같은_무늬_4장을_남기면_플러시까지_1장이다()
+        {
+            var hand = Hand.Of("2s 7s 9s Ks 4h");
+            StringAssert.Contains("플러시까지 1장", HandAdvice.Exchange(hand, new[] { 4 }, null));
+        }
+
+        [Test]
+        public void 페어를_깨고_스트레이트를_노리면_둘_다_알린다()
+        {
+            var hand = Hand.Of("5s 6h 7d 8c 8h");
+            string advice = HandAdvice.Exchange(hand, new[] { 4 }, null);
+            StringAssert.Contains("원페어를 깨고", advice);
+            StringAssert.Contains("스트레이트를 노립니다", advice);
+        }
+
+        [Test]
+        public void 노리는_족보의_성공_확률은_같은_계열을_모두_더한다()
+        {
+            var hand = Hand.Of("2s 7s 9s Ks 4h");
+            var odds = new[]
+            {
+                new HandOddsEntry(HandCategory.Flush, 9, 47),
+                new HandOddsEntry(HandCategory.HighCard, 38, 47),
+            };
+            StringAssert.Contains("성공 19.1%", HandAdvice.Exchange(hand, new[] { 4 }, odds));
+        }
+
+        [Test]
+        public void 하이카드에서_노릴_족보가_없으면_안내하지_않는다()
+        {
+            var hand = Hand.Of("2s 7h 9d Kc 4h");
+            Assert.IsNull(HandAdvice.Exchange(hand, new[] { 0, 1, 2 }, null));
+        }
+
+        [Test]
+        public void A를_양쪽으로_보고_스트레이트를_노린다()
+        {
+            var hand = Hand.Of("As 2h 3d 4c 9h");
+            Assert.IsNotNull(HandAdvice.DrawFamily(hand, new[] { 4 }, HandCategory.HighCard, out HandCategory target));
+            Assert.AreEqual(HandCategory.Straight, target);
+            hand = Hand.Of("As Kh Qd Jc 4h");
+            Assert.IsNotNull(HandAdvice.DrawFamily(hand, new[] { 4 }, HandCategory.HighCard, out _));
+        }
+
+        [Test]
+        public void 보드의_같은_유닛과_합쳐지는_성급을_알린다()
+        {
+            UnitDefinition unit = table.Entries.First(e => e.unit.HasStars).unit;
+            var board = new GridBoard();
+            Assert.IsNull(HandAdvice.BoardTag(unit, board, table));
+
+            board.TryPlace(0, UnitInstance.Restore(unit, 1));
+            StringAssert.StartsWith("합치면 ★2", HandAdvice.BoardTag(unit, board, table));
+
+            board.TryPlace(1, UnitInstance.Restore(unit, 2));
+            StringAssert.StartsWith("★3 완성", HandAdvice.BoardTag(unit, board, table));
+        }
+
+        [Test]
+        public void 별3이_되면서_짝이_준비되면_조합_가능을_알린다()
+        {
+            HandUnitTable.Combination recipe = table.Combinations.First(r => r.first.HasStars && r.second.HasStars);
+            var board = new GridBoard();
+            board.TryPlace(0, UnitInstance.Restore(recipe.second, 3));
+            StringAssert.Contains(recipe.result.DisplayName + " 재료", HandAdvice.BoardTag(recipe.first, board, table));
+
+            board.TryPlace(1, UnitInstance.Restore(recipe.first, 1));
+            board.TryPlace(2, UnitInstance.Restore(recipe.first, 2));
+            string tag = HandAdvice.BoardTag(recipe.first, board, table);
+            Assert.AreEqual(3, HandAdvice.TagWeight(tag), tag);
+            StringAssert.EndsWith("조합 가능", tag);
+        }
+    }
+}
