@@ -10,7 +10,7 @@ namespace PokerDefense.UI
      *
      * 보드 한 칸의 월드 스페이스 표현과 클릭 판정 영역
      *
-     * highlight - 놓을 수 있는 칸·고를 수 있는 칸(흰색), 고른 칸(노랑), 합칠 수 있는 칸(깜빡이는 금색)
+     * highlight - 놓을 수 있는 칸·고를 수 있는 칸(흰색), 고른 칸(노랑), 깜빡이는 칸(합치기 금색·조합 보라·배치 안내 흰색)
      * art - 유닛 아트
      * muzzle - 발사 순간의 총구 화염 (총구가 여럿이면 복제해 씀)
      * starLabel - 성급 별
@@ -20,14 +20,19 @@ namespace PokerDefense.UI
      */
     public sealed class UnitSlotView : MonoBehaviour
     {
+        // 칸 깜빡임 종류 (합치기·조합할 수 있는 칸, 처음 몇 Run의 배치 안내)
+        public enum Pulse { None, Merge, Combine, Place }
+
         static readonly Color PlaceableColor = new Color(1f, 1f, 1f, 0.22f);
         static readonly Color SelectedColor = new Color(1f, 0.82f, 0.15f, 0.45f);
 
-        // 합칠 수 있는 칸의 깜빡임 (투명도가 최소·최대 사이를 오감)
+        // 깜빡이는 칸의 색 (투명도가 최소·최대 사이를 오감)
         static readonly Color MergeColor = new Color(1f, 0.72f, 0.1f);
-        const float MergePulseSpeed = 5f;
-        const float MergeAlphaMin = 0.3f;
-        const float MergeAlphaMax = 1f;
+        static readonly Color CombineColor = new Color(0.79f, 0.55f, 1f);
+        static readonly Color PlaceColor = new Color(1f, 1f, 1f, 0.55f);
+        const float PulseSpeed = 5f;
+        const float PulseAlphaMin = 0.3f;
+        const float PulseAlphaMax = 1f;
 
         // 조합 표시의 위치 오프셋 (칸 오른쪽 위)과 커졌다 작아지는 정도
         static readonly Vector3 CombineMarkPosition = new Vector3(0.34f, 0.2f, 0f);
@@ -118,8 +123,8 @@ namespace PokerDefense.UI
         // 조합할 수 있는 유닛에 띄우는 표시
         TextMeshPro combineMark;
 
-        // 합칠 수 있는 칸이라 깜빡이는 중인지
-        bool mergePulse;
+        // 지금 깜빡이는 종류
+        Pulse pulse;
 
         UnitInstance current;
 
@@ -239,12 +244,12 @@ namespace PokerDefense.UI
         // 합칠 수 있는 칸의 깜빡임과 조합 표시의 움직임 (일시정지 중에도 실제 시간으로 움직임)
         void Update()
         {
-            float wave = (Mathf.Sin(Time.unscaledTime * MergePulseSpeed) + 1f) * 0.5f;
+            float wave = (Mathf.Sin(Time.unscaledTime * PulseSpeed) + 1f) * 0.5f;
 
-            if (mergePulse)
+            if (pulse != Pulse.None)
             {
-                Color color = MergeColor;
-                color.a = Mathf.Lerp(MergeAlphaMin, MergeAlphaMax, wave);
+                Color color = pulse == Pulse.Merge ? MergeColor : pulse == Pulse.Combine ? CombineColor : PlaceColor;
+                color.a *= Mathf.Lerp(PulseAlphaMin, PulseAlphaMax, wave);
                 highlight.color = color;
             }
 
@@ -721,11 +726,11 @@ namespace PokerDefense.UI
             return scale;
         }
 
-        // 고른 칸은 노랑, 합칠 수 있는 칸은 깜빡이는 금색, 나머지 켜진 칸은 흰색
-        public void SetHighlight(bool on, bool selected, bool merge = false)
+        // 고른 칸은 노랑, 깜빡임을 받은 칸은 그 색으로 깜빡이고, 나머지 켜진 칸은 흰색
+        public void SetHighlight(bool on, bool selected, Pulse kind = Pulse.None)
         {
             highlight.enabled = on;
-            mergePulse = on && merge && selected == false;
+            pulse = on && selected == false ? kind : Pulse.None;
             highlight.color = selected ? SelectedColor : PlaceableColor;
         }
 

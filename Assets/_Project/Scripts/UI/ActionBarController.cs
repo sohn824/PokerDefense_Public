@@ -49,6 +49,9 @@ namespace PokerDefense.UI
         // 직전 Apply 때의 보드 선택 여부 (바뀌었을 때만 Apply)
         bool lastSelection;
 
+        // 이번 Run 종료를 안내 진행에 셌는지
+        bool runCounted;
+
         void Awake()
         {
             round.PhaseChanged += OnPhase;
@@ -101,12 +104,19 @@ namespace PokerDefense.UI
         {
             lastSelection = board.HasSelection;
             Stage stage = Resolve();
+            if (stage == Stage.Result && runCounted == false)
+            {
+                runCounted = true;
+                GuideProgress.FinishRun();
+            }
             // 유닛을 골랐으면 배치 완료 단계와 전투 중에도 퇴장 버튼을 보여 줌
             bool combatEdit = (stage == Stage.PlaceReady || stage == Stage.Combat) && lastSelection;
 
             SetActive(confirmButton, stage == Stage.Exchange);
             SetActive(exchangeButton, stage == Stage.Exchange);
             SetActive(startCombatButton, stage == Stage.PlaceReady);
+            // 처음 몇 Run에는 배치를 마치면 전투 시작 버튼을 깜빡임
+            GuidePulse.Set(startCombatButton.transform, stage == Stage.PlaceReady && lastSelection == false && GuideProgress.IsLearning);
             // 소환 포기·퇴장 버튼은 Pending이 있거나 유닛을 골랐을 때 보여 줌
             SetActive(sellButton, placement.Pending != null || combatEdit);
             SetActive(jokerButton, stage == Stage.Exchange && (this.stage.Stage.Jokers > 0 || round.HasJoker));

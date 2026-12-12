@@ -49,6 +49,9 @@ namespace PokerDefense.UI
         [SerializeField] Slider music;
         [SerializeField] Slider effects;
         [SerializeField] Toggle mute;
+
+        // PC 전용 전체화면 전환 (모바일·에디터에서는 숨김)
+        [SerializeField] Toggle fullscreen;
         [SerializeField] TMP_Text volumeLabel;
 
         void Awake()
@@ -112,6 +115,8 @@ namespace PokerDefense.UI
             music.onValueChanged.AddListener(_ => ChangeOptions());
             effects.onValueChanged.AddListener(_ => ChangeOptions());
             mute.onValueChanged.AddListener(_ => ChangeOptions());
+            fullscreen.gameObject.SetActive(DisplayPreferences.IsSupported);
+            fullscreen.onValueChanged.AddListener(DisplayPreferences.Set);
         }
 
         void Update()
@@ -269,6 +274,7 @@ namespace PokerDefense.UI
             music.SetValueWithoutNotify(AudioPreferences.Music);
             effects.SetValueWithoutNotify(AudioPreferences.Effects);
             mute.SetIsOnWithoutNotify(AudioPreferences.Muted);
+            fullscreen.SetIsOnWithoutNotify(DisplayPreferences.Fullscreen);
             RefreshVolumeLabel();
         }
 

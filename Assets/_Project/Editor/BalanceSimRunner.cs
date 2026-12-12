@@ -219,11 +219,6 @@ namespace PokerDefense.EditorTools
                 return;
             }
 
-            // 안내는 저장하지 않고 닫음
-            var guide = UnityEngine.Object.FindAnyObjectByType<PokerDefense.UI.OnboardingGuide>();
-            if (guide != null)
-                guide.Close();
-
             if (flow.IsWaitingForBreak)
             { 
                 flow.DismissBreak();

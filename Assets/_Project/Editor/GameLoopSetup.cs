@@ -41,7 +41,6 @@ namespace PokerDefense.Editor
             Scene game = EditorSceneManager.OpenScene(Scenes + "Game.unity");
             font = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include).First(t => t.font != null).font;
             InstallActionBar();
-            InstallGuides();
             InstallHandLoop();
             InstallHandOdds();
             InstallSpeedToggle();
@@ -70,7 +69,7 @@ namespace PokerDefense.Editor
         }
 
         // Update Guide and Hand UI - Install Game Loop의 가벼운 버전
-        // 타이틀 씬과 메뉴는 새로 만들지 않고 행동 버튼 줄·안내·손패·확률 UI만 다시 설치
+        // 타이틀 씬과 메뉴는 새로 만들지 않고 행동 버튼 줄·손패·확률 UI와 도움말만 다시 설치
         [MenuItem("Tools/Poker Defense/Update Guide and Hand UI")]
         public static void UpdateGuideAndHand()
         {
@@ -82,7 +81,6 @@ namespace PokerDefense.Editor
             Scene game = EditorSceneManager.OpenScene(Scenes + "Game.unity");
             font = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include).First(t => t.font != null).font;
             InstallActionBar();
-            InstallGuides();
             InstallHandLoop();
             InstallHandOdds();
             SetArray(UnityEngine.Object.FindAnyObjectByType<MenuScreen>(), "inputGroups", MenuInputGroups());
@@ -103,61 +101,6 @@ namespace PokerDefense.Editor
                     text.text = HelpText;
                     EditorUtility.SetDirty(text);
                 }
-            }
-        }
-
-        // InstallGuides - 첫 플레이 안내 팝업(GuideCanvas) 설치
-        // OnboardingGuide에 안내창·본문·닫기 버튼을 연결하고, 안내 중 막을 입력(Canvas)을 지정
-        // 기존 GuideCanvas는 지우고 새로 만듦
-        static void InstallGuides()
-        {
-            OnboardingGuide guide = UnityEngine.Object.FindAnyObjectByType<OnboardingGuide>();
-            SerializedObject so = new SerializedObject(guide);
-            foreach (string field in new[] { "cardHintRow" })
-            {
-                GameObject oldRow = so.FindProperty(field).objectReferenceValue as GameObject;
-                if (oldRow != null)
-                {
-                    UnityEngine.Object.DestroyImmediate(oldRow);
-                }
-            }
-            GameObject old = GameObject.Find("GuideCanvas");
-            if (old != null)
-            {
-                UnityEngine.Object.DestroyImmediate(old);
-            }
-            RectTransform root = Rect("GuideCanvas", null, Vector2.zero, Vector2.zero);
-            Canvas canvas = root.gameObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 150;
-            CanvasScaler scaler = root.gameObject.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080f, 1920f);
-            root.gameObject.AddComponent<GraphicRaycaster>();
-            root.gameObject.AddComponent<CanvasGroup>();
-            so.Update();
-            SerializedProperty groups = so.FindProperty("inputGroups");
-            groups.arraySize = 1;
-            groups.GetArrayElementAtIndex(0).objectReferenceValue = GameObject.Find("Canvas").GetComponent<CanvasGroup>();
-            so.ApplyModifiedPropertiesWithoutUndo();
-            foreach (string prefix in new[] { "card" })
-            {
-                RectTransform overlay = Rect(prefix + "GuideOverlay", root, Vector2.zero, Vector2.zero);
-                Stretch(overlay);
-                overlay.gameObject.AddComponent<Image>().color = UiStyle.Scrim;
-                RectTransform safe = Rect("SafeArea", overlay, Vector2.zero, Vector2.zero);
-                Stretch(safe);
-                safe.gameObject.AddComponent<SafeAreaFitter>();
-                RectTransform page = Page("GuideDialog", safe);
-                page.sizeDelta = new Vector2(940f, 900f);
-                Label("Header", page, "플레이 안내", new Vector2(0f, 340f), new Vector2(820f, 70f), UiStyle.BodySize);
-                TMP_Text body = Label("Body", page, "", new Vector2(0f, 55f), new Vector2(830f, 450f), UiStyle.BodySize);
-                Label("Footer", page, "읽는 동안 게임은 잠시 멈춥니다 · 도움말에서 다시 확인", new Vector2(0f, -205f), new Vector2(830f, 60f), 26f);
-                Button close = Button("Continue", page, "직접 해보기", -325f, UiStyle.ButtonPrimary);
-                Set(guide, prefix + "HintRow", overlay.gameObject);
-                Set(guide, prefix + "HintLabel", body);
-                Set(guide, prefix + "HintClose", close);
-                overlay.gameObject.SetActive(false);
             }
         }
 
@@ -317,13 +260,13 @@ namespace PokerDefense.Editor
         // 캔버스를 추가하면 여기에만 넣으면 됨
         static UnityEngine.Object[] MenuInputGroups()
         {
-            return new[] { "Canvas", "GuideCanvas", "DecisionCanvas", "OddsCanvas" }
+            return new[] { "Canvas", "DecisionCanvas", "OddsCanvas" }
                 .Select(n => (UnityEngine.Object)GameObject.Find(n).GetComponent<CanvasGroup>())
                 .ToArray();
         }
 
         // InstallMenu - 메뉴 UI(MenuCanvas) 설치 (title이 true면 타이틀 씬용, false면 게임 씬용)
-        // 공통 - 일시정지·오디오 옵션·도움말·포기 확인 페이지
+        // 공통 - 일시정지·옵션(오디오·PC 전체화면)·도움말·포기 확인 페이지
         // 타이틀 - 배경 그림과 시작 화면(게임 시작·옵션·도움말·게임 종료)
         // 게임 - 오른쪽 위 메뉴 버튼(MenuButtonCanvas), 메뉴가 열린 동안 막을 입력(MenuInputGroups), 결과 화면의 "타이틀로" 버튼
         // 기존 MenuCanvas는 지우고 새로 만듦
@@ -402,17 +345,14 @@ namespace PokerDefense.Editor
             Button quit = Button("Quit", main, "게임 종료", title ? -380f : -350f, UiStyle.ButtonDanger);
             Set(menu, "quitButton", quit);
 
-            Label("Title", options, "오디오 옵션", new Vector2(0f, 430f), new Vector2(780f, 110f), UiStyle.TitleSize);
+            Label("Title", options, "옵션", new Vector2(0f, 430f), new Vector2(780f, 110f), UiStyle.TitleSize);
             Set(menu, "master", Slider("Master", options, "전체 음량", 280f));
             Set(menu, "music", Slider("Music", options, "배경음악", 120f));
             Set(menu, "effects", Slider("Effects", options, "효과음", -40f));
-            RectTransform mute = Rect("Mute", options, new Vector2(0f, -220f), new Vector2(700f, 95f));
-            Toggle toggle = mute.gameObject.AddComponent<Toggle>();
-            StyleMute(toggle);
-            Label("Label", mute, "전체 음소거", new Vector2(50f, 0f), new Vector2(500f, 80f), UiStyle.ActionSize);
-            Set(menu, "mute", toggle);
-            Set(menu, "volumeLabel", Label("Volumes", options, "", new Vector2(0f, -340f), new Vector2(800f, 70f), UiStyle.CaptionSize));
-            Set(menu, "resetButton", Button("Reset", options, "기본값 복원", -460f, UiStyle.ButtonSecondary));
+            Set(menu, "mute", OptionToggle("Mute", options, "전체 음소거", -200f));
+            Set(menu, "fullscreen", OptionToggle("Fullscreen", options, "전체화면", -300f));
+            Set(menu, "volumeLabel", Label("Volumes", options, "", new Vector2(0f, -390f), new Vector2(800f, 70f), UiStyle.CaptionSize));
+            Set(menu, "resetButton", Button("Reset", options, "기본값 복원", -500f, UiStyle.ButtonSecondary));
 
             Label("Title", help, "투기장 안내", new Vector2(0f, 450f), new Vector2(780f, 110f), UiStyle.TitleSize);
             TMP_Text body = Label("Body", help,
@@ -460,6 +400,16 @@ namespace PokerDefense.Editor
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;
             rt.offsetMin = rt.offsetMax = Vector2.zero;
+        }
+
+        // 옵션 창의 체크 상자 한 줄 (음소거·전체화면)
+        static Toggle OptionToggle(string name, Transform parent, string text, float y)
+        {
+            RectTransform row = Rect(name, parent, new Vector2(0f, y), new Vector2(700f, 95f));
+            Toggle toggle = row.gameObject.AddComponent<Toggle>();
+            StyleMute(toggle);
+            Label("Label", row, text, new Vector2(50f, 0f), new Vector2(500f, 80f), UiStyle.ActionSize).alignment = TextAlignmentOptions.Left;
+            return toggle;
         }
 
         static RectTransform Page(string name, Transform parent)

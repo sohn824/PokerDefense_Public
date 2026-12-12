@@ -415,6 +415,7 @@ namespace PokerDefense.UI
                 : controller.ExchangeableCount == 0 ? "교체\n<size=30>교체할 카드 없음</size>"
                 : "교체\n<size=30>손패에서 카드 선택</size>";
             RefreshJoker(exchanging, picked);
+            RefreshPulses(exchanging, picked);
 
             if (exchanging == false)
             {
@@ -435,6 +436,37 @@ namespace PokerDefense.UI
             jokerLabel.text = controller.HasJoker ? "조커\n<size=30>이번 손패에 넣음</size>"
                 : ready ? $"조커 넣기\n<size=30>보유 {held}장</size>"
                 : $"조커\n<size=30>카드 1장 선택 · {held}장</size>";
+        }
+
+        // 다음에 누를 버튼을 깜빡임
+        // 교체·확정은 처음 몇 Run에만, 조커는 교체를 다 쓴 뒤 조커로 족보가 오를 때 항상
+        void RefreshPulses(bool exchanging, int picked)
+        {
+            bool learning = exchanging && GuideProgress.IsLearning;
+            GuidePulse.Set(exchangeButton, learning && exchangeButton.interactable);
+            GuidePulse.Set(confirmButton, learning && picked == 0 && controller.ExchangeableCount == 0);
+            GuidePulse.Set(jokerButton, exchanging && controller.ExchangeableCount == 0 && JokerRaisesHand());
+        }
+
+        // 조커가 있고 아직 안 넣었을 때, 어느 자리에 넣어도 지금보다 희귀한 족보가 되는지
+        bool JokerRaisesHand()
+        {
+            if (stage.Stage.Jokers <= 0 || controller.HasJoker)
+            {
+                return false;
+            }
+
+            int current = HandRarity.RankOf(controller.PreviewHand().Category);
+
+            for (int i = 0; i < cardViews.Length; i++)
+            {
+                if (controller.CanPlaceJoker(i) && HandRarity.RankOf(controller.PreviewJoker(i).Category) > current)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // 지금 손패가 스트레이트 이상이면 그 족보를 이룬 키카드에 Foil 연출
@@ -477,7 +509,9 @@ namespace PokerDefense.UI
             confirmLabel.text = "손패 확정\n<size=30>유닛 소환</size>";
             statusLabel.text = lockedPicked > 0 ? "교체 완료한 카드는 조커로만 바꿀 수 있습니다"
                 : picked > 0 ? $"선택한 {picked}장을 새 카드로 바꿉니다"
-                : $"확정하면 {unit.DisplayName} 소환 · 교체 가능 {controller.ExchangeableCount}장";
+                : GuideProgress.IsLearning == false ? $"확정하면 {unit.DisplayName} 소환 · 교체 가능 {controller.ExchangeableCount}장"
+                : controller.ExchangeableCount > 0 ? $"바꿀 카드를 눌러 고른 뒤 교체 · 지금 확정하면 {unit.DisplayName}"
+                : $"교체를 다 썼습니다 · 손패 확정을 누르면 {unit.DisplayName} 소환";
 
             // 교체할 수 있는 카드만 골랐을 때 그 교체의 확률을 보여줌 (고르기 전에 족보를 추천하지는 않음)
             bool showOdds = picked > 0 && picked <= HandOdds.MaxSlots && lockedPicked == 0;

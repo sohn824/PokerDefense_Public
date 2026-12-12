@@ -65,6 +65,9 @@ namespace PokerDefense.UI
         // 배치 대기 중에 정보를 보고 있는 칸 (대기 유닛을 놓을 때까지만 씀)
         int inspected = NoSelection;
 
+        // 배치 대기 중 포인터가 올라간 칸 (대기 유닛의 사거리를 미리 보여 줌)
+        int hovered = NoSelection;
+
         HoldButton retireHold;
 
         ScreenShake shake;
@@ -122,6 +125,7 @@ namespace PokerDefense.UI
         {
             UpdateSlotArt();
             shake.Tick();
+            UpdateHover();
 
             if (GameSession.IsPaused || Pointer.current == null || Pointer.current.press.wasPressedThisFrame == false)
             {
@@ -403,6 +407,7 @@ namespace PokerDefense.UI
             retireHold.enabled = pending == null && selected != NoSelection;
 
             bool hasEmpty = HasEmptySlot();
+            bool learning = GuideProgress.IsLearning;
             List<HandUnitTable.Combination> ready = placement.ReadyCombinations();
 
             for (int i = 0; i < slots.Length; i++)
@@ -412,25 +417,32 @@ namespace PokerDefense.UI
 
                 if (pending != null)
                 {
-                    // 대기 유닛이 있으면 배치 가능한 슬롯을 하이라이트
+                    // 대기 유닛이 있으면 배치 가능한 슬롯을 하이라이트 (처음 몇 Run에는 빈 칸도 깜빡임)
                     bool placeable = board.CanPlaceAt(i, pending);
-                    slots[i].SetHighlight(placeable || i == inspected, i == inspected, board[i] != null);
+                    UnitSlotView.Pulse pulse = board[i] != null ? UnitSlotView.Pulse.Merge
+                        : learning ? UnitSlotView.Pulse.Place : UnitSlotView.Pulse.None;
+                    slots[i].SetHighlight(placeable || i == inspected, i == inspected, pulse);
                     slots[i].SetInteractable(true);
                     slots[i].SetActionHint(board[i] == null ? "배치" : placeable ? "합치기" : hasEmpty ? string.Empty : "유닛 교체");
                 }
                 else if (selected == NoSelection)
                 {
-                    // 아무것도 안 고른 상태에서는 고를 수 있는 슬롯들을 하이라이트
+                    // 아무것도 안 고른 상태에서는 합칠 수 있는 칸(금색)과 조합할 수 있는 칸(보라)을 깜빡임
+                    // 처음 몇 Run에는 그 칸에 할 수 있는 일을 문구로도 보여 줌
                     bool hasUnit = board[i] != null;
-                    slots[i].SetHighlight(board.HasMergePartner(i), false, true);
+                    bool merge = hasUnit && board.HasMergePartner(i);
+                    bool combine = hasUnit && merge == false && ready.Exists(recipe => recipe.Uses(board[i]));
+                    slots[i].SetHighlight(merge || combine, false, merge ? UnitSlotView.Pulse.Merge : UnitSlotView.Pulse.Combine);
                     slots[i].SetInteractable(hasUnit);
-                    slots[i].SetActionHint(string.Empty);
+                    slots[i].SetActionHint(learning == false ? string.Empty : merge ? "합치기" : combine ? "조합" : string.Empty);
                 }
                 else
                 {
                     // 유닛을 고른 상태 - 각 칸을 누르면 무슨 일이 일어나는지 문구로 미리 보여주기
                     slots[i].SetInteractable(true);
-                    slots[i].SetHighlight(true, i == selected, board.CanMergeSlots(selected, i));
+                    UnitSlotView.Pulse pulse = board.CanMergeSlots(selected, i) ? UnitSlotView.Pulse.Merge
+                        : placement.CombinationFor(selected, i) != null ? UnitSlotView.Pulse.Combine : UnitSlotView.Pulse.None;
+                    slots[i].SetHighlight(true, i == selected, pulse);
                     slots[i].SetActionHint(HintFor(board, i));
                 }
             }
@@ -476,19 +488,51 @@ namespace PokerDefense.UI
             rangeRing.enabled = false;
         }
 
+        // 배치 대기 중 포인터가 올라간 칸이 바뀌면 사거리 링을 다시 그림
+        void UpdateHover()
+        {
+            int index = NoSelection;
+
+            if (placement.Pending != null && Pointer.current != null && GameSession.IsPaused == false
+                && (EventSystem.current == null || EventSystem.current.IsPointerOverGameObject() == false))
+            {
+                Vector2 worldPoint = boardCamera.ScreenToWorldPoint(Pointer.current.position.ReadValue());
+                Collider2D hit = Physics2D.OverlapPoint(worldPoint);
+                UnitSlotView slot = hit != null ? hit.GetComponent<UnitSlotView>() : null;
+                if (slot != null)
+                {
+                    index = slot.Index;
+                }
+            }
+
+            if (index != hovered)
+            {
+                hovered = index;
+                UpdateRangeRing();
+            }
+        }
+
         // 고른 유닛의 사거리를 그 칸 위에 원으로 표시
+        // 고른 칸이 없고 배치 대기 중이면 포인터가 올라간 칸에 대기 유닛의 사거리를 표시
         void UpdateRangeRing()
         {
             int shown = selected != NoSelection ? selected : inspected;
+            UnitInstance unit = shown != NoSelection ? placement.Board[shown] : null;
 
-            if (shown == NoSelection || placement.Board[shown] == null)
+            if (unit == null && hovered != NoSelection && placement.Pending != null)
+            {
+                shown = hovered;
+                unit = placement.Pending;
+            }
+
+            if (unit == null)
             {
                 rangeRing.enabled = false;
                 return;
             }
 
             Vector3 center = slots[shown].transform.position;
-            float radius = placement.Board[shown].Range;
+            float radius = unit.Range;
 
             for (int i = 0; i < RingSegments; i++)
             {
