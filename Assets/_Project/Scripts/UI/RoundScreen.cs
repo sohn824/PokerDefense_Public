@@ -108,7 +108,7 @@ namespace PokerDefense.UI
             exchangeButton.onClick.AddListener(OnExchange);
             jokerButton.onClick.AddListener(OnJoker);
             oddsButton.onClick.AddListener(OnSummaryClicked);
-            confirmButton.onClick.AddListener(controller.ConfirmHand);
+            confirmButton.onClick.AddListener(OnConfirm);
 
             controller.PhaseChanged += ShowPhase;
             controller.HandChanged += ShowHand;
@@ -523,8 +523,8 @@ namespace PokerDefense.UI
             confirmLabel.text = "손패 확정\n<size=30>유닛 소환</size>";
             string summon = unit.DisplayName + " 소환" + TagSuffix(BoardTag(preview.Category));
             statusLabel.text = lockedPicked > 0 ? "이미 바꾼 카드는 조커로만 바꿀 수 있습니다"
-                : picked > 0 ? BoardTarget() ?? $"선택한 {picked}장을 새 카드로 바꿉니다"
-                : GuideProgress.IsLearning == false ? $"확정하면 {summon} · 교체 가능 {controller.ExchangeableCount}장"
+                : picked > 0 ? BoardTarget() ?? $"고른 {picked}장을 새 카드로 바꿉니다"
+                : GuideProgress.IsLearning == false ? $"지금 확정하면 {summon} · 남은 교체 {controller.ExchangeableCount}장"
                 : controller.ExchangeableCount > 0 ? $"바꿀 카드를 고르고 교체를 누르세요 · 지금 확정하면 {summon}"
                 : $"교체를 다 썼습니다 · 손패 확정을 누르면 {summon}";
 
@@ -542,7 +542,7 @@ namespace PokerDefense.UI
                 bool ready = controller.OddsState == HandOddsState.Ready;
                 oddsButton.interactable = ready;
                 string advice = HandAdvice.Exchange(controller.Hand, indices, ready ? controller.Odds : null);
-                goalLabel.text = (advice ?? $"선택한 {picked}장 교체 시") + "\n" + (ready ? HandOddsText.Summary(controller.Odds, preview.Category)
+                goalLabel.text = (advice ?? $"고른 {picked}장을 바꾸면") + "\n" + (ready ? HandOddsText.Summary(controller.Odds, preview.Category)
                     : controller.OddsState == HandOddsState.Failed ? "확률을 계산하지 못했지만 교체는 할 수 있습니다."
                     : "교체 확률 계산 중...");
             }
@@ -568,9 +568,25 @@ namespace PokerDefense.UI
             OpenOdds();
         }
 
+        // 손패 확정 버튼 - 한 번도 교체하지 않았고 족보가 트리플 이하면 확정 전에 한 번 물음
+        // 낮은 족보는 남길 카드를 두고 바꿔도 족보가 내려가지 않아, 교체 없이 확정하면 거의 늘 손해임
+        void OnConfirm()
+        {
+            HandCategory category = controller.PreviewHand().Category;
+            if (controller.UsedExchanges > 0 || controller.ExchangeableCount == 0 || controller.HasJoker
+                || category > HandCategory.ThreeOfAKind)
+            {
+                controller.ConfirmHand();
+                return;
+            }
+
+            decision.Open($"남은 교체 {controller.ExchangeableCount}장으로 더 높은 족보를 노릴 수 있습니다.",
+                controller.ConfirmHand, "교체하지 않고 확정할까요?");
+        }
+
         void OpenOdds()
         {
-            oddsScreen.Open($"선택한 {SelectedIndices().Count}장 교체 시", BoardTag);
+            oddsScreen.Open($"고른 {SelectedIndices().Count}장을 바꾸면", BoardTag);
         }
 
         // category 유닛을 지금 소환하면 보드와 어떻게 이어지는지 (해당 없으면 null)
@@ -608,7 +624,7 @@ namespace PokerDefense.UI
             }
 
             return bestTag == null ? null
-                : $"{HandCategoryNames.Of(best.Category)} {HandOddsText.Percent(best.Count, best.Total)} → <color=#6FD08C>{bestTag}</color>";
+                : $"{HandAdvice.WithSubject(HandCategoryNames.Of(best.Category))} 나오면({HandOddsText.Percent(best.Count, best.Total)}) <color=#6FD08C>{bestTag}</color>";
         }
 
         List<int> SelectedIndices()

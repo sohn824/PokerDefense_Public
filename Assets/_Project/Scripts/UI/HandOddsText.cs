@@ -46,9 +46,9 @@ namespace PokerDefense.UI
                 }
             }
             int total = odds[0].Total;
-            return "<color=#6FD08C>높은 족보 " + Percent(higher, total) + "</color>"
-                + " · 같은 족보 " + Percent(same, total)
-                + " · <color=#FF6B6E>낮은 족보 " + Percent(total - higher - same, total) + "</color>";
+            return "<color=#6FD08C>오를 확률 " + Percent(higher, total) + "</color>"
+                + " · 그대로 " + Percent(same, total)
+                + " · <color=#FF6B6E>내려갈 확률 " + Percent(total - higher - same, total) + "</color>";
         }
     }
 }

@@ -26,21 +26,21 @@ namespace PokerDefense.Tests
         public void 페어_카드를_고르면_깬다고_알린다()
         {
             var hand = Hand.Of("As Ah 3d 5c 9h");
-            StringAssert.Contains("완성된 원페어를 깹니다", HandAdvice.Exchange(hand, new[] { 0 }, null));
+            StringAssert.Contains("지금 원페어가 깨집니다", HandAdvice.Exchange(hand, new[] { 0 }, null));
         }
 
         [Test]
         public void 페어를_남기면_지키는_교체로_알린다()
         {
             var hand = Hand.Of("As Ah 3d 5c 9h");
-            StringAssert.Contains("원페어를 지키는 교체", HandAdvice.Exchange(hand, new[] { 2, 3, 4 }, null));
+            StringAssert.Contains("원페어는 그대로 남습니다", HandAdvice.Exchange(hand, new[] { 2, 3, 4 }, null));
         }
 
         [Test]
         public void 같은_무늬_4장을_남기면_플러시까지_1장이다()
         {
             var hand = Hand.Of("2s 7s 9s Ks 4h");
-            StringAssert.Contains("플러시까지 1장", HandAdvice.Exchange(hand, new[] { 4 }, null));
+            StringAssert.Contains("1장만 더 맞으면 플러시", HandAdvice.Exchange(hand, new[] { 4 }, null));
         }
 
         [Test]
@@ -48,8 +48,8 @@ namespace PokerDefense.Tests
         {
             var hand = Hand.Of("5s 6h 7d 8c 8h");
             string advice = HandAdvice.Exchange(hand, new[] { 4 }, null);
-            StringAssert.Contains("원페어를 깨고", advice);
-            StringAssert.Contains("스트레이트를 노립니다", advice);
+            StringAssert.Contains("원페어를 버리고", advice);
+            StringAssert.Contains("스트레이트에 도전", advice);
         }
 
         [Test]
@@ -119,22 +119,22 @@ namespace PokerDefense.Tests
             // 빈 보드면 등록 순서 첫 레시피, 재료마다 4번 더
             var board = new GridBoard();
             string goal = HandAdvice.NextGoal(board, table);
-            StringAssert.Contains($"다음 목표: {first.result.DisplayName}", goal);
-            StringAssert.Contains("4번 더", goal);
+            StringAssert.Contains($"다음 목표 {first.result.DisplayName}", goal);
+            StringAssert.Contains("4번 더 필요", goal);
 
-            // ★3 하나와 ★2·★1이 있으면 완료와 1번 더
+            // ★3 하나와 ★2·★1이 있으면 준비됨과 1번 더
             board.TryPlace(0, UnitInstance.Restore(first.first, 3));
             board.TryPlace(1, UnitInstance.Restore(first.second, 2));
             board.TryPlace(2, UnitInstance.Restore(first.second, 1));
             goal = HandAdvice.NextGoal(board, table);
-            StringAssert.Contains("완료", goal);
+            StringAssert.Contains("준비됨", goal);
             StringAssert.Contains("1번 더", goal);
 
-            // 두 재료가 다 ★3이면 조합 가능
+            // 두 재료가 다 ★3이면 만들 수 있다고 알림
             board.ClearAt(1);
             board.ClearAt(2);
             board.TryPlace(1, UnitInstance.Restore(first.second, 3));
-            StringAssert.Contains($"{first.result.DisplayName} 조합 가능", HandAdvice.NextGoal(board, table));
+            StringAssert.Contains("만들 수 있습니다", HandAdvice.NextGoal(board, table));
         }
 
         [Test]

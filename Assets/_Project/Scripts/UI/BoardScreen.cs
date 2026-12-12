@@ -612,8 +612,8 @@ namespace PokerDefense.UI
                 if (inspected != NoSelection && placement.Board[inspected] != null)
                 {
                     string note = IsCombineMaterial(inspected) == false ? "배치 대기 중 · 빈 칸을 누르면 새 유닛을 놓습니다"
-                        : HasEmptySlot() ? "배치 대기 중 · 보라색으로 깜빡이는 짝을 누르면 조합합니다"
-                        : "보라색 짝을 누르면 조합하고, 이 유닛을 다시 누르면 새 유닛과 교체합니다";
+                        : HasEmptySlot() ? "새 유닛 대기 중 · 보라색으로 깜빡이는 유닛을 누르면 조합합니다"
+                        : "보라색 유닛을 누르면 조합, 이 유닛을 한 번 더 누르면 새 유닛과 교체";
                     unitCard.Show(placement.Board[inspected], note);
                     return;
                 }

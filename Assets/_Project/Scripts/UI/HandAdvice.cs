@@ -12,7 +12,7 @@ namespace PokerDefense.UI
      *
      * Exchange - 고른 카드를 바꿀 때 지금 족보를 깨는지, 플러시·스트레이트를 노리는지, 족보를 지키는지
      * BoardTag - 그 족보 유닛이 지금 보드에서 합쳐지는지, ★3이 되는지, 조합으로 이어지는지
- * NextGoal - 보드에서 가장 가까운 조합 유닛과 재료마다 남은 횟수
+     * NextGoal - 보드에서 가장 가까운 조합 유닛과 재료마다 남은 횟수
      */
     public static class HandAdvice
     {
@@ -41,21 +41,21 @@ namespace PokerDefense.UI
 
             if (breaks && draw != null)
             {
-                return $"<color={Red}>{WithObject(name)} 깨고</color> <color={Green}>{WithObject(HandCategoryNames.Of(target))} 노립니다</color>"
+                return $"<color={Red}>{WithObject(name)} 버리고</color> <color={Green}>{HandCategoryNames.Of(target)}에 도전</color>"
                     + Chance(" · 성공 ", odds, draw);
             }
             if (breaks)
             {
-                return $"<color={Red}>완성된 {WithObject(name)} 깹니다</color>"
-                    + (odds == null ? "" : $" · {name} 이상 {AtLeast(odds, current.Category)}");
+                return $"<color={Red}>지금 {WithSubject(name)} 깨집니다</color>"
+                    + (odds == null ? "" : $" · 다시 {name} 이상 {AtLeast(odds, current.Category)}");
             }
             if (draw != null)
             {
-                return $"<color={Green}>{HandCategoryNames.Of(target)}까지 {picked.Count}장</color>" + Chance(" · 성공 ", odds, draw);
+                return $"<color={Green}>{picked.Count}장만 더 맞으면 {HandCategoryNames.Of(target)}</color>" + Chance(" · 성공 ", odds, draw);
             }
             if (current.Category != HandCategory.HighCard)
             {
-                return $"{WithObject(name)} 지키는 교체 · 내려가지 않습니다";
+                return $"{WithTopic(name)} 그대로 남습니다 · 족보가 내려가지 않습니다";
             }
             return null;
         }
@@ -189,9 +189,9 @@ namespace PokerDefense.UI
             }
             if (HasReady(board, best.first) && HasReady(board, best.second))
             {
-                return $"<color={Green}>{best.result.DisplayName} 조합 가능</color> · 손패를 확정한 뒤 ◆ 표시 유닛끼리 누르세요";
+                return $"<color={Green}>{WithObject(best.result.DisplayName)} 만들 수 있습니다</color> · 손패 확정 뒤 ◆ 유닛 두 기를 차례로 누르세요";
             }
-            return $"다음 목표: {best.result.DisplayName} ({Progress(board, table, best.first)} · {Progress(board, table, best.second)})";
+            return $"다음 목표 {best.result.DisplayName} · {Progress(board, table, best.first)} · {Progress(board, table, best.second)}";
         }
 
         // 재료 하나를 갖추려면 같은 유닛을 몇 번 더 소환해야 하는지 (★3 = ★1 네 기)
@@ -218,16 +218,16 @@ namespace PokerDefense.UI
             return System.Math.Max(0, 4 - have);
         }
 
-        // 목표 줄에 쓰는 재료 하나의 진행 상황 (예: 하이카드 ★3 완료, 원페어 3번 더)
+        // 목표 줄에 쓰는 재료 하나의 진행 상황 (예: 하이카드 ★3 준비됨, 원페어 3번 더 필요)
         static string Progress(GridBoard board, HandUnitTable table, UnitDefinition material)
         {
             string name = HandCategoryNames.BriefOf(table, material);
             if (HasReady(board, material))
             {
-                return $"<color={Green}>{name}{(material.HasStars ? " ★3" : "")} 완료</color>";
+                return $"<color={Green}>{name}{(material.HasStars ? " ★3" : "")} 준비됨</color>";
             }
             int need = Need(board, material);
-            return need == 0 ? $"{name} 합치면 ★3" : $"{name} {need}번 더";
+            return need == 0 ? $"{name} 합치면 ★3 완성" : $"{name} {need}번 더 필요";
         }
 
         // 꼬리표의 우선순위 (조합 가능 > ★3 완성 > 그 밖, 비교용)
@@ -347,11 +347,18 @@ namespace PokerDefense.UI
         }
 
         // 받침 유무로 목적격 조사를 붙임 (원페어를, 트리플을)
-        static string WithObject(string word)
+        static string WithObject(string word) => word + (HasBatchim(word) ? "을" : "를");
+
+        // 받침 유무로 주격 조사를 붙임 (원페어가, 트리플이)
+        public static string WithSubject(string word) => word + (HasBatchim(word) ? "이" : "가");
+
+        // 받침 유무로 보조사를 붙임 (원페어는, 트리플은)
+        static string WithTopic(string word) => word + (HasBatchim(word) ? "은" : "는");
+
+        static bool HasBatchim(string word)
         {
             char last = word[word.Length - 1];
-            bool batchim = last >= '가' && last <= '힣' && (last - '가') % 28 != 0;
-            return word + (batchim ? "을" : "를");
+            return last >= '가' && last <= '힣' && (last - '가') % 28 != 0;
         }
     }
 }

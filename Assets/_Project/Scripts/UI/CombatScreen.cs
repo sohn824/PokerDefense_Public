@@ -330,7 +330,7 @@ namespace PokerDefense.UI
             }
 
             string names = string.Join(", ", ready.ConvertAll(recipe => recipe.result.DisplayName));
-            decision.Open($"지금 만들 수 있는 조합 유닛이 있습니다.\n{names}\n\n조합 표시(◆)가 붙은 유닛을 차례로 누르면 조합합니다.\n전투 중에도 조합할 수 있습니다.",
+            decision.Open($"아직 조합하지 않은 유닛이 있습니다.\n{names}\n\n◆ 표시가 붙은 두 유닛을 차례로 누르면 조합됩니다.\n전투 중에도 조합할 수 있습니다.",
                 controller.StartCombat, "전투를 시작할까요?");
         }
 

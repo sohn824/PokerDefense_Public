@@ -7,7 +7,7 @@ namespace PokerDefense.UI
      * HandCategoryNames
      *
      * 화면 표기용 족보명
- * 유닛이 어느 족보(조합 유닛은 어느 재료)에서 나오는지 붙이는 이름도 만듦
+     * 유닛이 어느 족보(조합 유닛은 어느 재료)에서 나오는지 붙이는 이름도 만듦
      */
     public static class HandCategoryNames
     {
