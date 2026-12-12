@@ -109,5 +109,42 @@ namespace PokerDefense.Tests
             Assert.AreEqual(3, HandAdvice.TagWeight(tag), tag);
             StringAssert.EndsWith("조합 가능", tag);
         }
+
+        [Test]
+        public void 다음_목표는_남은_횟수가_가장_적은_조합이다()
+        {
+            HandUnitTable.Combination first = table.Combinations[0];
+            Assert.IsTrue(first.first.HasStars && first.second.HasStars, "첫 레시피는 일반 재료 둘이어야 함");
+
+            // 빈 보드면 등록 순서 첫 레시피, 재료마다 4번 더
+            var board = new GridBoard();
+            string goal = HandAdvice.NextGoal(board, table);
+            StringAssert.Contains($"다음 목표: {first.result.DisplayName}", goal);
+            StringAssert.Contains("4번 더", goal);
+
+            // ★3 하나와 ★2·★1이 있으면 완료와 1번 더
+            board.TryPlace(0, UnitInstance.Restore(first.first, 3));
+            board.TryPlace(1, UnitInstance.Restore(first.second, 2));
+            board.TryPlace(2, UnitInstance.Restore(first.second, 1));
+            goal = HandAdvice.NextGoal(board, table);
+            StringAssert.Contains("완료", goal);
+            StringAssert.Contains("1번 더", goal);
+
+            // 두 재료가 다 ★3이면 조합 가능
+            board.ClearAt(1);
+            board.ClearAt(2);
+            board.TryPlace(1, UnitInstance.Restore(first.second, 3));
+            StringAssert.Contains($"{first.result.DisplayName} 조합 가능", HandAdvice.NextGoal(board, table));
+        }
+
+        [Test]
+        public void 조합_유닛의_출처는_재료_족보를_잇는다()
+        {
+            HandUnitTable.Combination first = table.Combinations[0];
+            table.TryGetCategory(first.first, out HandCategory a);
+            table.TryGetCategory(first.second, out HandCategory b);
+            Assert.AreEqual($"{HandCategoryNames.Of(a)}+{HandCategoryNames.Of(b)}", HandCategoryNames.SourceOf(table, first.result));
+            Assert.AreEqual(HandCategoryNames.Of(a), HandCategoryNames.SourceOf(table, first.first));
+        }
     }
 }

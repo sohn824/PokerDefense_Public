@@ -1,3 +1,4 @@
+using PokerDefense.Game;
 using PokerDefense.Poker;
 
 namespace PokerDefense.UI
@@ -6,6 +7,7 @@ namespace PokerDefense.UI
      * HandCategoryNames
      *
      * 화면 표기용 족보명
+ * 유닛이 어느 족보(조합 유닛은 어느 재료)에서 나오는지 붙이는 이름도 만듦
      */
     public static class HandCategoryNames
     {
@@ -45,5 +47,44 @@ namespace PokerDefense.UI
             HandCategory.RoyalStraightFlush => "같은 무늬로 A-K-Q-J-10",
             _ => string.Empty,
         };
+
+        // 유닛이 나오는 족보 이름 (조합으로만 나오는 유닛은 두 재료를 +로 이음, 둘 다 아니면 null)
+        // 예) 건슬링어 -> 원페어, 키커 -> 하이카드+원페어, 올인 -> 키커+투페어
+        public static string SourceOf(HandUnitTable table, UnitDefinition unit)
+        {
+            if (table.TryGetCategory(unit, out HandCategory category))
+            {
+                return Of(category);
+            }
+
+            foreach (HandUnitTable.Combination recipe in table.Combinations)
+            {
+                if (recipe != null && recipe.result == unit)
+                {
+                    return $"{BriefOf(table, recipe.first)}+{BriefOf(table, recipe.second)}";
+                }
+            }
+
+            return null;
+        }
+
+        // 조합 재료 이름 (성급 있는 재료는 ★3, 조합 유닛은 괄호 안에 재료 족보)
+        // 예) 하이카드 스카우트 ★3, 키커(하이카드+원페어)
+        public static string MaterialOf(HandUnitTable table, UnitDefinition material)
+        {
+            if (material.HasStars || table.TryGetCategory(material, out _))
+            {
+                return HandUnitTable.Combination.MaterialLabel(material);
+            }
+
+            string source = SourceOf(table, material);
+            return source == null ? material.DisplayName : $"{material.DisplayName}({source})";
+        }
+
+        // 족보 유닛은 족보 이름, 그 밖은 유닛 이름
+        public static string BriefOf(HandUnitTable table, UnitDefinition unit)
+        {
+            return table.TryGetCategory(unit, out HandCategory category) ? Of(category) : unit.DisplayName;
+        }
     }
 }

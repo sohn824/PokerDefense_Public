@@ -161,6 +161,8 @@ namespace PokerDefense.Editor
             Set(screen, "visuals", AssetDatabase.LoadAssetAtPath<SummonVisualTable>("Assets/_Project/Data/SummonVisualTable.asset"));
             Set(screen, "placement", UnityEngine.Object.FindAnyObjectByType<PlacementController>(FindObjectsInactive.Include));
             Set(screen, "combat", UnityEngine.Object.FindAnyObjectByType<CombatController>(FindObjectsInactive.Include));
+            // 손패 화면의 다음 조합 목표 줄을 누르면 조합표를 엶
+            Set(UnityEngine.Object.FindAnyObjectByType<RoundScreen>(FindObjectsInactive.Include), "guide", screen);
             Set(screen, "panel", overlay.gameObject);
             Set(screen, "openButton", open);
             Set(screen, "combinationButton", combination);

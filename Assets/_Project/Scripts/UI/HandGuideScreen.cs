@@ -309,7 +309,7 @@ namespace PokerDefense.UI
                 UnitDefinition other = recipe.first == unit ? recipe.second : recipe.second == unit ? recipe.first : null;
                 if (other != null)
                 {
-                    lines += $"\n<size=70%>{self} + {HandUnitTable.Combination.MaterialLabel(other)} → {recipe.result.DisplayName}</size>";
+                    lines += $"\n<size=70%>{self} + {HandCategoryNames.MaterialOf(units, other)} → {recipe.result.DisplayName}</size>";
                 }
             }
             return lines;
@@ -367,9 +367,9 @@ namespace PokerDefense.UI
             return $"{AttackPatternNames.Of(unit.Pattern)} · 공격력 {unit.AttackPower:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · 사거리 {unit.Range:0.#}";
         }
 
-        static string MaterialText(UnitDefinition material, bool ready)
+        string MaterialText(UnitDefinition material, bool ready)
         {
-            return $"<color={(ready ? ReadyColor : "#9AA0B0")}>{HandUnitTable.Combination.MaterialLabel(material)}</color>";
+            return $"<color={(ready ? ReadyColor : "#9AA0B0")}>{HandCategoryNames.MaterialOf(units, material)}</color>";
         }
 
         // 보드에 재료로 쓸 수 있는 material이 한 기라도 있는지 (성급 있으면 ★3)

@@ -17,6 +17,7 @@ namespace PokerDefense.UI
      * 교체·조커로 족보가 오르면 손패 위에 족보 상승 배너를 잠깐 띄움 (배너는 Awake에서 코드로 만듦)
      * 카드를 고르면 그 교체가 족보를 깨는지·노리는지·지키는지 한 줄로 알림 (어느 카드를 바꿀지는 골라 주지 않음)
      * 소환될 유닛이 보드에서 합쳐지거나 ★3·조합으로 이어지면 안내 문구에 꼬리표를 붙임
+     * 카드를 고르지 않았을 때는 같은 패널에 보드 기준 다음 조합 목표를 보여 주고, 누르면 조합표를 엶
      */
     public sealed class RoundScreen : MonoBehaviour
     {
@@ -59,6 +60,12 @@ namespace PokerDefense.UI
         [SerializeField] TMP_Text jokerLabel;
         [SerializeField] BoardDecisionScreen decision;
 
+        [Tooltip("다음 조합 목표 줄을 누르면 여는 족보표 창 (조합표 탭)")]
+        [SerializeField] HandGuideScreen guide;
+
+        // 패널에 확률 요약 대신 다음 조합 목표를 보여 주는 중인지
+        bool showingGoal;
+
         // 족보 유닛이 지금 보드와 어떻게 이어지는지 보여줄 때 씀
         [SerializeField] PlacementController placement;
 
@@ -100,7 +107,7 @@ namespace PokerDefense.UI
 
             exchangeButton.onClick.AddListener(OnExchange);
             jokerButton.onClick.AddListener(OnJoker);
-            oddsButton.onClick.AddListener(OpenOdds);
+            oddsButton.onClick.AddListener(OnSummaryClicked);
             confirmButton.onClick.AddListener(controller.ConfirmHand);
 
             controller.PhaseChanged += ShowPhase;
@@ -523,7 +530,10 @@ namespace PokerDefense.UI
 
             // 교체할 수 있는 카드만 골랐을 때 그 교체의 확률을 보여줌 (고르기 전에 족보를 추천하지는 않음)
             bool showOdds = picked > 0 && picked <= HandOdds.MaxSlots && lockedPicked == 0;
-            goalPanel.SetActive(showOdds);
+            // 카드를 고르지 않았으면 확률 대신 보드 기준 다음 조합 목표를 보여 줌
+            string goal = picked == 0 ? HandAdvice.NextGoal(placement.Board, unitTable) : null;
+            showingGoal = goal != null;
+            goalPanel.SetActive(showOdds || showingGoal);
 
             if (showOdds)
             {
@@ -539,7 +549,23 @@ namespace PokerDefense.UI
             else
             {
                 controller.CancelOdds();
+                if (showingGoal)
+                {
+                    oddsButton.interactable = true;
+                    goalLabel.text = goal;
+                }
             }
+        }
+
+        // 패널을 누르면 확률 요약일 때는 확률 창, 다음 목표일 때는 조합표를 엶
+        void OnSummaryClicked()
+        {
+            if (showingGoal)
+            {
+                guide.Open(HandGuideScreen.Tab.Combinations);
+                return;
+            }
+            OpenOdds();
         }
 
         void OpenOdds()

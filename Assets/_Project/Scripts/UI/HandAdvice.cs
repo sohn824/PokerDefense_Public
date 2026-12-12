@@ -12,6 +12,7 @@ namespace PokerDefense.UI
      *
      * Exchange - 고른 카드를 바꿀 때 지금 족보를 깨는지, 플러시·스트레이트를 노리는지, 족보를 지키는지
      * BoardTag - 그 족보 유닛이 지금 보드에서 합쳐지는지, ★3이 되는지, 조합으로 이어지는지
+ * NextGoal - 보드에서 가장 가까운 조합 유닛과 재료마다 남은 횟수
      */
     public static class HandAdvice
     {
@@ -153,6 +154,80 @@ namespace PokerDefense.UI
             string grade = merged && ready ? "★3 완성" : merged ? $"합치면 ★{star}" : null;
             string use = material == null ? null : $"{material.result.DisplayName} 재료";
             return grade != null && use != null ? grade + " · " + use : grade ?? use;
+        }
+
+        // 보드에서 가장 가까운 조합 목표 한 줄 (노릴 수 있는 레시피가 없으면 null)
+        // 남은 횟수가 가장 적은 레시피를 고르고, 같으면 조합표에 등록된 순서를 따름
+        // 성급 없는 재료(특수·조합 유닛)가 보드에 없는 레시피는 노리지 않음
+        public static string NextGoal(GridBoard board, HandUnitTable table)
+        {
+            if (board == null || table == null)
+            {
+                return null;
+            }
+
+            HandUnitTable.Combination best = null;
+            int bestNeed = int.MaxValue;
+            foreach (HandUnitTable.Combination recipe in table.Combinations)
+            {
+                if (recipe == null || recipe.result == null)
+                {
+                    continue;
+                }
+                int first = Need(board, recipe.first);
+                int second = Need(board, recipe.second);
+                if (first >= 0 && second >= 0 && first + second < bestNeed)
+                {
+                    best = recipe;
+                    bestNeed = first + second;
+                }
+            }
+
+            if (best == null)
+            {
+                return null;
+            }
+            if (HasReady(board, best.first) && HasReady(board, best.second))
+            {
+                return $"<color={Green}>{best.result.DisplayName} 조합 가능</color> · 손패를 확정한 뒤 ◆ 표시 유닛끼리 누르세요";
+            }
+            return $"다음 목표: {best.result.DisplayName} ({Progress(board, table, best.first)} · {Progress(board, table, best.second)})";
+        }
+
+        // 재료 하나를 갖추려면 같은 유닛을 몇 번 더 소환해야 하는지 (★3 = ★1 네 기)
+        // 이미 갖췄거나 합치기만 남았으면 0, 성급 없는 재료가 보드에 없으면 -1
+        static int Need(GridBoard board, UnitDefinition material)
+        {
+            if (HasReady(board, material))
+            {
+                return 0;
+            }
+            if (material.HasStars == false)
+            {
+                return -1;
+            }
+
+            int have = 0;
+            for (int i = 0; i < GridBoard.SlotCount; i++)
+            {
+                if (board[i] != null && board[i].Definition == material)
+                {
+                    have += 1 << (board[i].Star - 1);
+                }
+            }
+            return System.Math.Max(0, 4 - have);
+        }
+
+        // 목표 줄에 쓰는 재료 하나의 진행 상황 (예: 하이카드 ★3 완료, 원페어 3번 더)
+        static string Progress(GridBoard board, HandUnitTable table, UnitDefinition material)
+        {
+            string name = HandCategoryNames.BriefOf(table, material);
+            if (HasReady(board, material))
+            {
+                return $"<color={Green}>{name}{(material.HasStars ? " ★3" : "")} 완료</color>";
+            }
+            int need = Need(board, material);
+            return need == 0 ? $"{name} 합치면 ★3" : $"{name} {need}번 더";
         }
 
         // 꼬리표의 우선순위 (조합 가능 > ★3 완성 > 그 밖, 비교용)

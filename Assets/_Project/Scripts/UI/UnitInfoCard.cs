@@ -1,5 +1,4 @@
 using PokerDefense.Game;
-using PokerDefense.Poker;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -39,15 +38,14 @@ namespace PokerDefense.UI
             ShowPortrait(visual);
 
             string displayName = ShortNameOf(definition);
-            // 이름 ★ 뒤에 족보 · 공격 방식을 작게 붙임 (특수 수치가 있는 방식은 수치까지)
+            // 이름 앞에 나오는 족보(조합 유닛은 재료 족보)를 금색으로 붙임
+            string source = units != null ? HandCategoryNames.SourceOf(units, definition) : null;
+            string prefix = source != null ? $"<color=#EBC787>{source}</color> " : "";
+            // 이름 ★ 뒤에 공격 방식을 작게 붙임 (특수 수치가 있는 방식은 수치까지)
             string kind = PatternText(definition) + (definition.TargetHighestHp ? " · 체력 높은 적 우선" : "");
-            if (units != null && units.TryGetCategory(definition, out HandCategory category))
-            {
-                kind = $"{HandCategoryNames.Of(category)} · {kind}";
-            }
-            // 이름은 희귀도 색으로 칠하고 족보 앞에 희귀도를 붙임
+            // 이름은 희귀도 색으로 칠하고 공격 방식 앞에 희귀도를 붙임
             string rarity = UnitRarityNames.HexOf(definition.Rarity);
-            nameLabel.text = $"<b><color={rarity}>{displayName}</color></b> <color=#FFD76B>{unit.GradeLabel}</color>  <size=70%>{UnitRarityNames.Tag(definition.Rarity)} <color=#9AA0B0>· {kind}</color></size>";
+            nameLabel.text = $"{prefix}<b><color={rarity}>{displayName}</color></b> <color=#FFD76B>{unit.GradeLabel}</color>  <size=70%>{UnitRarityNames.Tag(definition.Rarity)} <color=#9AA0B0>· {kind}</color></size>";
 
             float power = unit.AttackPower;
             string body = $"공격력 {power:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · DPS {power * unit.AttacksPerSecond:0} · 사거리 {unit.Range:0.#}";
