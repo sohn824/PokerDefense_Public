@@ -367,7 +367,7 @@ namespace PokerDefense.UI
             {
                 int index = selected;
                 UnitInstance unit = placement.Board[index];
-                decision.Open($"{unit.DisplayLabel}을 퇴장시킬까요?\n퇴장한 유닛은 돌아오지 않습니다.\n\n{RetireRewardText(unit)}", () =>
+                decision.Open($"{unit.DisplayLabel}\n이 유닛을 퇴장시킬까요?\n퇴장한 유닛은 돌아오지 않습니다.\n\n{RetireRewardText(unit)}", () =>
                 {
                     if (placement.Board[index] == unit) placement.TryRetireSlot(index);
                 });

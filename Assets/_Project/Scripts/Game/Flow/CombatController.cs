@@ -81,6 +81,7 @@ namespace PokerDefense.Game
         }
 
         // 즉시 계산할 때 Tick 한 번에 넘기는 시간 (60fps 한 프레임)
+        // 실시간 전투도 한 Tick이 이 값을 넘지 않게 나눔
         const float ResolveStep = 1f / 60f;
 
         // 전투 중이고 일시정지가 아니면 Tick을 진행하고, 결과가 나면 Stage에 반영한 뒤 CombatFinished로 알림
@@ -91,7 +92,16 @@ namespace PokerDefense.Game
                 return;
             }
 
-            LatestCombatContext.Tick(Time.deltaTime);
+            // 배속이나 프레임 끊김으로 한 프레임이 길면 ResolveStep 이하로 나눠 진행함
+            // 큰 Tick 한 번이면 유닛이 한 발만 쏘고 적이 건너뛰어 즉시 계산·시뮬레이터 결과와 달라짐
+            // 60fps 1배속 프레임이 한 번에 진행되도록 나눌 수를 살짝 내림
+            int steps = Mathf.Max(1, Mathf.CeilToInt(Time.deltaTime / ResolveStep - 0.01f));
+            float step = Time.deltaTime / steps;
+
+            for (int i = 0; i < steps && LatestCombatContext.Outcome == CombatOutcome.InProgress; i++)
+            {
+                LatestCombatContext.Tick(step);
+            }
 
             if (LatestCombatContext.Outcome == CombatOutcome.InProgress)
             {

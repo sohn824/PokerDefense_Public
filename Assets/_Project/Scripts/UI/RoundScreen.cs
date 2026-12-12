@@ -444,8 +444,10 @@ namespace PokerDefense.UI
         {
             bool learning = exchanging && GuideProgress.IsLearning;
             GuidePulse.Set(exchangeButton, learning && exchangeButton.interactable);
-            GuidePulse.Set(confirmButton, learning && picked == 0 && controller.ExchangeableCount == 0);
-            GuidePulse.Set(jokerButton, exchanging && controller.ExchangeableCount == 0 && JokerRaisesHand());
+            // 조커로 족보를 올릴 수 있으면 조커만 깜빡임 (확정과 함께 깜빡이면 무엇을 누를지 모호함)
+            bool jokerHint = exchanging && controller.ExchangeableCount == 0 && JokerRaisesHand();
+            GuidePulse.Set(confirmButton, learning && picked == 0 && controller.ExchangeableCount == 0 && jokerHint == false);
+            GuidePulse.Set(jokerButton, jokerHint);
         }
 
         // 조커가 있고 아직 안 넣었을 때, 어느 자리에 넣어도 지금보다 희귀한 족보가 되는지

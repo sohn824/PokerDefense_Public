@@ -174,6 +174,22 @@ namespace PokerDefense.Tests
             Assert.AreEqual(stillCombat.Enemies[0].Hp, movingCombat.Enemies[0].Hp, 0.001f, "이동한 쪽이 더 때렸다");
         }
 
+        [Test]
+        public void 같은_Tick에_먼저_쓰러진_적은_다음_유닛이_겨누지_않는다()
+        {
+            // 한 방에 죽는 적 2기가 같은 자리에 나옴, 두 유닛이 같은 Tick에 쏘면 한 기씩 맡아야 함
+            UnitDefinition definition = assets.Unit(10f, 1f, 100f);
+            var board = new GridBoard();
+            board.TryPlace(0, new UnitInstance(definition));
+            board.TryPlace(1, new UnitInstance(definition));
+            var combat = new CombatContext(board, assets.Wave(assets.Enemy(5f, 0.1f), 2));
+
+            combat.Tick(0.05f);
+
+            Assert.AreEqual(0, combat.RemainingEnemies, "두 번째 유닛이 남은 적을 쏜다");
+            Assert.AreEqual(CombatOutcome.Cleared, combat.Outcome);
+        }
+
         // ---------- 딜미터 ----------
 
         [Test]

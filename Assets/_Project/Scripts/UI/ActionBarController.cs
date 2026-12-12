@@ -63,6 +63,7 @@ namespace PokerDefense.UI
             combat.CombatStarted += OnCombatStarted;
             combat.CombatFinished += OnCombatFinished;
             flow.FlowChanged += Apply;
+            flow.RoundSettled += OnRoundSettled;
         }
 
         void Start()
@@ -81,6 +82,7 @@ namespace PokerDefense.UI
             combat.CombatStarted -= OnCombatStarted;
             combat.CombatFinished -= OnCombatFinished;
             flow.FlowChanged -= Apply;
+            flow.RoundSettled -= OnRoundSettled;
         }
 
         // 보드 유닛 선택은 PlacementController 이벤트를 거치지 않으므로 매 프레임 확인함
@@ -98,6 +100,7 @@ namespace PokerDefense.UI
         void OnPlaced(int index, PlacementResult result) => Apply();
         void OnCombatStarted(CombatContext context) => Apply();
         void OnCombatFinished(CombatOutcome outcome, int unresolved) => Apply();
+        void OnRoundSettled(GameFlowController.RoundSummary summary) => Apply();
 
         // 지금 단계를 판정하고 버튼·라벨 노출을 거기에 맞춤
         void Apply()
@@ -115,8 +118,9 @@ namespace PokerDefense.UI
             SetActive(confirmButton, stage == Stage.Exchange);
             SetActive(exchangeButton, stage == Stage.Exchange);
             SetActive(startCombatButton, stage == Stage.PlaceReady);
-            // 처음 몇 Run에는 배치를 마치면 전투 시작 버튼을 깜빡임
-            GuidePulse.Set(startCombatButton.transform, stage == Stage.PlaceReady && lastSelection == false && GuideProgress.IsLearning);
+            // 처음 몇 Run에는 배치를 마치면 전투 시작 버튼을 깜빡임 (라운드 결과 화면이 덮고 있으면 끔)
+            GuidePulse.Set(startCombatButton.transform, stage == Stage.PlaceReady && lastSelection == false
+                                                        && flow.IsWaitingForBreak == false && GuideProgress.IsLearning);
             // 소환 포기·퇴장 버튼은 Pending이 있거나 유닛을 골랐을 때 보여 줌
             SetActive(sellButton, placement.Pending != null || combatEdit);
             SetActive(jokerButton, stage == Stage.Exchange && (this.stage.Stage.Jokers > 0 || round.HasJoker));

@@ -46,7 +46,8 @@ namespace PokerDefense.UI
         const float StarTopY = 0.40f;
 
         // 선택 후 각 칸에 뜨는 행동 문구(이동/머지/교환)의 위치 오프셋
-        const float ActionHintY = -0.12f;
+        // 유닛 몸통에 묻히지 않게 칸 아래쪽 발치에 둠
+        const float ActionHintY = -0.30f;
 
         // 폭이 넓은 유닛이 슬롯 타일을 넘지 않도록 이 폭에 맞춰 기준 배율을 낮춤
         const float ArtMaxWidth = 0.9f;
@@ -186,7 +187,7 @@ namespace PokerDefense.UI
             actionHint.name = "ActionHint";
             actionHint.transform.localPosition = new Vector3(0f, ActionHintY, 0f);
             actionHint.rectTransform.sizeDelta = new Vector2(1.8f, 0.5f);
-            actionHint.fontSize = starLabel.fontSize * 0.9f;
+            actionHint.fontSize = starLabel.fontSize * 1.2f;
             actionHint.color = new Color(1f, 0.96f, 0.72f);
             actionHint.outlineColor = new Color32(0, 0, 0, 255);
             actionHint.outlineWidth = 0.35f;
@@ -327,7 +328,8 @@ namespace PokerDefense.UI
 
             if (show)
             {
-                actionHint.text = text;
+                // 유닛 그림 위에서도 읽히게 글자 뒤에 어두운 띠를 둠
+                actionHint.text = "<mark=#000000B0 padding=\"12,12,4,4\">" + text + "</mark>";
             }
 
             actionHint.gameObject.SetActive(show);

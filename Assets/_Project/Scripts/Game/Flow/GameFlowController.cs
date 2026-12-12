@@ -88,9 +88,10 @@ namespace PokerDefense.Game
         public bool IsResumed { get; private set; }
 
         // 지금까지 걸린 시간 (Run이 끝났으면 ElapsedSeconds, 이어하기 저장용)
-        public float CurrentElapsedSeconds => IsFinished ? ElapsedSeconds : Time.time - startedAt;
+        public float CurrentElapsedSeconds => IsFinished ? ElapsedSeconds : elapsed;
 
-        float startedAt;
+        // 이번 Run에 걸린 실제 시간 (배속과 관계없고 일시정지 중에는 세지 않음)
+        float elapsed;
 
         // 라운드 결과 화면이 닫히길(DismissBreak) 기다리는 중인지
         public bool IsWaitingForBreak => waitingForBreak;
@@ -107,6 +108,17 @@ namespace PokerDefense.Game
 
         }
 
+        // 앱이 백그라운드에서 돌아온 첫 프레임처럼 큰 프레임은 maximumDeltaTime까지만 셈
+        void Update()
+        {
+            if (IsFinished || GameSession.IsPaused)
+            {
+                return;
+            }
+
+            elapsed += Mathf.Min(Time.unscaledDeltaTime, Time.maximumDeltaTime);
+        }
+
         void OnEvaluated(HandResult result)
         {
             stage.Stats.RecordHand(result.Category);
@@ -114,8 +126,6 @@ namespace PokerDefense.Game
 
         void Start()
         {
-            startedAt = Time.time;
-
             // 이어하기를 골랐고 저장을 복원했으면 새 라운드를 열지 않음
             if (saver != null && saver.TryResume())
             {
@@ -137,7 +147,7 @@ namespace PokerDefense.Game
 
             RoundNumber = roundNumber;
             IsResumed = true;
-            startedAt = Time.time - Mathf.Max(0f, elapsedSeconds);
+            elapsed = Mathf.Max(0f, elapsedSeconds);
 #if UNITY_EDITOR
             UsedDevSkip = usedDevSkip;
 #endif
@@ -209,7 +219,7 @@ namespace PokerDefense.Game
             if (stage.Stage.IsGameOver || stage.Stage.IsAllWavesCleared)
             {
                 IsFinished = true;
-                ElapsedSeconds = Time.time - startedAt;
+                ElapsedSeconds = elapsed;
                 FlowChanged?.Invoke();
                 return;
             }

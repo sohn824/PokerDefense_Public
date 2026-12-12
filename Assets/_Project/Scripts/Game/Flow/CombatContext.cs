@@ -503,6 +503,7 @@ namespace PokerDefense.Game
 
         // 사거리 안에서 progress가 가장 큰 적(트랙을 가장 많이 간 적)을 찾음 (없으면 null)
         // TargetHighestHp 유닛은 남은 체력이 가장 많은 적을 찾음
+        // 이번 Tick에 먼저 쏜 유닛이 처치한 적은 RemoveDead 전까지 목록에 남아 있으므로 건너뜀
         EnemyInstance FindTarget(Vector2 slotPosition, UnitInstance unit)
         {
             EnemyInstance best = null;
@@ -511,7 +512,7 @@ namespace PokerDefense.Game
             {
                 EnemyInstance enemy = enemies[i];
 
-                if (Vector2.Distance(slotPosition, enemy.Position) > unit.Range)
+                if (enemy.IsAlive == false || Vector2.Distance(slotPosition, enemy.Position) > unit.Range)
                 {
                     continue;
                 }
@@ -720,7 +721,7 @@ namespace PokerDefense.Game
             {
                 EnemyInstance enemy = enemies[i];
 
-                if (Vector2.Distance(slotPosition, enemy.Position) > unit.Range)
+                if (enemy.IsAlive == false || Vector2.Distance(slotPosition, enemy.Position) > unit.Range)
                 {
                     continue;
                 }
@@ -752,7 +753,7 @@ namespace PokerDefense.Game
 
             for (int i = 0; i < enemies.Count; i++)
             {
-                if (Vector2.Distance(target.Position, enemies[i].Position) <= radius)
+                if (enemies[i].IsAlive && Vector2.Distance(target.Position, enemies[i].Position) <= radius)
                 {
                     shotTargets.Add(enemies[i]);
                 }
@@ -779,7 +780,7 @@ namespace PokerDefense.Game
             {
                 float behind = (target.Progress - enemies[i].Progress) * GridBoard.TrackLength;
 
-                if (behind >= 0f && behind <= length)
+                if (enemies[i].IsAlive && behind >= 0f && behind <= length)
                 {
                     shotTargets.Add(enemies[i]);
                 }

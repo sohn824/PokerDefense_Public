@@ -41,6 +41,8 @@ namespace PokerDefense.Game
         bool quitting;
         // 메뉴의 "저장하고 타이틀로"로 나가는 중인지 (이때도 저장을 지우지 않음)
         bool leavingWithSave;
+        // 이어하기에서 상태를 바꾸기 시작했는지 (이 뒤에 실패하면 반쯤 복원된 Run이 남음)
+        bool restoreStarted;
 
         void Awake()
         {
@@ -119,18 +121,27 @@ namespace PokerDefense.Game
         {
             dirty = false;
 
-            if (flow.IsFinished)
+            try
             {
-                store.Delete();
-                return;
-            }
+                if (flow.IsFinished)
+                {
+                    store.Delete();
+                    return;
+                }
 
-            if (CanSave() == false)
+                if (CanSave() == false)
+                {
+                    return;
+                }
+
+                store.Save(Capture());
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                return;
+                // 백신·동기화 프로그램이 파일을 잠그면 실패할 수 있음
+                // 게임은 계속하고 다음 변경 때 다시 씀 (저장하고 타이틀로 나가는 것도 막지 않게)
+                Debug.LogWarning("이어하기 저장을 쓰지 못함: " + e.Message, this);
             }
-
-            store.Save(Capture());
         }
 
         bool CanSave()
@@ -196,6 +207,7 @@ namespace PokerDefense.Game
 
         // 이어하기를 골랐고 쓸 수 있는 저장이 있으면 복원하고 true
         // 저장이 없거나 쓸 수 없으면 새 Run으로 시작하도록 false (쓸 수 없는 저장은 지우거나 .bad로 옮김)
+        // 되돌리던 중에 실패하면 Game 씬을 다시 열고 true (이 씬에서는 라운드를 열지 않게)
         public bool TryResume()
         {
             if (GameSession.ConsumeContinueRequest() == false)
@@ -203,7 +215,19 @@ namespace PokerDefense.Game
                 return false;
             }
 
-            RunSaveLoadResult result = store.TryLoad(out RunSaveData data);
+            RunSaveLoadResult result;
+            RunSaveData data;
+
+            try
+            {
+                result = store.TryLoad(out data);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                // 파일이 잠겨 읽지 못했으면 새 Run으로 시작함 (깨진 저장이 아니므로 .bad로 옮기지 않음)
+                Debug.LogWarning("이어하기 저장을 읽지 못해 새 Run으로 시작함: " + e.Message, this);
+                return false;
+            }
 
             if (result != RunSaveLoadResult.Loaded)
             {
@@ -220,10 +244,19 @@ namespace PokerDefense.Game
             }
             catch (Exception e)
             {
-                // Apply는 값을 모두 검사한 뒤에야 상태를 바꾸므로, 여기로 오면 아무것도 바뀌지 않은 상태임
-                Debug.LogWarning("이어하기 저장이 맞지 않아 새 Run으로 시작함: " + e, this);
                 store.Delete();
-                return false;
+
+                // 검사 단계에서 실패했으면 아무것도 바뀌지 않았으므로 이 씬에서 새 Run을 시작함
+                if (restoreStarted == false)
+                {
+                    Debug.LogWarning("이어하기 저장이 맞지 않아 새 Run으로 시작함: " + e, this);
+                    return false;
+                }
+
+                // 되돌리던 중 실패하면 일부 값만 바뀐 상태라 Game 씬을 다시 열어 깨끗한 새 Run으로 시작함
+                Debug.LogWarning("이어하기 복원 중 실패해 Game 씬을 다시 열어 새 Run으로 시작함: " + e, this);
+                GameSession.Load(GameSession.GameScene);
+                return true;
             }
 
             return true;
@@ -273,7 +306,8 @@ namespace PokerDefense.Game
                 throw new InvalidOperationException("전투 중·결과 화면 저장인데 배치를 마치지 않은 라운드임");
             }
 
-            // 2. 되돌림 - StageController.Restore는 값을 검사한 뒤에만 바꾸므로 여기가 마지막 실패 지점임
+            // 2. 되돌림 - 여기부터 실패하면 TryResume이 씬을 다시 엶 (Restore가 보내는 이벤트에서 화면 쪽 예외가 날 수 있음)
+            restoreStarted = true;
             stage.Restore(data.life, data.jokers, data.waveIndex, data.summons, bestHand, bestUnit, data.combinations, data.retirePoints);
             placement.Restore(slots, pending);
             round.Restore(data.roundSeed, actions);
