@@ -10,7 +10,7 @@ namespace PokerDefense.UI
      * 교체 안내 문구와 보드 꼬리표를 만드는 함수 모음 (RoundScreen·HandOddsScreen이 함께 씀)
      * 어느 카드를 바꿀지 골라 주지 않고, 고른 교체와 족보가 어떤 결과로 이어지는지만 알려 줌
      *
-     * Exchange - 고른 카드를 바꿀 때 지금 족보를 깨는지, 플러시·스트레이트를 노리는지, 족보를 지키는지
+     * Exchange - 고른 카드를 바꿀 때 지금 족보를 깨는지(깨도 더 높은 족보가 나올 수 있으면 도전으로 알림), 플러시·스트레이트를 노리는지, 족보를 지키는지
      * BoardTag - 그 족보 유닛이 지금 보드에서 합쳐지는지, ★3이 되는지, 조합으로 이어지는지
      * NextGoal - 보드에서 가장 가까운 조합 유닛과 재료마다 남은 횟수
      */
@@ -43,6 +43,13 @@ namespace PokerDefense.UI
             {
                 return $"<color={Red}>{WithObject(name)} 버리고</color> <color={Green}>{HandCategoryNames.Of(target)}에 도전</color>"
                     + Chance(" · 성공 ", odds, draw);
+            }
+            HandCategory? higher = breaks && odds != null ? LikeliestHigher(odds, current.Category) : null;
+            if (higher.HasValue)
+            {
+                string goal = HandCategoryNames.Of(higher.Value);
+                return $"<color={Red}>{WithObject(name)} 버리고</color> <color={Green}>{goal}에 도전</color>"
+                    + $" · {goal} 이상 {AtLeast(odds, higher.Value)}";
             }
             if (breaks)
             {
@@ -276,6 +283,30 @@ namespace PokerDefense.UI
                 }
             }
             return prefix + HandOddsText.Percent(count, odds[0].Total);
+        }
+
+        // current보다 희귀한 족보 중 나올 확률이 가장 높은 족보 (나올 수 없으면 null)
+        // 같은 확률이면 덜 희귀한 쪽
+        static HandCategory? LikeliestHigher(IReadOnlyList<HandOddsEntry> odds, HandCategory current)
+        {
+            int rank = HandRarity.RankOf(current);
+            HandCategory? best = null;
+            int bestCount = 0;
+            foreach (HandOddsEntry entry in odds)
+            {
+                int entryRank = HandRarity.RankOf(entry.Category);
+                if (entryRank <= rank || entry.Count <= 0)
+                {
+                    continue;
+                }
+                if (entry.Count > bestCount
+                    || (entry.Count == bestCount && entryRank < HandRarity.RankOf(best.Value)))
+                {
+                    best = entry.Category;
+                    bestCount = entry.Count;
+                }
+            }
+            return best;
         }
 
         // current 이상(희귀도 기준) 족보가 나올 확률 문구

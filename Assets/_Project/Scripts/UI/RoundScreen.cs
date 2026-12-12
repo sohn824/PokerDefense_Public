@@ -66,6 +66,10 @@ namespace PokerDefense.UI
         // 패널에 확률 요약 대신 다음 조합 목표를 보여 주는 중인지
         bool showingGoal;
 
+        // 조커를 넣으면 스트레이트 이상이 되는 자리와 그 족보 (Refresh마다 다시 셈, 없으면 비어 있음)
+        readonly List<int> jokerSlots = new List<int>();
+        HandCategory jokerCategory;
+
         // 족보 유닛이 지금 보드와 어떻게 이어지는지 보여줄 때 씀
         [SerializeField] PlacementController placement;
 
@@ -380,6 +384,7 @@ namespace PokerDefense.UI
             // 고른 카드 중 교체해서 잠긴 카드 수 (조커로만 바꿀 수 있음)
             int lockedPicked = 0;
             bool jokerReady = stage.Stage.Jokers > 0 && controller.HasJoker == false;
+            FindJokerSlots(exchanging);
 
             for (int i = 0; i < cardViews.Length; i++)
             {
@@ -415,6 +420,9 @@ namespace PokerDefense.UI
                 {
                     card.SetState(CardView.CardState.Normal);
                 }
+
+                // 조커를 넣을 자리는 고르기 전까지 깜빡임 (카드는 크기를 직접 다루므로 테두리만)
+                GuidePulse.Set(card, jokerSlots.Contains(i) && card.Selected == false, false);
             }
 
             SyncFoil();
@@ -451,15 +459,51 @@ namespace PokerDefense.UI
         }
 
         // 다음에 누를 버튼을 깜빡임
-        // 교체·확정은 처음 몇 Run에만, 조커는 교체를 다 쓴 뒤 조커로 족보가 오를 때 항상
+        // 교체·확정은 처음 몇 Run에만, 조커는 스트레이트 이상이 되거나 교체를 다 쓴 뒤 족보가 오를 때 항상
         void RefreshPulses(bool exchanging, int picked)
         {
             bool learning = exchanging && GuideProgress.IsLearning;
-            GuidePulse.Set(exchangeButton, learning && exchangeButton.interactable);
+            // 조커를 넣을 자리를 골랐으면 교체 대신 조커만 깜빡임
+            bool jokerPicked = picked == 1 && jokerSlots.Contains(SelectedIndices()[0]);
+            GuidePulse.Set(exchangeButton, learning && exchangeButton.interactable && jokerPicked == false);
             // 조커로 족보를 올릴 수 있으면 조커만 깜빡임 (확정과 함께 깜빡이면 무엇을 누를지 모호함)
-            bool jokerHint = exchanging && controller.ExchangeableCount == 0 && JokerRaisesHand();
+            // 스트레이트 이상이 되면 교체가 남아 있어도 깜빡임
+            bool jokerHint = exchanging && (jokerSlots.Count > 0 || (controller.ExchangeableCount == 0 && JokerRaisesHand()));
             GuidePulse.Set(confirmButton, learning && picked == 0 && controller.ExchangeableCount == 0 && jokerHint == false);
             GuidePulse.Set(jokerButton, jokerHint);
+        }
+
+        // 조커를 넣어 스트레이트 이상(지금보다 희귀한 족보)이 되는 자리를 찾음
+        // 자리가 여럿이면 가장 희귀한 족보가 되는 자리만 남김
+        void FindJokerSlots(bool exchanging)
+        {
+            jokerSlots.Clear();
+            if (exchanging == false || stage.Stage.Jokers <= 0 || controller.HasJoker)
+            {
+                return;
+            }
+
+            int best = Mathf.Max(HandRarity.RankOf(controller.PreviewHand().Category) + 1, HandRarity.RankOf(HandCategory.Straight));
+            for (int i = 0; i < cardViews.Length; i++)
+            {
+                if (controller.CanPlaceJoker(i) == false)
+                {
+                    continue;
+                }
+                HandCategory category = controller.PreviewJoker(i).Category;
+                int rank = HandRarity.RankOf(category);
+                if (rank < best)
+                {
+                    continue;
+                }
+                if (rank > best || jokerSlots.Count == 0)
+                {
+                    jokerSlots.Clear();
+                    best = rank;
+                    jokerCategory = category;
+                }
+                jokerSlots.Add(i);
+            }
         }
 
         // 조커가 있고 아직 안 넣었을 때, 어느 자리에 넣어도 지금보다 희귀한 족보가 되는지
@@ -522,7 +566,10 @@ namespace PokerDefense.UI
             categoryLabel.text = HandCategoryNames.Of(preview.Category);
             confirmLabel.text = "손패 확정\n<size=30>유닛 소환</size>";
             string summon = unit.DisplayName + " 소환" + TagSuffix(BoardTag(preview.Category));
-            statusLabel.text = lockedPicked > 0 ? "이미 바꾼 카드는 조커로만 바꿀 수 있습니다"
+            List<int> selected = SelectedIndices();
+            bool jokerPicked = picked == 1 && jokerSlots.Contains(selected[0]);
+            statusLabel.text = jokerPicked ? $"<color=#6FD08C>조커 넣기를 누르면 {HandCategoryNames.Of(jokerCategory)}</color>"
+                : lockedPicked > 0 ? "이미 바꾼 카드는 조커로만 바꿀 수 있습니다"
                 : picked > 0 ? BoardTarget() ?? $"고른 {picked}장을 새 카드로 바꿉니다"
                 : GuideProgress.IsLearning == false ? $"지금 확정하면 {summon} · 남은 교체 {controller.ExchangeableCount}장"
                 : controller.ExchangeableCount > 0 ? $"바꿀 카드를 고르고 교체를 누르세요 · 지금 확정하면 {summon}"
@@ -530,18 +577,20 @@ namespace PokerDefense.UI
 
             // 교체할 수 있는 카드만 골랐을 때 그 교체의 확률을 보여줌 (고르기 전에 족보를 추천하지는 않음)
             bool showOdds = picked > 0 && picked <= HandOdds.MaxSlots && lockedPicked == 0;
-            // 카드를 고르지 않았으면 확률 대신 보드 기준 다음 조합 목표를 보여 줌
-            string goal = picked == 0 ? HandAdvice.NextGoal(placement.Board, unitTable) : null;
+            // 카드를 고르지 않았으면 확률 대신 조커 안내나 보드 기준 다음 조합 목표를 보여 줌
+            string jokerGuide = picked == 0 && jokerSlots.Count > 0
+                ? $"<color=#6FD08C>조커를 넣으면 {HandCategoryNames.Of(jokerCategory)}</color>\n깜빡이는 카드를 고른 뒤 조커를 누르세요"
+                : null;
+            string goal = picked == 0 && jokerGuide == null ? HandAdvice.NextGoal(placement.Board, unitTable) : null;
             showingGoal = goal != null;
-            goalPanel.SetActive(showOdds || showingGoal);
+            goalPanel.SetActive(showOdds || showingGoal || jokerGuide != null);
 
             if (showOdds)
             {
-                List<int> indices = SelectedIndices();
-                controller.RequestOdds(indices);
+                controller.RequestOdds(selected);
                 bool ready = controller.OddsState == HandOddsState.Ready;
                 oddsButton.interactable = ready;
-                string advice = HandAdvice.Exchange(controller.Hand, indices, ready ? controller.Odds : null);
+                string advice = HandAdvice.Exchange(controller.Hand, selected, ready ? controller.Odds : null);
                 goalLabel.text = (advice ?? $"고른 {picked}장을 바꾸면") + "\n" + (ready ? HandOddsText.Summary(controller.Odds, preview.Category)
                     : controller.OddsState == HandOddsState.Failed ? "확률을 계산하지 못했지만 교체는 할 수 있습니다."
                     : "교체 확률 계산 중...");
@@ -549,7 +598,12 @@ namespace PokerDefense.UI
             else
             {
                 controller.CancelOdds();
-                if (showingGoal)
+                if (jokerGuide != null)
+                {
+                    oddsButton.interactable = false;
+                    goalLabel.text = jokerGuide;
+                }
+                else if (showingGoal)
                 {
                     oddsButton.interactable = true;
                     goalLabel.text = goal;

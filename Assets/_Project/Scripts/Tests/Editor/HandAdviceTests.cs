@@ -53,6 +53,29 @@ namespace PokerDefense.Tests
         }
 
         [Test]
+        public void 투페어를_깨도_더_높은_족보가_나올_수_있으면_도전으로_알린다()
+        {
+            var hand = Hand.Of("8s 8h 5d 5c Kh");
+            int[] picked = { 3, 4 };
+            var odds = new[]
+            {
+                new HandOddsEntry(HandCategory.ThreeOfAKind, 90, 1000),
+                new HandOddsEntry(HandCategory.FullHouse, 10, 1000),
+                new HandOddsEntry(HandCategory.TwoPair, 100, 1000),
+                new HandOddsEntry(HandCategory.OnePair, 800, 1000),
+            };
+            string advice = HandAdvice.Exchange(hand, picked, odds);
+            StringAssert.Contains("투페어를 버리고", advice);
+            StringAssert.Contains("트리플에 도전", advice);
+            StringAssert.Contains("트리플 이상", advice);
+
+            // 확률을 모르거나 더 높은 족보가 나올 수 없으면 깬다고만 알림
+            StringAssert.Contains("지금 투페어가 깨집니다", HandAdvice.Exchange(hand, picked, null));
+            var lower = new[] { new HandOddsEntry(HandCategory.OnePair, 1000, 1000) };
+            StringAssert.Contains("지금 투페어가 깨집니다", HandAdvice.Exchange(hand, picked, lower));
+        }
+
+        [Test]
         public void 노리는_족보의_성공_확률은_같은_계열을_모두_더한다()
         {
             var hand = Hand.Of("2s 7s 9s Ks 4h");
