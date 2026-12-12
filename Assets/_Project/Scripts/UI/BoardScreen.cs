@@ -304,7 +304,7 @@ namespace PokerDefense.UI
                 int to = slot.Index;
                 UnitInstance a = placement.Board[from];
                 UnitInstance b = placement.Board[to];
-                decision.Open($"{a.DisplayLabel} + {b.DisplayLabel}\n↓\n{recipe.result.DisplayName} · {(recipe.result.CombinationOnly ? "조합 전용" : "특수")}\n\n두 재료를 소비합니다.\n누른 칸에 배치하고 기존 선택 칸은 비웁니다.",
+                decision.Open($"{a.DisplayLabel} + {b.DisplayLabel}\n↓\n{recipe.result.DisplayName} · {(recipe.result.CombinationOnly ? "조합 전용" : "특수")}\n\n재료 유닛 두 기가 사라집니다.\n새 유닛은 누른 칸에 놓이고, 먼저 고른 칸은 비워집니다.",
                     () => placement.TryCombineSlots(from, to, a, b));
             }
             else if (placement.Board.CanMergeSlots(selected, slot.Index))
@@ -583,7 +583,7 @@ namespace PokerDefense.UI
 
                 unitCard.Show(pending, pending.HasStars == false
                     ? placement.CombinationHint(pending)
-                    : $"같은 유닛·성급 칸에 겹치면 ★{pending.Star + 1}");
+                    : $"같은 유닛·성급 칸에 놓으면 ★{pending.Star + 1}로 합쳐집니다");
                 return;
             }
 
@@ -607,7 +607,7 @@ namespace PokerDefense.UI
 
             if (unit.CanPromote == false)
             {
-                return "최대 성급 - 더 못 올림";
+                return "최대 성급입니다";
             }
 
             if (placement.Board.HasMergePartner(index))
@@ -615,7 +615,7 @@ namespace PokerDefense.UI
                 return $"★{unit.Star + 1}로 합칠 상대가 있습니다";
             }
 
-            return $"같은 유닛 ★{unit.Star} 둘이면 ★{unit.Star + 1}";
+            return $"같은 유닛 ★{unit.Star} 두 기를 합치면 ★{unit.Star + 1}";
         }
     }
 }

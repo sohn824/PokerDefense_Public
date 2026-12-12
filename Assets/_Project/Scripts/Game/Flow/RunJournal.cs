@@ -17,6 +17,7 @@ namespace PokerDefense.Game
      * 저장 위치 - persistentDataPath/RunJournals (Run마다 파일 하나)
      * 저장 시점 - Run 종료, 앱이 백그라운드로 갈 때, 씬을 떠날 때(재시작·메뉴로 나가기·앱 종료)
      * 저장할 때마다 같은 파일을 덮어씀
+     * 폴더에는 최근 KeptJournals개만 남기고 오래된 기록은 지움 (Run마다 처음 저장할 때 한 번)
      * 실기기 성능을 보려고 기기 정보와 웨이브마다 전투 중 프레임·메모리·배터리도 남김
      */
     public sealed class RunJournal : MonoBehaviour
@@ -119,6 +120,11 @@ namespace PokerDefense.Game
         Journal journal;
         float elapsed;
         string fileName;
+        // 이번 Run에서 오래된 기록을 정리했는지
+        bool pruned;
+
+        // 폴더에 남길 기록 수
+        const int KeptJournals = 100;
 
         // run:resumed를 이미 남겼는지
         bool resumeRecorded;
@@ -331,10 +337,34 @@ namespace PokerDefense.Game
                 string directory = Path.Combine(Application.persistentDataPath, "RunJournals");
                 Directory.CreateDirectory(directory);
                 File.WriteAllText(Path.Combine(directory, fileName), JsonUtility.ToJson(journal, true));
+
+                if (pruned == false)
+                {
+                    pruned = true;
+                    PruneOld(directory);
+                }
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
                 Debug.LogWarning("플레이 기록을 저장하지 못함: " + exception.Message);
+            }
+        }
+
+        // 파일 이름이 시각 순(run-yyyyMMdd-HHmmss-fff)이라 이름순으로 앞쪽이 오래된 기록임
+        static void PruneOld(string directory)
+        {
+            string[] files = Directory.GetFiles(directory, "run-*.json");
+
+            if (files.Length <= KeptJournals)
+            {
+                return;
+            }
+
+            Array.Sort(files, StringComparer.Ordinal);
+
+            for (int i = 0; i < files.Length - KeptJournals; i++)
+            {
+                File.Delete(files[i]);
             }
         }
     }

@@ -53,7 +53,7 @@ namespace PokerDefense.UI
             string body = $"공격력 {power:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · DPS {power * unit.AttacksPerSecond:0} · 사거리 {unit.Range:0.#}";
 
             if (definition.Pattern == AttackPattern.Shotgun)
-                body = $"산탄당 {power:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · 단일 최대 DPS {power * definition.MaxPelletsPerTarget * unit.AttacksPerSecond:0} · 사거리 {unit.Range:0.#}";
+                body = $"발당 {power:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · 한 대상 최대 DPS {power * definition.MaxPelletsPerTarget * unit.AttacksPerSecond:0} · 사거리 {unit.Range:0.#}";
 
             if (string.IsNullOrEmpty(hint) == false)
             {
@@ -128,7 +128,7 @@ namespace PokerDefense.UI
                 case AttackPattern.Shotgun:
                     return $"{name} {definition.PelletCount}발 · {definition.ConeAngle:0}° · 대상당 최대 {definition.MaxPelletsPerTarget}발";
                 case AttackPattern.Multi:
-                    return $"{name} {definition.MultiTargets}명";
+                    return $"{name} 최대 {definition.MultiTargets}마리";
                 case AttackPattern.Splash:
                     return $"{name} 반경 {definition.SplashRadius:0.#}";
                 case AttackPattern.Pierce:

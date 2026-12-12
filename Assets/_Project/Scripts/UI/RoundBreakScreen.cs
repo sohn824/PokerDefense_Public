@@ -85,7 +85,7 @@ namespace PokerDefense.UI
 
             reviewing = true;
             titleLabel.text = "전투 기록 없음";
-            bodyLabel.text = "첫 전투가 끝나면 유닛별 피해를 표시";
+            bodyLabel.text = "첫 전투가 끝나면 유닛별 피해가 표시됩니다";
             hintLabel.text = "탭하여 닫기";
             FitBody();
 

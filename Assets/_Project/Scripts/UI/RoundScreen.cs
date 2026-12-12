@@ -345,7 +345,7 @@ namespace PokerDefense.UI
             HandResult preview = controller.PreviewJoker(index);
             UnitDefinition unit = unitTable.GetDefinition(preview.Category);
             decision.Open($"{CardText.Of(replaced)} 자리에 조커를 넣을까요?\n↓\n{unit.DisplayName} 소환"
-                + $"\n\n조커 1장을 쓰고 되돌릴 수 없습니다.\n{CardText.Of(replaced)}는 버립니다.", () =>
+                + $"\n\n조커 1장을 쓰며 되돌릴 수 없습니다.\n{CardText.Of(replaced)} 카드는 버려집니다.", () =>
             {
                 // 창이 열린 사이 손패가 바뀌었으면 넣지 않음
                 if (controller.Phase == RoundPhase.Exchange && controller.Hand[index] == replaced && controller.PlaceJoker(index))
@@ -410,7 +410,7 @@ namespace PokerDefense.UI
             confirmButton.interactable = exchanging;
 
             exchangeButton.interactable = exchanging && picked > 0 && lockedPicked == 0;
-            exchangeLabel.text = lockedPicked > 0 ? "교체\n<size=30>교체 완료 카드 포함</size>"
+            exchangeLabel.text = lockedPicked > 0 ? "교체\n<size=30>이미 바꾼 카드 포함</size>"
                 : picked > 0 ? $"교체\n<size=30>선택한 {picked}장 바꾸기</size>"
                 : controller.ExchangeableCount == 0 ? "교체\n<size=30>교체할 카드 없음</size>"
                 : "교체\n<size=30>손패에서 카드 선택</size>";
@@ -435,7 +435,7 @@ namespace PokerDefense.UI
             jokerButton.interactable = ready;
             jokerLabel.text = controller.HasJoker ? "조커\n<size=30>이번 손패에 넣음</size>"
                 : ready ? $"조커 넣기\n<size=30>보유 {held}장</size>"
-                : $"조커\n<size=30>카드 1장 선택 · {held}장</size>";
+                : $"조커\n<size=30>카드 1장 선택 · 보유 {held}장</size>";
         }
 
         // 다음에 누를 버튼을 깜빡임
@@ -509,10 +509,10 @@ namespace PokerDefense.UI
             UnitDefinition unit = unitTable.GetDefinition(preview.Category);
             categoryLabel.text = HandCategoryNames.Of(preview.Category);
             confirmLabel.text = "손패 확정\n<size=30>유닛 소환</size>";
-            statusLabel.text = lockedPicked > 0 ? "교체 완료한 카드는 조커로만 바꿀 수 있습니다"
+            statusLabel.text = lockedPicked > 0 ? "이미 바꾼 카드는 조커로만 바꿀 수 있습니다"
                 : picked > 0 ? $"선택한 {picked}장을 새 카드로 바꿉니다"
                 : GuideProgress.IsLearning == false ? $"확정하면 {unit.DisplayName} 소환 · 교체 가능 {controller.ExchangeableCount}장"
-                : controller.ExchangeableCount > 0 ? $"바꿀 카드를 눌러 고른 뒤 교체 · 지금 확정하면 {unit.DisplayName}"
+                : controller.ExchangeableCount > 0 ? $"바꿀 카드를 고르고 교체를 누르세요 · 지금 확정하면 {unit.DisplayName} 소환"
                 : $"교체를 다 썼습니다 · 손패 확정을 누르면 {unit.DisplayName} 소환";
 
             // 교체할 수 있는 카드만 골랐을 때 그 교체의 확률을 보여줌 (고르기 전에 족보를 추천하지는 않음)
@@ -524,7 +524,7 @@ namespace PokerDefense.UI
                 controller.RequestOdds(SelectedIndices());
                 oddsButton.interactable = controller.OddsState == HandOddsState.Ready;
                 goalLabel.text = $"선택한 {picked}장 교체 시\n" + (controller.OddsState == HandOddsState.Ready ? HandOddsText.Summary(controller.Odds, preview.Category)
-                    : controller.OddsState == HandOddsState.Failed ? "확률을 계산하지 못했습니다. 교체는 가능합니다."
+                    : controller.OddsState == HandOddsState.Failed ? "확률을 계산하지 못했지만 교체는 할 수 있습니다."
                     : "교체 확률 계산 중...");
             }
             else

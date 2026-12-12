@@ -27,7 +27,7 @@ namespace PokerDefense.UI
             EnemyType.Runner => "빠름 · 체력 낮음",
             EnemyType.Tank => "느림 · 체력 높음",
             EnemyType.Boss => "체력 매우 높음 · 못 잡으면 패배",
-            _ => "표준 속도 · 표준 체력",
+            _ => "보통 속도 · 보통 체력",
         };
 
         // 처리하지 못한 적을 표현하는 한 줄의 문자열을 만듦 (없으면 빈 문자열)
@@ -61,7 +61,7 @@ namespace PokerDefense.UI
 
             if (pending > 0)
             {
-                sb.Append(" (미등장 ").Append(pending).Append(')');
+                sb.Append(" (대기 ").Append(pending).Append(')');
             }
 
             return sb.ToString();

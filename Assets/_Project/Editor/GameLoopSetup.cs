@@ -104,7 +104,7 @@ namespace PokerDefense.Editor
             }
         }
 
-        const string HelpText = "<b>손패로 유닛을 만드세요</b>\n바꿀 카드를 선택하고 교체합니다.\n자리마다 한 번, 비용 없이 바꿀 수 있습니다.\n5웨이브마다 받는 조커는 카드 1장을 골라 넣으며,\n가장 좋은 족보가 되는 카드로 판정됩니다.\n\n<b>보드를 완성하세요</b>\n같은 유닛·같은 성급을 합치면 승급합니다.\n보드가 가득 차면 확인 후 기존 유닛 자리에 놓습니다.\n유닛을 퇴장시켜 8점을 모으면 조커 1장을 받습니다.\n\n<b>전투를 보고 배치를 바꾸세요</b>\n적의 특성과 사거리를 확인하세요.\n전투 중에도 유닛을 이동·합칠 수 있습니다.";
+        const string HelpText = "<b>손패로 유닛을 만드세요</b>\n바꿀 카드를 선택하고 교체합니다.\n자리마다 한 번, 비용 없이 바꿀 수 있습니다.\n조커는 5웨이브마다 받으며, 카드 1장 자리에 넣으면\n가장 좋은 족보가 되는 카드로 바뀝니다.\n\n<b>보드를 완성하세요</b>\n같은 유닛·같은 성급을 합치면 승급합니다.\n보드가 가득 차면 확인 후 기존 유닛 자리에 놓습니다.\n유닛을 퇴장시켜 8점을 모으면 조커 1장을 받습니다.\n\n<b>전투를 보고 배치를 바꾸세요</b>\n적의 특성과 사거리를 확인하세요.\n전투 중에도 유닛을 옮기거나 합칠 수 있습니다.";
 
         // InstallHandLoop - 유닛 변경 확인창(DecisionCanvas)과 라운드 화면의 ExchangeOdds 패널 설치
         // BoardDecisionScreen을 만들어 BoardScreen에 연결하고, RoundScreen에 ExchangeOdds 패널·라벨 연결
@@ -135,8 +135,8 @@ namespace PokerDefense.Editor
             page.sizeDelta = new Vector2(940f, 1000f);
             Set(decision, "title", Label("Title", page, "유닛 변경 확인", new Vector2(0f, 350f), new Vector2(850f, 100f), 56f));
             Set(decision, "message", Label("Message", page, "", new Vector2(0f, 90f), new Vector2(820f, 350f), UiStyle.BodySize));
-            Set(decision, "confirm", Button("DecisionConfirm", page, "확인 · 실행하기", -190f, UiStyle.ButtonDanger));
-            Set(decision, "cancel", Button("DecisionCancel", page, "취소 · 그대로 두기", -345f, UiStyle.ButtonSecondary));
+            Set(decision, "confirm", Button("DecisionConfirm", page, "확인", -190f, UiStyle.ButtonDanger));
+            Set(decision, "cancel", Button("DecisionCancel", page, "취소", -345f, UiStyle.ButtonSecondary));
             Set(decision, "panel", overlay.gameObject);
             overlay.gameObject.SetActive(false);
             Set(UnityEngine.Object.FindAnyObjectByType<BoardScreen>(), "decision", decision);
@@ -309,7 +309,7 @@ namespace PokerDefense.Editor
             if (title)
             {
                 Label("Title", home, "포커 디펜스", new Vector2(0f, 370f), new Vector2(780f, 130f), 80f);
-                Label("Subtitle", home, "운명을 고르고, 투기장을 지켜라", new Vector2(0f, 250f), new Vector2(780f, 80f), UiStyle.BodySize);
+                Label("Subtitle", home, "패를 맞추고, 투기장을 지켜라", new Vector2(0f, 250f), new Vector2(780f, 80f), UiStyle.BodySize);
                 Set(menu, "startButton", Button("Start", home, "게임 시작", 70f, UiStyle.ButtonPrimary));
             }
             else
@@ -360,7 +360,7 @@ namespace PokerDefense.Editor
                 new Vector2(0f, -40f), new Vector2(760f, 820f), UiStyle.BodySize);
             body.alignment = TextAlignmentOptions.TopLeft;
             Label("Title", abandon, "진행을 포기할까요?", new Vector2(0f, 260f), new Vector2(800f, 130f), 58f);
-            Label("Body", abandon, "현재 런은 저장되지 않습니다.\n타이틀로 돌아가면 처음부터 시작합니다.", new Vector2(0f, 80f), new Vector2(780f, 160f), UiStyle.BodySize);
+            Label("Body", abandon, "지금 진행은 저장되지 않습니다.\n타이틀로 돌아가면 처음부터 시작합니다.", new Vector2(0f, 80f), new Vector2(780f, 160f), UiStyle.BodySize);
             Set(menu, "abandonButton", Button("AbandonConfirm", abandon, "포기하고 타이틀로", -110f, UiStyle.ButtonDanger));
             Set(menu, "cancelButton", Button("Cancel", abandon, "돌아가기", -270f, UiStyle.ButtonSecondary));
             InstallSaveExitChoice(menu, abandon, UnityEngine.Object.FindAnyObjectByType<RunSaver>());

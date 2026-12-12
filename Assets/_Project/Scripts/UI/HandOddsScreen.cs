@@ -54,7 +54,7 @@ namespace PokerDefense.UI
             heading.text = context;
             description.text = "현재: " + HandCategoryNames.Of(current) + "\n"
                 + HandOddsText.Summary(entries, current) + "\n"
-                + "높은 족보는 더 희귀한 족보이며, 항상 더 강하지는 않습니다.";
+                + "높은 족보일수록 나오기 어렵지만, 늘 더 강한 것은 아닙니다.";
 
             // 희귀도 순으로 한 줄씩 채우고, 남는 행은 숨김
             for (int i = 0; i < rows.Length; i++)
