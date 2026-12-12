@@ -455,7 +455,7 @@ namespace PokerDefense.UI
             jokerButton.interactable = ready;
             jokerLabel.text = controller.HasJoker ? "조커\n<size=30>이번 손패에 넣음</size>"
                 : ready ? $"조커 넣기\n<size=30>보유 {held}장</size>"
-                : $"조커\n<size=30>카드 1장 선택 · 보유 {held}장</size>";
+                : $"조커\n<size=30><nobr>카드 1장 선택</nobr> · <nobr>보유 {held}장</nobr></size>";
         }
 
         // 다음에 누를 버튼을 깜빡임

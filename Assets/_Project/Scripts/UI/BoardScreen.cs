@@ -626,7 +626,7 @@ namespace PokerDefense.UI
 
             if (selected != NoSelection)
             {
-                sellLabel.text = "길게 눌러 퇴장";
+                sellLabel.text = "길게 눌러\n퇴장";
                 unitCard.Show(placement.Board[selected], MergeHintFor(selected));
                 return;
             }

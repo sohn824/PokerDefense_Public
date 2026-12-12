@@ -143,9 +143,6 @@ namespace PokerDefense.Editor
             RoundScreen roundScreen = UnityEngine.Object.FindAnyObjectByType<RoundScreen>();
             Set(roundScreen, "decision", decision);
             Set(roundScreen, "placement", UnityEngine.Object.FindAnyObjectByType<PlacementController>());
-            CombatScreen combatScreen = UnityEngine.Object.FindAnyObjectByType<CombatScreen>();
-            Set(combatScreen, "placement", UnityEngine.Object.FindAnyObjectByType<PlacementController>());
-            Set(combatScreen, "decision", decision);
             Transform previous = roundScreen.transform.Find("ExchangeOdds");
             if (previous != null) UnityEngine.Object.DestroyImmediate(previous.gameObject);
             RectTransform goalPanel = Rect("ExchangeOdds", roundScreen.transform, new Vector2(0f, 340f), new Vector2(1000f, 104f));

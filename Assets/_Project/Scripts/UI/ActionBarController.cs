@@ -118,8 +118,8 @@ namespace PokerDefense.UI
                     GuideProgress.FinishRun();
                 }
             }
-            // 유닛을 골랐으면 배치 완료 단계와 전투 중에도 퇴장 버튼을 보여 줌
-            bool combatEdit = (stage == Stage.PlaceReady || stage == Stage.Combat) && lastSelection;
+            // 유닛을 골랐으면 손패 단계·배치 완료 단계·전투 중에도 퇴장 버튼을 보여 줌 (손패 단계에서 퇴장 점수로 받은 조커를 그 손패에 쓸 수 있음)
+            bool combatEdit = (stage == Stage.Exchange || stage == Stage.PlaceReady || stage == Stage.Combat) && lastSelection;
 
             SetActive(confirmButton, stage == Stage.Exchange);
             SetActive(exchangeButton, stage == Stage.Exchange);
