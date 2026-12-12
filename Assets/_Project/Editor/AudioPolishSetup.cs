@@ -44,7 +44,7 @@ namespace PokerDefense.Editor
             0.56f, 0.5f, 0.55f, 0.5f,
             0.68f, 0.37f, 0.62f, 0.6f,
             0.42f, 0.62f, 0.62f,
-            0.55f, 0.75f, 0.32f, 0.4f, 0.45f, 0.5f
+            0.55f, 0.6f, 0.32f, 0.4f, 0.45f, 0.5f
         };
 
         [MenuItem("Tools/Poker Defense/Apply Audio Polish")]
