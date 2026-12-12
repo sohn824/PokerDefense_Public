@@ -14,7 +14,7 @@ namespace PokerDefense.Game
      *
      * 저장 - Run 상태가 바뀌었다는 이벤트가 오면 표시만 해 두고 프레임 끝(LateUpdate)에 한 번 씀
      * 앱이 백그라운드로 가거나 꺼질 때는 바로 씀
-     * 저장하지 않는 때 - 라운드 시작 전, ForceHand(치트)를 쓴 라운드, 자동 플레이 시뮬레이션
+     * 저장하지 않는 때 - 라운드 시작 전, ForceHand(치트)를 쓴 라운드, 자동 플레이 시뮬레이션 (시뮬레이션 판은 저장 파일을 지우지도 않음)
      * 지우는 때 - Run이 끝났을 때(게임 오버·마지막 웨이브 클리어), 앱 종료가 아닌데 Game 씬을 벗어날 때(메뉴의 포기)
      * 메뉴의 "저장하고 타이틀로"(SaveAndLeave)로 나갈 때는 지우지 않음
      * 에디터에서 Play를 멈추는 것은 앱 종료로 보므로 지우지 않음
@@ -72,7 +72,7 @@ namespace PokerDefense.Game
             flow.FlowChanged -= MarkDirty;
 
             // 메뉴에서 포기해 타이틀로 가면 이 Run은 다시 이을 수 없음
-            if (quitting == false && leavingWithSave == false)
+            if (quitting == false && leavingWithSave == false && IsSimulated == false)
             {
                 store.Delete();
             }
@@ -121,6 +121,12 @@ namespace PokerDefense.Game
         {
             dirty = false;
 
+            // 시뮬레이션 판은 사람이 저장해 둔 Run을 덮어쓰거나 지우지 않음
+            if (IsSimulated)
+            {
+                return;
+            }
+
             try
             {
                 if (flow.IsFinished)
@@ -144,15 +150,19 @@ namespace PokerDefense.Game
             }
         }
 
-        bool CanSave()
+        bool CanSave() => round.IsReplayable;
+
+        // 밸런스 시뮬레이터가 돌리는 판인지 (이때는 저장 파일을 건드리지 않음)
+        bool IsSimulated
         {
-#if UNITY_EDITOR
-            if (flow.IsSimulated)
+            get
             {
+#if UNITY_EDITOR
+                return flow.IsSimulated;
+#else
                 return false;
-            }
 #endif
-            return round.IsReplayable;
+            }
         }
 
         RunSaveData Capture()

@@ -105,7 +105,11 @@ namespace PokerDefense.Game
             // 전투 종료를 구독해 라운드 루프 처리, 족보 판정 결과는 Run 통계에 기록
             combat.CombatFinished += OnCombatFinished;
             round.Evaluated += OnEvaluated;
-
+#if UNITY_EDITOR
+            // 밸런스 시뮬레이터는 Game 씬을 부르기 전에 이 값을 켬
+            // 씬이 뜰 때부터 시뮬레이션 판으로 표시해 첫 프레임부터 저장 파일·안내 진행을 건드리지 않게 함
+            IsSimulated = UnityEditor.SessionState.GetBool(SimulationActiveKey, false);
+#endif
         }
 
         // 앱이 백그라운드에서 돌아온 첫 프레임처럼 큰 프레임은 maximumDeltaTime까지만 셈
@@ -241,7 +245,10 @@ namespace PokerDefense.Game
         // 이번 Run에 웨이브 스킵을 한 번이라도 썼는지 (결과 전송에서 제외하는 데 사용)
         public bool UsedDevSkip { get; private set; }
 
-        // 자동 플레이 시뮬레이션이 돌리는 Run인지 (결과 전송·플레이 기록에서 제외하는 데 사용)
+        // 밸런스 시뮬레이터가 판을 돌리는 동안 켜 두는 SessionState 키
+        public const string SimulationActiveKey = "PokerDefense.BalanceSim.Active";
+
+        // 자동 플레이 시뮬레이션이 돌리는 Run인지 (결과 전송·플레이 기록·이어하기 저장·안내 진행에서 제외하는 데 사용)
         public bool IsSimulated { get; private set; }
 
         // 이번 Run을 시뮬레이션 Run으로 표시 (개발 전용)

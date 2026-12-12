@@ -110,7 +110,13 @@ namespace PokerDefense.UI
             if (stage == Stage.Result && runCounted == false)
             {
                 runCounted = true;
-                GuideProgress.FinishRun();
+#if UNITY_EDITOR
+                // 시뮬레이션 판은 사람이 끝낸 판으로 세지 않음
+                if (flow.IsSimulated == false)
+#endif
+                {
+                    GuideProgress.FinishRun();
+                }
             }
             // 유닛을 골랐으면 배치 완료 단계와 전투 중에도 퇴장 버튼을 보여 줌
             bool combatEdit = (stage == Stage.PlaceReady || stage == Stage.Combat) && lastSelection;

@@ -30,7 +30,7 @@ namespace PokerDefense.EditorTools
     [InitializeOnLoad]
     public static class BalanceSimRunner
     {
-        const string ActiveKey = "PokerDefense.BalanceSim.Active";
+        const string ActiveKey = GameFlowController.SimulationActiveKey;
         const string StrategyKey = "PokerDefense.BalanceSim.Strategy";
         const string RunIdKey = "PokerDefense.BalanceSim.RunId";
         const string TimeScaleKey = "PokerDefense.BalanceSim.TimeScale";
