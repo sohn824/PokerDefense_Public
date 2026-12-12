@@ -423,7 +423,7 @@ namespace PokerDefense.UI
 
             exchangeButton.interactable = exchanging && picked > 0 && lockedPicked == 0;
             exchangeLabel.text = lockedPicked > 0 ? "교체\n<size=30>이미 바꾼 카드 포함</size>"
-                : picked > 0 ? $"교체\n<size=30>선택한 {picked}장 바꾸기</size>"
+                : picked > 0 ? $"교체\n<size=30>고른 {picked}장 바꾸기</size>"
                 : controller.ExchangeableCount == 0 ? "교체\n<size=30>교체할 카드 없음</size>"
                 : "교체\n<size=30>손패에서 카드 선택</size>";
             RefreshJoker(exchanging, picked);
