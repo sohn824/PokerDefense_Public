@@ -63,7 +63,7 @@ namespace PokerDefense.Game
             => round?.FindExchangeOdds(indices);
 
         // index 자리가 일반 교체로 이미 바뀌어 잠겼는지
-        public bool IsLocked(int index) => round.IsLocked(index);
+        public bool IsLocked(int index) => round != null && round.IsLocked(index);
 
         // 이번 손패에 조커를 넣었는지
         public bool HasJoker => round != null && round.HasJoker;
@@ -78,7 +78,7 @@ namespace PokerDefense.Game
         public HandResult PreviewJoker(int index) => round.PreviewJoker(index);
 
         // 아직 일반 교체할 수 있는(잠기지 않은) 자리 수
-        public int ExchangeableCount => round.ExchangeableCount;
+        public int ExchangeableCount => round == null ? 0 : round.ExchangeableCount;
 
         // 이번 라운드에 교체한 총 장수 (RunJournal 기록용)
         public int UsedExchanges => round == null ? 0 : round.UsedExchanges;

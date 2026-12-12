@@ -221,7 +221,7 @@ namespace PokerDefense.Game
             catch (Exception e)
             {
                 // Apply는 값을 모두 검사한 뒤에야 상태를 바꾸므로, 여기로 오면 아무것도 바뀌지 않은 상태임
-                Debug.LogWarning("이어하기 저장이 맞지 않아 새 Run으로 시작함: " + e.Message, this);
+                Debug.LogWarning("이어하기 저장이 맞지 않아 새 Run으로 시작함: " + e, this);
                 store.Delete();
                 return false;
             }
