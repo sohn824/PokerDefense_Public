@@ -208,6 +208,10 @@ namespace PokerDefense.UI
         [SerializeField] Button startButton;
         [SerializeField] TMP_Text startLabel;
 
+        [Tooltip("조합할 수 있는 유닛을 두고 전투를 시작하면 묻는 데 씀")]
+        [SerializeField] PlacementController placement;
+        [SerializeField] BoardDecisionScreen decision;
+
         readonly Dictionary<EnemyInstance, EnemyView> views = new Dictionary<EnemyInstance, EnemyView>();
         readonly List<EnemyInstance> gone = new List<EnemyInstance>();
 
@@ -301,7 +305,7 @@ namespace PokerDefense.UI
 
         void Awake()
         {
-            startButton.onClick.AddListener(controller.StartCombat);
+            startButton.onClick.AddListener(OnStartClicked);
             controller.CombatStarted += OnCombatStarted;
             controller.CombatFinished += OnCombatFinished;
             BuildHitPool();
@@ -312,6 +316,22 @@ namespace PokerDefense.UI
             BuildBossWarning();
             BuildLifeVignette();
             enemyBlock = new MaterialPropertyBlock();
+        }
+
+        // 지금 조합할 수 있는 유닛이 있으면 전투 시작 전에 한 번 물음
+        void OnStartClicked()
+        {
+            List<HandUnitTable.Combination> ready = placement.ReadyCombinations();
+
+            if (ready.Count == 0 || controller.CanStart == false)
+            {
+                controller.StartCombat();
+                return;
+            }
+
+            string names = string.Join(", ", ready.ConvertAll(recipe => recipe.result.DisplayName));
+            decision.Open($"지금 만들 수 있는 조합 유닛이 있습니다.\n{names}\n\n조합 표시(◆)가 붙은 유닛을 차례로 누르면 조합합니다.\n전투 중에도 조합할 수 있습니다.",
+                controller.StartCombat, "전투를 시작할까요?");
         }
 
         // 보스 등장 Warning 연출용 이미지를 만들어 둠

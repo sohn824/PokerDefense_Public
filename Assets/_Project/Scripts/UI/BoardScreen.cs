@@ -17,6 +17,7 @@ namespace PokerDefense.UI
      *
      * 슬롯 눌렀을 때 처리
      * Pending(배치 대기)이 있을 때 - 배치·합치기, 다른 유닛이 있는 칸이면 정보 보기 (빈 칸이 없을 때만 교체 확인 창)
+     * 정보를 보던 유닛의 조합 짝을 누르면 조합 확인 창 (꽉 찬 보드에서 칸을 비우는 길)
      * 고른 유닛이 없을 때 - 그 유닛 선택
      * 고른 유닛이 있을 때 - 빈 칸이면 이동, 조합 가능하면 확인 창, 같은 유닛·성급이면 머지, 그 외엔 자리 교환
      *
@@ -105,7 +106,7 @@ namespace PokerDefense.UI
             Refresh();
         }
 
-        // 준비 중의 조합 안내가 전투 시작 뒤에도 남지 않게 선택을 해제함
+        // 전투가 시작되면 고른 유닛 선택을 해제함
         void OnCombatStarted(CombatContext context)
         {
             selected = NoSelection;
@@ -208,7 +209,9 @@ namespace PokerDefense.UI
                 }
             }
 
+            // 배치 대기 중 조합하면 보던 칸이 비므로 정보 보기도 해제
             selected = NoSelection;
+            inspected = NoSelection;
             Refresh();
         }
 
@@ -247,13 +250,21 @@ namespace PokerDefense.UI
             // 배치 대기 중인 유닛이 있으면 배치 시도
             if (placement.Pending != null)
             {
+                // 정보를 보던 유닛과 조합할 수 있는 칸이면 배치보다 조합 확인 창을 먼저 엶
+                if (inspected != NoSelection && placement.CombinationFor(inspected, slot.Index) is HandUnitTable.Combination pendingRecipe)
+                {
+                    OpenCombine(inspected, slot.Index, pendingRecipe);
+                    return;
+                }
+
                 if (placement.TryPlace(slot.Index) == false)
                 {
-                    // 다른 유닛이 있는 칸이면, 빈 칸이 남았을 때는 정보만 보여주고 꽉 찼을 때만 교체 확인 창을 엶
+                    // 다른 유닛이 있는 칸이면, 빈 칸이 남았거나 조합 재료면 정보만 보여줌
+                    // 꽉 찼을 때는 재료가 아닌 칸이나 이미 보고 있는 칸을 누르면 교체 확인 창을 엶
                     UnitInstance old = placement.Board[slot.Index];
                     UnitInstance next = placement.Pending;
                     int index = slot.Index;
-                    if (old != null && HasEmptySlot())
+                    if (old != null && (HasEmptySlot() || (inspected != index && IsCombineMaterial(index))))
                     {
                         Inspect(index);
                     }
@@ -300,12 +311,7 @@ namespace PokerDefense.UI
             }
             else if (placement.CombinationFor(selected, slot.Index) is HandUnitTable.Combination recipe)
             {
-                int from = selected;
-                int to = slot.Index;
-                UnitInstance a = placement.Board[from];
-                UnitInstance b = placement.Board[to];
-                decision.Open($"{a.DisplayLabel} + {b.DisplayLabel}\n↓\n{recipe.result.DisplayName} · {(recipe.result.CombinationOnly ? "조합 전용" : "특수")}\n\n재료 유닛 두 기가 사라집니다.\n새 유닛은 누른 칸에 놓이고, 먼저 고른 칸은 비워집니다.",
-                    () => placement.TryCombineSlots(from, to, a, b));
+                OpenCombine(selected, slot.Index, recipe);
             }
             else if (placement.Board.CanMergeSlots(selected, slot.Index))
             {
@@ -345,6 +351,29 @@ namespace PokerDefense.UI
             }
 
             return false;
+        }
+
+        // index 유닛과 지금 조합할 수 있는 짝이 보드에 있는지
+        bool IsCombineMaterial(int index)
+        {
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (placement.CombinationFor(index, i) != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // from·to 두 유닛의 조합 확인 창을 엶
+        void OpenCombine(int from, int to, HandUnitTable.Combination recipe)
+        {
+            UnitInstance a = placement.Board[from];
+            UnitInstance b = placement.Board[to];
+            decision.Open($"{a.DisplayLabel} + {b.DisplayLabel}\n↓\n{recipe.result.DisplayName} · {(recipe.result.CombinationOnly ? "조합 전용" : "특수")}\n\n재료 유닛 두 기가 사라집니다.\n새 유닛은 누른 칸에 놓이고, 먼저 고른 칸은 비워집니다.",
+                () => placement.TryCombineSlots(from, to, a, b));
         }
 
         // 소환 포기 버튼 (퇴장은 길게 눌러야 해서 OnRetireHeld가 맡음)
@@ -418,12 +447,17 @@ namespace PokerDefense.UI
                 if (pending != null)
                 {
                     // 대기 유닛이 있으면 배치 가능한 슬롯을 하이라이트 (처음 몇 Run에는 빈 칸도 깜빡임)
+                    // 정보를 보던 유닛의 조합 짝은 보라로 깜빡이고, 꽉 찬 보드의 조합 재료는 누르면 먼저 고름
                     bool placeable = board.CanPlaceAt(i, pending);
-                    UnitSlotView.Pulse pulse = board[i] != null ? UnitSlotView.Pulse.Merge
+                    HandUnitTable.Combination recipe = inspected != NoSelection ? placement.CombinationFor(inspected, i) : null;
+                    UnitSlotView.Pulse pulse = recipe != null ? UnitSlotView.Pulse.Combine
+                        : board[i] != null ? UnitSlotView.Pulse.Merge
                         : learning ? UnitSlotView.Pulse.Place : UnitSlotView.Pulse.None;
-                    slots[i].SetHighlight(placeable || i == inspected, i == inspected, pulse);
+                    slots[i].SetHighlight(placeable || recipe != null || i == inspected, i == inspected, pulse);
                     slots[i].SetInteractable(true);
-                    slots[i].SetActionHint(board[i] == null ? "배치" : placeable ? "합치기" : hasEmpty ? string.Empty : "유닛 교체");
+                    slots[i].SetActionHint(recipe != null ? $"조합 · {unitCard.ShortNameOf(recipe.result)}"
+                        : board[i] == null ? "배치" : placeable ? "합치기" : hasEmpty ? string.Empty
+                        : i != inspected && IsCombineMaterial(i) ? "선택" : "유닛 교체");
                 }
                 else if (selected == NoSelection)
                 {
@@ -577,7 +611,10 @@ namespace PokerDefense.UI
 
                 if (inspected != NoSelection && placement.Board[inspected] != null)
                 {
-                    unitCard.Show(placement.Board[inspected], "배치 대기 중 · 빈 칸을 누르면 새 유닛을 놓습니다");
+                    string note = IsCombineMaterial(inspected) == false ? "배치 대기 중 · 빈 칸을 누르면 새 유닛을 놓습니다"
+                        : HasEmptySlot() ? "배치 대기 중 · 보라색으로 깜빡이는 짝을 누르면 조합합니다"
+                        : "보라색 짝을 누르면 조합하고, 이 유닛을 다시 누르면 새 유닛과 교체합니다";
+                    unitCard.Show(placement.Board[inspected], note);
                     return;
                 }
 

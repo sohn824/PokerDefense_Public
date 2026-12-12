@@ -31,7 +31,7 @@ namespace PokerDefense.Game
      * PlacementController
      *
      * 족보에 맞는 유닛을 Pending(배치 대기)으로 소환하고, 보드 조작을 실행해 결과를 이벤트로 알리는 객체
-     * 보드 조작은 모두 여기를 거침 (전투 중에도 Place이지만 이종 조합은 전투 전에만 허용함)
+     * 보드 조작은 모두 여기를 거침 (전투 중에도 Place라 합치기·이종 조합 모두 허용함)
      *
      * 1. 족보 확정 -> 그 족보의 ★1 유닛을 Pending에 둠
      * 2. Pending 처리 - 배치·머지(TryPlace), 교체(TryReplacePending), 포기(TryDiscardPending)
@@ -152,23 +152,23 @@ namespace PokerDefense.Game
             return true;
         }
 
-        // 손패 확정·대기 유닛 처리 뒤, 전투 시작 전 두 칸의 레시피를 찾음
+        // 손패 확정 뒤 두 칸의 레시피를 찾음 (배치 대기 유닛이 있거나 전투 중이어도 찾음)
         // 결과 화면 대기·Run 종료·조건 불일치는 null (일시정지·로딩은 실행할 때 검사함)
         public HandUnitTable.Combination CombinationFor(int from, int to)
         {
             if (from == to || from < 0 || from >= GridBoard.SlotCount || to < 0 || to >= GridBoard.SlotCount
-                || Pending != null || round.Phase != RoundPhase.Place || combat == null || combat.IsFighting
+                || round.Phase != RoundPhase.Place
                 || flow == null || flow.IsWaitingForBreak || flow.IsFinished) return null;
             return unitTable.FindCombination(board[from], board[to]);
         }
 
         // 지금 보드의 재료로 만들 수 있는 레시피 목록 (등록 순서, 조합 표시용)
-        // 손패 확정 뒤 전투 시작 전이 아니면 빈 목록 (대기 유닛이 있어도 보여줌)
+        // 손패 확정 뒤가 아니면 빈 목록 (대기 유닛이 있거나 전투 중이어도 보여줌)
         public List<HandUnitTable.Combination> ReadyCombinations()
         {
             List<HandUnitTable.Combination> ready = new List<HandUnitTable.Combination>();
 
-            if (round.Phase != RoundPhase.Place || combat == null || combat.IsFighting
+            if (round.Phase != RoundPhase.Place
                 || flow == null || flow.IsWaitingForBreak || flow.IsFinished)
             {
                 return ready;
