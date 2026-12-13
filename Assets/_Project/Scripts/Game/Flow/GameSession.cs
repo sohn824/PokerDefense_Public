@@ -21,6 +21,10 @@ namespace PokerDefense.Game
         // 타이틀에서 이어하기를 골랐는지 (Game 씬의 RunSaver가 한 번 읽고 지움)
         static bool continueRequested;
 
+        // 지금 Game 씬이 튜토리얼 판인지 (LoadTutorial로 켜고, 다른 씬을 열면 끔)
+        // 튜토리얼 판은 이어하기 저장·플레이 기록·결과 제출·가이드 진행을 건드리지 않음
+        public static bool IsTutorial { get; private set; }
+
         // 플레이를 시작할 때마다 static 멤버를 초기값으로 되돌림 (도메인 리로드를 꺼도 이전 플레이 값이 남지 않게)
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Reset()
@@ -29,6 +33,7 @@ namespace PokerDefense.Game
             IsLoading = false;
             Speed = 1f;
             continueRequested = false;
+            IsTutorial = false;
             SetPaused(false);
         }
 
@@ -37,6 +42,12 @@ namespace PokerDefense.Game
         {
             continueRequested = true;
             Load(GameScene);
+        }
+
+        // 튜토리얼 판으로 Game 씬을 엶
+        public static void LoadTutorial()
+        {
+            Load(GameScene, true);
         }
 
         // 이어하기 요청을 읽고 지움 (한 번만 true)
@@ -67,12 +78,18 @@ namespace PokerDefense.Game
 
         public static void Load(string scene)
         {
+            Load(scene, false);
+        }
+
+        static void Load(string scene, bool tutorial)
+        {
             if (IsLoading)
             {
                 return;
             }
 
             IsLoading = true;
+            IsTutorial = tutorial;
             Speed = 1f;
             SetPaused(false);
             SceneManager.sceneLoaded += OnLoaded;

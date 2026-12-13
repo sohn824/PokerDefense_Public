@@ -13,6 +13,10 @@ namespace PokerDefense.Game
      */
     public sealed class StageController : MonoBehaviour
     {
+        // 튜토리얼 판의 웨이브 수와 시작 라이프 (지는 일이 없게 넉넉히 줌)
+        public const int TutorialWaves = 6;
+        public const int TutorialLife = 99;
+
         [SerializeField] StageDefinition definition;
 
         // 라이프·조커 수·퇴장 점수가 바뀌면 알림 (ActionBarController·RoundScreen·RunSaver가 구독)
@@ -26,8 +30,10 @@ namespace PokerDefense.Game
          * 다른 컴포넌트가 자기 Awake에서 Stage를 읽을 수 있는데,
          * 컴포넌트 간 Awake 호출 순서는 보장되지 않음
          * 그래서 StageController.Awake에서 미리 만들지 않고 처음 접근하는 쪽에서 만들게 함
+         * 튜토리얼 판이면 본편 앞 TutorialWaves웨이브만 라이프 TutorialLife로 진행함
          */
-        public StageContext Stage => stage ?? (stage = new StageContext(definition));
+        public StageContext Stage => stage ?? (stage = new StageContext(GameSession.IsTutorial
+            ? StageDefinition.CreateTutorial(definition, TutorialWaves, TutorialLife) : definition));
 
         // Run 결과 기록 (최종 결과 화면·결과 전송이 읽음)
         public RunStats Stats { get; } = new RunStats();
@@ -42,6 +48,13 @@ namespace PokerDefense.Game
 
             Changed?.Invoke();
             return true;
+        }
+
+        // 튜토리얼 - 조커 단계에 조커가 없으면 1장 줌 (퇴장 점수 한 번 분량을 더하는 것과 같음)
+        public void GrantTutorialJoker()
+        {
+            Stage.AddRetirePoints(StageContext.RetirePointsPerJoker);
+            Changed?.Invoke();
         }
 
         // 퇴장한 유닛만큼 퇴장 점수를 더함 (호출부는 PlacementController)

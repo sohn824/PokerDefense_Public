@@ -69,6 +69,9 @@ namespace PokerDefense.Game
 
         public GridBoard Board => board;
 
+        // 족보 -> 유닛 표와 조합 레시피 (튜토리얼이 선물 유닛을 찾을 때 씀)
+        public HandUnitTable UnitTable => unitTable;
+
         // 배치를 기다리는 소환 유닛 (없으면 null)
         public UnitInstance Pending { get; private set; }
 
@@ -220,6 +223,18 @@ namespace PokerDefense.Game
             if (!board.TryCombine(from, to, expectedFrom, expectedTo, recipe)) return false;
             stage.Stats.RecordCombination(board[to], unitTable);
             Placed?.Invoke(to, PlacementResult.Combined);
+            return true;
+        }
+
+        // 튜토리얼 선물 - 빈 칸 index에 unit을 놓음 (소환 수에는 세지 않음, 빈 칸이 아니면 false)
+        public bool PlaceGift(int index, UnitInstance unit)
+        {
+            if (unit == null || board[index] != null || board.TryPlace(index, unit) != PlacementResult.Placed)
+            {
+                return false;
+            }
+
+            Placed?.Invoke(index, PlacementResult.Placed);
             return true;
         }
 

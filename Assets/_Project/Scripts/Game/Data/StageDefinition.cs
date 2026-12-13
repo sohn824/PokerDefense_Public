@@ -31,5 +31,28 @@ namespace PokerDefense.Game
         public int DangerLife => dangerLife;
         public IReadOnlyList<WaveDefinition> Waves => waves;
         public int MainWaves => mainWaves > 0 && mainWaves < waves.Length ? mainWaves : waves.Length;
+
+        // 튜토리얼 판의 정의 - source의 앞 waveCount웨이브만 쓰고 라이프는 life로 시작함 (에셋으로 저장하지 않음)
+        public static StageDefinition CreateTutorial(StageDefinition source, int waveCount, int life)
+        {
+            if (source == null)
+            {
+                throw new System.ArgumentNullException(nameof(source));
+            }
+
+            if (waveCount < 1 || waveCount > source.waves.Length)
+            {
+                throw new System.ArgumentOutOfRangeException(nameof(waveCount), $"웨이브 수는 1~{source.waves.Length}이어야 함: {waveCount}");
+            }
+
+            StageDefinition tutorial = CreateInstance<StageDefinition>();
+            tutorial.name = source.name + "_Tutorial";
+            tutorial.startingLife = life;
+            tutorial.dangerLife = source.dangerLife;
+            tutorial.waves = new WaveDefinition[waveCount];
+            System.Array.Copy(source.waves, tutorial.waves, waveCount);
+            tutorial.mainWaves = 0;
+            return tutorial;
+        }
     }
 }

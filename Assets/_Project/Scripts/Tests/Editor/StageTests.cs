@@ -328,5 +328,27 @@ namespace PokerDefense.Tests
             Assert.AreEqual(3, board[4].Star);
             Assert.AreEqual(3, board[5].Star, "옆 칸에 같은 ★3이 있어도 빈 칸 배치는 합치지 않는다");
         }
+
+        // ---------- 튜토리얼 ----------
+
+        [Test]
+        public void 튜토리얼_정의는_앞_웨이브만_쓰고_라이프를_바꾸며_원본은_그대로다()
+        {
+            var source = MakeStage(15, 3, MakeWave(1, 0), MakeWave(2, 0), MakeWave(3, 1));
+            var tutorial = StageDefinition.CreateTutorial(source, 2, 99);
+            try
+            {
+                Assert.AreEqual(99, tutorial.StartingLife);
+                Assert.AreEqual(2, tutorial.Waves.Count);
+                Assert.AreEqual(2, tutorial.MainWaves);
+                Assert.AreSame(source.Waves[1], tutorial.Waves[1]);
+                Assert.AreEqual(15, source.StartingLife);
+                Assert.AreEqual(3, source.Waves.Count);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(tutorial);
+            }
+        }
     }
 }

@@ -29,6 +29,8 @@ namespace PokerDefense.Game
         HandOddsWorker oddsWorker;
         // 손패 버전 (손패나 덱이 바뀔 때마다 InvalidateOdds에서 1 증가, 확률 요청이 어느 손패 기준인지 구분용)
         int handVersion;
+        // 다음 라운드 덱 맨 위에 올릴 카드 (튜토리얼이 정함, 없으면 null)
+        IReadOnlyList<Card> nextTop;
 
         // 손패가 바뀌었을 때 발생하는 이벤트 (새 라운드·일반 교체·강제 손패)
         public event Action<IReadOnlyList<Card>> HandChanged;
@@ -138,13 +140,21 @@ namespace PokerDefense.Game
             oddsWorker?.Cancel();
         }
 
+        // 다음 StartRound 한 번만 덱 맨 위에 top 카드를 순서대로 둠 (처음 5장이 손패, 그다음이 교체로 나옴)
+        // 호출부는 튜토리얼 (TutorialDirector)
+        public void SetNextDeckTop(IReadOnlyList<Card> top)
+        {
+            nextTop = top;
+        }
+
         // 새 라운드가 시작될 때 호출 (호출부는 GameFlowController)
         // 새 시드로 덱을 셔플하고 5장 뽑아 바로 Exchange 단계로 넘김
         public void StartRound()
         {
             InvalidateOdds();
             LastSeed = seedSource.Next();
-            round = new RoundContext(LastSeed);
+            round = nextTop == null ? new RoundContext(LastSeed) : new RoundContext(LastSeed, nextTop);
+            nextTop = null;
             round.Draw();
 
             PhaseChanged?.Invoke(round.Phase);

@@ -22,6 +22,28 @@ namespace PokerDefense.Poker
             Shuffle(new Random(seed));
         }
 
+        // seed로 섞은 뒤 top 카드를 순서대로 맨 위로 올림 (튜토리얼의 정해진 손패·교체 카드)
+        // top에 같은 카드가 두 번 있거나 조커가 있으면 예외
+        public Deck(int seed, IReadOnlyList<Card> top) : this(seed)
+        {
+            if (top == null)
+            {
+                throw new ArgumentNullException(nameof(top));
+            }
+
+            for (int i = 0; i < top.Count; i++)
+            {
+                int index = cards.IndexOf(top[i]);
+                if (index < i)
+                {
+                    throw new ArgumentException($"덱에 없거나 중복된 카드: {top[i]}", nameof(top));
+                }
+
+                cards.RemoveAt(index);
+                cards.Insert(i, top[i]);
+            }
+        }
+
         // 52장 카드 목록을 새로 만들어 돌려줌 (excluded로 넘긴 카드는 빼고, 셔플은 안 함)
         // 기본적으로 덱 생성에 쓰고, 밖에서는 교체 확률 계산에 넘길 남은 카드 목록을 만들 때 사용
         // (RoundContext·HandOddsBenchmark)

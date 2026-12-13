@@ -123,6 +123,9 @@ namespace PokerDefense.Game
         // 이번 Run에서 오래된 기록을 정리했는지
         bool pruned;
 
+        // 튜토리얼 판인지 (씬이 열릴 때 읽어 둠, 튜토리얼에서 타이틀로 갈 때 GameSession 값이 먼저 바뀌므로)
+        bool tutorial;
+
         // 폴더에 남길 기록 수
         const int KeptJournals = 100;
 
@@ -139,6 +142,7 @@ namespace PokerDefense.Game
 
         void Awake()
         {
+            tutorial = GameSession.IsTutorial;
             journal = new Journal
             {
                 startedUtc = DateTime.UtcNow.ToString("O"),
@@ -321,7 +325,8 @@ namespace PokerDefense.Game
         // 기록을 JSON 파일로 씀 (기록이 없으면 건너뜀, 저장 실패는 경고만 남김)
         void Save()
         {
-            if (journal == null || journal.entries.Count == 0)
+            // 튜토리얼 판은 사람 플레이 기록과 섞이지 않게 저장하지 않음
+            if (journal == null || journal.entries.Count == 0 || tutorial)
             {
                 return;
             }

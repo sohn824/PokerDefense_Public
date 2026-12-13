@@ -115,7 +115,11 @@ namespace PokerDefense.UI
                 if (flow.IsSimulated == false)
 #endif
                 {
-                    GuideProgress.FinishRun();
+                    // 튜토리얼 판도 세지 않음
+                    if (GameSession.IsTutorial == false)
+                    {
+                        GuideProgress.FinishRun();
+                    }
                 }
             }
             // 유닛을 골랐으면 손패 단계·배치 완료 단계·전투 중에도 퇴장 버튼을 보여 줌 (손패 단계에서 퇴장 점수로 받은 조커를 그 손패에 쓸 수 있음)
@@ -125,8 +129,10 @@ namespace PokerDefense.UI
             SetActive(exchangeButton, stage == Stage.Exchange);
             SetActive(startCombatButton, stage == Stage.PlaceReady);
             // 처음 몇 Run에는 배치를 마치면 전투 시작 버튼을 깜빡임 (라운드 결과 화면이 덮고 있으면 끔)
+            // 튜토리얼에서는 누를 버튼을 튜토리얼이 정하므로 깜빡이지 않음
             GuidePulse.Set(startCombatButton.transform, stage == Stage.PlaceReady && lastSelection == false
-                                                        && flow.IsWaitingForBreak == false && GuideProgress.IsLearning);
+                                                        && flow.IsWaitingForBreak == false && GuideProgress.IsLearning
+                                                        && GameSession.IsTutorial == false);
             // 소환 포기·퇴장 버튼은 Pending이 있거나 유닛을 골랐을 때 보여 줌
             SetActive(sellButton, placement.Pending != null || combatEdit);
             SetActive(jokerButton, stage == Stage.Exchange && (this.stage.Stage.Jokers > 0 || round.HasJoker));

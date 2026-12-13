@@ -104,7 +104,8 @@ namespace PokerDefense.UI
             abandonButton.onClick.AddListener(() => GameSession.Load(GameSession.TitleScene));
             if (saveTitleButton != null)
             {
-                saveTitleButton.gameObject.SetActive(saver != null);
+                // 튜토리얼 판은 저장하지 않으므로 숨김
+                saveTitleButton.gameObject.SetActive(saver != null && GameSession.IsTutorial == false);
                 if (saver != null)
                 {
                     saveTitleButton.onClick.AddListener(saver.SaveAndLeave);

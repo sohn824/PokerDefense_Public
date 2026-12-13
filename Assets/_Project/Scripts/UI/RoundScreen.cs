@@ -98,6 +98,12 @@ namespace PokerDefense.UI
         // 족보 이름 글자의 원래 색 (족보 상승 때 잠깐 바꿨다가 되돌림)
         Color categoryColor;
 
+        // 튜토리얼이 누를 곳을 가리키고 그 밖의 입력을 막을 때 씀
+        public IReadOnlyList<CardView> Cards => cardViews;
+        public Button ExchangeButton => exchangeButton;
+        public Button ConfirmButton => confirmButton;
+        public Button JokerButton => jokerButton;
+
         void Awake()
         {
             categoryColor = categoryLabel.color;
@@ -462,7 +468,8 @@ namespace PokerDefense.UI
         // 교체·확정은 처음 몇 Run에만, 조커는 스트레이트 이상이 되거나 교체를 다 쓴 뒤 족보가 오를 때 항상
         void RefreshPulses(bool exchanging, int picked)
         {
-            bool learning = exchanging && GuideProgress.IsLearning;
+            // 튜토리얼에서는 누를 버튼을 튜토리얼이 정하므로 교체·확정·조커를 깜빡이지 않음
+            bool learning = exchanging && GuideProgress.IsLearning && GameSession.IsTutorial == false;
             // 조커를 넣을 자리를 골랐으면 교체 대신 조커만 깜빡임
             bool jokerPicked = picked == 1 && jokerSlots.Contains(SelectedIndices()[0]);
             GuidePulse.Set(exchangeButton, learning && exchangeButton.interactable && jokerPicked == false);
@@ -470,7 +477,7 @@ namespace PokerDefense.UI
             // 스트레이트 이상이 되면 교체가 남아 있어도 깜빡임
             bool jokerHint = exchanging && (jokerSlots.Count > 0 || (controller.ExchangeableCount == 0 && JokerRaisesHand()));
             GuidePulse.Set(confirmButton, learning && picked == 0 && controller.ExchangeableCount == 0 && jokerHint == false);
-            GuidePulse.Set(jokerButton, jokerHint);
+            GuidePulse.Set(jokerButton, jokerHint && GameSession.IsTutorial == false);
         }
 
         // 조커를 넣어 스트레이트 이상(지금보다 희귀한 족보)이 되는 자리를 찾음
@@ -624,11 +631,12 @@ namespace PokerDefense.UI
 
         // 손패 확정 버튼 - 한 번도 교체하지 않았고 족보가 트리플 이하면 확정 전에 한 번 물음
         // 낮은 족보는 남길 카드를 두고 바꿔도 족보가 내려가지 않아, 교체 없이 확정하면 거의 늘 손해임
+        // 튜토리얼은 일부러 교체 없이 확정하는 단계가 있어 묻지 않음
         void OnConfirm()
         {
             HandCategory category = controller.PreviewHand().Category;
             if (controller.UsedExchanges > 0 || controller.ExchangeableCount == 0 || controller.HasJoker
-                || category > HandCategory.ThreeOfAKind)
+                || category > HandCategory.ThreeOfAKind || GameSession.IsTutorial)
             {
                 controller.ConfirmHand();
                 return;

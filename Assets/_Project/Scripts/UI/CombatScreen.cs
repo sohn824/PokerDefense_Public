@@ -208,6 +208,9 @@ namespace PokerDefense.UI
         [SerializeField] Button startButton;
         [SerializeField] TMP_Text startLabel;
 
+        // 튜토리얼이 전투 시작 버튼을 가리킬 때 씀
+        public Button StartButton => startButton;
+
         readonly Dictionary<EnemyInstance, EnemyView> views = new Dictionary<EnemyInstance, EnemyView>();
         readonly List<EnemyInstance> gone = new List<EnemyInstance>();
 
