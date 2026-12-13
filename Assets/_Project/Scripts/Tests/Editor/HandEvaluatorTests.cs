@@ -8,13 +8,14 @@ namespace PokerDefense.Tests
     /**
      * HandEvaluatorTests
      *
-     * HandEvaluator가 13개 족보를 바르게 판정하고, 족보를 만든 카드(KeyCards)를 정해진 순서로 고르는지 검사하는 클래스
+     * HandEvaluator가 14개 족보를 바르게 판정하고, 족보를 만든 카드(KeyCards)를 정해진 순서로 고르는지 검사하는 클래스
      */
     public class HandEvaluatorTests
     {
-        // 13개 족보 각각의 대표 핸드
+        // 14개 족보 각각의 대표 핸드
         static readonly (string notation, HandCategory expected)[] Representatives =
         {
+            ("As Ah Ac Ad Jk", HandCategory.FiveOfAKind),
             ("As Ks Qs Js Ts", HandCategory.RoyalStraightFlush),
             ("As 2s 3s 4s 5s", HandCategory.BackStraightFlush),
             ("9s Ts Js Qs Ks", HandCategory.StraightFlush),

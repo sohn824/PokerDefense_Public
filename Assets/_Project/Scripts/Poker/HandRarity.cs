@@ -35,9 +35,10 @@ namespace PokerDefense.Poker
             HandCategory.StraightFlush,
             HandCategory.BackStraightFlush,
             HandCategory.RoyalStraightFlush,
+            HandCategory.FiveOfAKind,
         };
 
-        // 족보의 희귀도 등수 (표에서의 위치 0~12, 희귀할수록 큼)
+        // 족보의 희귀도 등수 (표에서의 위치 0~13, 희귀할수록 큼)
         public static int RankOf(HandCategory category)
         {
             for (int i = 0; i < CommonFirst.Length; i++)

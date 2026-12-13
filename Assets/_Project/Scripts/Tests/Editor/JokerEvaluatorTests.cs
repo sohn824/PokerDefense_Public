@@ -30,10 +30,16 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 포카드에_조커를_더해도_같은_카드는_만들지_않는다()
+        public void 포카드와_조커는_순서와_무관하게_파이브_카드()
         {
-            // 에이스 네 장이 모두 있으므로 조커는 다른 숫자가 되어 포카드로 남음
-            Assert.AreEqual(HandCategory.FourOfAKind, CategoryOf("As Ah Ad Ac Jk"));
+            foreach (var notation in new[] { "As Ah Ad Ac Jk", "Jk As Ah Ad Ac", "2s 2h Jk 2d 2c" })
+            {
+                var hand = Hand.Of(notation);
+                var result = HandEvaluator.Evaluate(hand);
+                Assert.AreEqual(HandCategory.FiveOfAKind, result.Category);
+                Assert.AreEqual(result.Category, HandEvaluator.CategoryOf(hand));
+                CollectionAssert.AreEquivalent(hand, result.KeyCards);
+            }
         }
 
         [Test]
@@ -68,6 +74,14 @@ namespace PokerDefense.Tests
                 Assert.AreEqual(HandEvaluator.Evaluate(hand).Category, HandEvaluator.CategoryOf(hand),
                     string.Join(" ", hand));
             }
+        }
+
+        [Test]
+        public void 조커를_유지한_교체로_파이브_카드가_나올_수_있다()
+        {
+            var odds = HandOdds.Find(Hand.Of("As Ah Ad 5c Jk"), Hand.Of("Ac 2h"), new[] { 3 });
+            Assert.AreEqual(1, odds.Single(o => o.Category == HandCategory.FiveOfAKind).Count);
+            Assert.AreEqual(1, odds.Single(o => o.Category == HandCategory.FourOfAKind).Count);
         }
 
         [Test]

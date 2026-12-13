@@ -170,9 +170,27 @@ namespace PokerDefense.UI
                 ? "족보마다 소환되는 유닛 · 수치는 ★1 기준"
                 : "두 기를 합쳐 만드는 유닛 · 보드에 있는 재료는 초록색으로 표시";
 
-            SaveBaseLayout();
+
             var recipes = units == null || hands ? null : units.CombinationsByRarity();
             int count = units == null ? 0 : hands ? units.Entries.Count : recipes.Count;
+            if (count > rows.Length)
+            {
+                int start = rows.Length;
+                System.Array.Resize(ref rows, count);
+                System.Array.Resize(ref portraits, count);
+                System.Array.Resize(ref titles, count);
+                System.Array.Resize(ref details, count);
+                for (int i = start; i < count; i++)
+                {
+                    var row = Instantiate(rows[0], rows[0].transform.parent);
+                    rows[i] = row;
+                    portraits[i] = row.transform.Find("PortraitFrame/Portrait").GetComponent<RawImage>();
+                    titles[i] = row.transform.Find("Title").GetComponent<TMP_Text>();
+                    details[i] = row.transform.Find("Detail").GetComponent<TMP_Text>();
+                }
+                baseRowSizes = null;
+            }
+            SaveBaseLayout();
             float top = 0f;
 
             for (int i = 0; i < rows.Length; i++)
@@ -364,6 +382,8 @@ namespace PokerDefense.UI
 
         static string StatsText(UnitDefinition unit)
         {
+            if (unit.Pattern == AttackPattern.RoyalSalvo)
+                return $"{AttackPatternNames.Of(unit.Pattern)} · {unit.AttackPower:0.#} × 5발 분배 · 초당 {unit.AttacksPerSecond:0.#}세트 · 사거리 {unit.Range:0.#}";
             return $"{AttackPatternNames.Of(unit.Pattern)} · 공격력 {unit.AttackPower:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · 사거리 {unit.Range:0.#}";
         }
 

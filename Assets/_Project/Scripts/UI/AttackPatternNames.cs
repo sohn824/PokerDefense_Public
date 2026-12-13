@@ -11,6 +11,7 @@ namespace PokerDefense.UI
     {
         public static string Of(AttackPattern pattern) => pattern switch
         {
+            AttackPattern.RoyalSalvo => "5연격",
             AttackPattern.Rapid => "연사",
             AttackPattern.Heavy => "강타",
             AttackPattern.Multi => "다중",

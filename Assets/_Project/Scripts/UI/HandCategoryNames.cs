@@ -26,6 +26,7 @@ namespace PokerDefense.UI
             HandCategory.Mountain => "마운틴",
             HandCategory.BackStraightFlush => "백스트레이트 플러시",
             HandCategory.RoyalStraightFlush => "로열 스트레이트 플러시",
+            HandCategory.FiveOfAKind => "파이브 카드",
             _ => category.ToString(),
         };
 
@@ -45,6 +46,7 @@ namespace PokerDefense.UI
             HandCategory.Mountain => "A-K-Q-J-10",
             HandCategory.BackStraightFlush => "같은 무늬로 A-2-3-4-5",
             HandCategory.RoyalStraightFlush => "같은 무늬로 A-K-Q-J-10",
+            HandCategory.FiveOfAKind => "같은 숫자 4장 + 조커",
             _ => string.Empty,
         };
 

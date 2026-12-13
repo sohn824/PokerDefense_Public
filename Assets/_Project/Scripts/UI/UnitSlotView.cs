@@ -335,9 +335,65 @@ namespace PokerDefense.UI
             actionHint.gameObject.SetActive(show);
         }
 
+        // 카드는 바깥쪽부터 소모하고 가운데 조커를 마지막에 남긴다.
+        SpriteRenderer[] salvoCards;
+        static readonly int[] CardPositions = { -2, 2, -1, 1, 0 };
+
+        void PrepareSalvoCards(UnitDefinition definition)
+        {
+            if (salvoCards != null || definition.SalvoCard == null) return;
+            salvoCards = new SpriteRenderer[CombatContext.SalvoSize];
+            for (int i = 0; i < salvoCards.Length; i++)
+            {
+                int x = CardPositions[i];
+                var card = new GameObject("SalvoCard").AddComponent<SpriteRenderer>();
+                salvoCards[i] = card;
+                card.transform.SetParent(transform, false);
+                card.transform.localPosition = new Vector3(0.232f + x * 0.078f, 0.38f - x * 0.027f - x * x * 0.009f, 0);
+                card.transform.localRotation = Quaternion.Euler(0, 0, -25f - x * 12f);
+                card.sprite = definition.SalvoCard;
+                card.sortingLayerID = art.sortingLayerID;
+                card.sortingOrder = 4;
+                var icon = new GameObject("Suit").AddComponent<SpriteRenderer>();
+                icon.transform.SetParent(card.transform, false);
+                icon.sortingLayerID = art.sortingLayerID;
+                icon.sortingOrder = 5;
+                icon.sprite = definition.SalvoIcon(i);
+                if (icon.sprite != null)
+                    icon.transform.localScale = Vector3.one * (card.sprite.bounds.size.y * 0.53f / icon.sprite.bounds.size.y);
+                icon.color = x == 0 ? new Color(1f, 0.1f, 0.1f) : new Color(0.55f, 0.25f, 0.05f);
+            }
+        }
+
+        void UpdateSalvoCards(int shots, float age)
+        {
+            if (salvoCards == null) return;
+            int fired = shots == 0 ? 0 : (shots - 1) % CombatContext.SalvoSize + 1;
+            for (int i = 0; i < salvoCards.Length; i++)
+            {
+                var card = salvoCards[i];
+                float flash = i == fired - 1 ? Mathf.Clamp01(1f - age / 0.085f) : 0f;
+                bool visible = i >= fired || flash > 0;
+                if (card.gameObject.activeSelf != visible) card.gameObject.SetActive(visible);
+                if (!visible) continue;
+                card.color = Color.Lerp(new Color(1f, 0.76f, 0.27f), Color.white, flash);
+                card.transform.localScale = Vector3.one * ((0.098f + 0.04f * flash) / card.sprite.bounds.size.y);
+            }
+        }
+
         public void Show(UnitInstance unit)
         {
             current = unit;
+            bool empress = unit != null && unit.Definition.Pattern == AttackPattern.RoyalSalvo;
+            // 중앙의 왕관과 겹치지 않도록 엠프레스의 등급 별을 왼쪽으로 옮긴다.
+            starLabel.transform.localPosition = new Vector3(empress ? -0.27f : 0f, StarTopY, 0f);
+            if (empress)
+            {
+                PrepareSalvoCards(unit.Definition);
+                UpdateSalvoCards(0, -1);
+            }
+            else if (salvoCards != null)
+                foreach (var card in salvoCards) card.gameObject.SetActive(false);
 
             if (unit == null)
             {
@@ -385,6 +441,8 @@ namespace PokerDefense.UI
                 return;
             }
 
+            if (current.Definition.Pattern == AttackPattern.RoyalSalvo)
+                UpdateSalvoCards(shotCount, secondsSinceShot);
             art.sprite = current.Definition.ArtFor(direction);
             FitArtToCell();
 

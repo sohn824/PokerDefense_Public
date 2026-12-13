@@ -12,8 +12,8 @@ namespace PokerDefense.Editor
 {
     public static partial class GameLoopSetup
     {
-        // 족보표 줄 수 (족보 13개)와 한 줄 높이
-        const int HandGuideRows = 13;
+        // 족보표 줄 수 (족보 14개)와 한 줄 높이
+        const int HandGuideRows = 14;
         const float HandGuideRowHeight = 150f;
 
         // 족보표 창과 열기 버튼, 위협 미리보기의 적 아이콘만 다시 설치하는 메뉴

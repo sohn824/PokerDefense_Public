@@ -5,7 +5,7 @@ namespace PokerDefense.Game
     /**
      * AttackPattern
      *
-     * 족보 유닛과 조합 전용 유닛이 나눠 쓰는 공격 방식 6종 (CombatContext.Fire가 AttackPattern에 따라 때릴 적을 고름)
+     * 족보 유닛과 조합 전용 유닛이 나눠 쓰는 공격 방식 7종 (CombatContext.Fire가 AttackPattern에 따라 때릴 적을 고름)
      */
     public enum AttackPattern
     {
@@ -26,6 +26,7 @@ namespace PokerDefense.Game
 
         // 부채꼴 산탄 - 각 탄은 가장 가까운 적에게만 명중
         Shotgun,
+        RoyalSalvo,
     }
 
     /**
@@ -72,7 +73,7 @@ namespace PokerDefense.Game
      *
      * 유닛 종류 하나의 데이터를 담는 ScriptableObject (에셋 파일 하나 = 유닛 종류 하나)
      * 담는 값 - 기본 스탯, 성급 배수, 조합 전용·특수 여부, 공격 패턴, 아트, 연출
-     * HandUnitTable에서 족보 13종의 유닛과 별도 조합 결과 유닛을 연결함
+     * HandUnitTable에서 족보 14종의 유닛과 별도 조합 결과 유닛을 연결함
      * 보드 위 유닛 1기는 UnitInstance가 이 에셋과 성급을 묶어 표현
      */
     [CreateAssetMenu(menuName = "PokerDefense/Unit Definition", fileName = "Unit_")]
@@ -130,6 +131,11 @@ namespace PokerDefense.Game
         [SerializeField] Sprite artUp;
         [SerializeField] Sprite artLeft;
         [SerializeField] Sprite artRight;
+        [SerializeField] Sprite salvoCard;
+        public Sprite SalvoCard => salvoCard;
+        [SerializeField] Sprite[] salvoIcons;
+        public Sprite SalvoIcon(int index) => salvoIcons != null && index >= 0 && index < salvoIcons.Length
+            ? salvoIcons[index] : null;
 
         [Header("총구 화염 위치 (슬롯 로컬 좌표, 방향마다 총구를 전부 적음)")]
         [Tooltip("오른쪽을 볼 때의 총구 오프셋 배열\n왼쪽 전용 배열이 없으면 이 배열의 x를 뒤집어서 사용")]

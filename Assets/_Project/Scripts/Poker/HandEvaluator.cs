@@ -21,7 +21,7 @@ namespace PokerDefense.Poker
      * 예) A·K·5·3·3 -> 14·13·5·3번 비트가 켜짐 (3이 두 장이어도 비트는 하나)
      *
      * 조커(Card.Joker)가 있으면 조커 자리에 다른 카드를 넣어 보고 HandRarity로 가장 희귀한 족보를 고름
-     * 손패의 다른 카드와 같은 카드는 넣지 않으므로 파이브 카드 같은 새 족보는 생기지 않음
+     * 같은 숫자 네 장과 조커는 파이브 카드로 먼저 판정하고, 나머지는 중복 카드 없이 대체함
      * 조커는 손패에 한 장까지 (RoundContext가 보장함)
      */
     public static class HandEvaluator
@@ -278,6 +278,12 @@ namespace PokerDefense.Poker
                 }
             }
 
+            if (groupSize == 4)
+            {
+                best = HandCategory.FiveOfAKind;
+                return Card.Joker;
+            }
+
             best = HandCategory.HighCard;
             int bestRarity = -1;
             Card bestCard = default;
@@ -374,7 +380,9 @@ namespace PokerDefense.Poker
         // 가장 희귀한 족보를 만드는 카드로 바꿔 판정하고, KeyCards에서 그 카드를 조커로 되돌림
         static HandResult EvaluateWithJoker(IReadOnlyList<Card> hand, int joker)
         {
-            Card substitute = BestSubstitute(hand, joker, out _);
+            Card substitute = BestSubstitute(hand, joker, out HandCategory best);
+            if (best == HandCategory.FiveOfAKind)
+                return new HandResult(best, hand.ToArray());
             Card[] filled = hand.ToArray();
             filled[joker] = substitute;
             HandResult result = Evaluate(filled);

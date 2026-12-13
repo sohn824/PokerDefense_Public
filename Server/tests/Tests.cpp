@@ -230,6 +230,8 @@ TEST(규칙에_맞지_않는_값은_거부한다)
 
     record = SampleRecord();
     record.bestHand = 13;
+    CHECK(Validate(record) == RejectReason::None);
+    record.bestHand = 14;
     CHECK(Validate(record) == RejectReason::OutOfRange);
 }
 

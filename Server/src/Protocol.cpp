@@ -15,7 +15,7 @@ namespace rank
         constexpr const char* HandLoopRuleset = "hand-loop-v5";
         constexpr uint16_t HandLoopTotalWaves = 50;
         constexpr uint16_t HandLoopStartingLife = 20;
-        constexpr uint8_t HandLoopLastHand = 12;  // 가장 높은 족보 (RoyalStraightFlush)
+        constexpr uint8_t HandLoopLastHand = 13;  // FiveOfAKind
 
         // ReadHeader - 본문 앞 두 바이트(버전, 종류)가 기대한 메시지인지 확인
         bool ReadHeader(ByteReader& reader, MessageType expected)

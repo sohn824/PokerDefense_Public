@@ -27,5 +27,6 @@ namespace PokerDefense.Poker
         Mountain,           // A-K-Q-J-10
         BackStraightFlush,  // A-2-3-4-5 동일 무늬
         RoyalStraightFlush, // A-K-Q-J-10 동일 무늬
+        FiveOfAKind, // 같은 숫자 네 장과 조커
     }
 }

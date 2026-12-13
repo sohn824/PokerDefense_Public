@@ -6,8 +6,8 @@ namespace PokerDefense.EditorTools
     /**
      * HandCheatTable
      *
-     * 족보 13개를 각각 만드는 카드 5장을 모아 둔 클래스 (개발 전용)
-     * 표가 틀리면 다른 유닛이 소환되므로 HandCheatTableTests로 13개 전부를 검사함
+     * 족보 14개를 각각 만드는 카드 5장을 모아 둔 클래스 (개발 전용)
+     * 표가 틀리면 다른 유닛이 소환되므로 HandCheatTableTests로 14개 전부를 검사함
      */
     public static class HandCheatTable
     {
@@ -28,6 +28,7 @@ namespace PokerDefense.EditorTools
             HandCategory.StraightFlush,
             HandCategory.BackStraightFlush,
             HandCategory.RoyalStraightFlush,
+            HandCategory.FiveOfAKind,
         };
 
         static readonly Dictionary<HandCategory, Card[]> Hands = new Dictionary<HandCategory, Card[]>
@@ -68,6 +69,11 @@ namespace PokerDefense.EditorTools
             {
                 C(Rank.Two, Suit.Spade), C(Rank.Two, Suit.Heart), C(Rank.Two, Suit.Diamond),
                 C(Rank.Six, Suit.Club), C(Rank.Six, Suit.Spade),
+            },
+            [HandCategory.FiveOfAKind] = new[]
+            {
+                C(Rank.Two, Suit.Spade), C(Rank.Two, Suit.Heart), C(Rank.Two, Suit.Diamond),
+                C(Rank.Two, Suit.Club), Card.Joker,
             },
             [HandCategory.FourOfAKind] = new[]
             {

@@ -644,6 +644,15 @@ namespace PokerDefense.UI
                         hitDelay = ShotEffects.GoldHitDelay;
                         shotEffects.SpawnGlint(recent[i].Position, hitDelay);
                     }
+                    bool salvo = recent[i].SalvoRound > 0;
+                    if (salvo)
+                    {
+                        var hit = recent[i];
+                        hitDelay = ShotEffects.GoldHitDelay;
+                        shotEffects.SpawnGoldShot(hit.Source, hit.Origin, hit.Direction, hit.Position);
+                        shotEffects.SpawnGlint(hit.Position, hitDelay, hit.Source.SalvoIcon(hit.SalvoRound - 1),
+                            hit.SalvoRound == CombatContext.SalvoSize);
+                    }
                     bool sovereign = recent[i].Source != null && recent[i].Source.Id == SovereignId;
                     if (sovereign)
                     {
@@ -666,7 +675,7 @@ namespace PokerDefense.UI
 
                     // 범위 공격은 맞은 적마다가 아니라 한 발에 한 번 착탄 지점으로 Tracer를 그림 (SpawnSplash)
                     // 템페스트는 Tracer 대신 연쇄 번개를, 소버린·올인은 전용 탄을 그림
-                    if (tempest == false && sovereign == false && allIn == false && recent[i].Source != null && recent[i].Source.Pattern != AttackPattern.Splash
+                    if (!salvo && tempest == false && sovereign == false && allIn == false && recent[i].Source != null && recent[i].Source.Pattern != AttackPattern.Splash
                         && recent[i].Source.Pattern != AttackPattern.Shotgun)
                     {
                         shotEffects.SpawnTracer(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Position);

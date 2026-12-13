@@ -56,6 +56,7 @@ namespace PokerDefense.Game
          */
         public struct HitEvent
         {
+            public int SalvoRound;
             // 맞은 적의 위치
             public Vector2 Position;
             public float Time;
@@ -396,6 +397,45 @@ namespace PokerDefense.Game
             }
         }
 
+        public const int SalvoSize = 5;
+        sealed class Salvo
+        {
+            public readonly List<EnemyInstance> Targets = new List<EnemyInstance>(SalvoSize);
+            public int Fired;
+            public int Cursor;
+        }
+
+        readonly Dictionary<UnitInstance, Salvo> salvos = new Dictionary<UnitInstance, Salvo>();
+
+        // 먼저 가장 멀리 진행한 다섯 기를 고르고, 사망하거나 이탈한 적은 다음 발부터 제외한다.
+        EnemyInstance NextSalvoTarget(Vector2 origin, UnitInstance unit, Salvo salvo)
+        {
+            if (salvo.Fired == 0)
+            {
+                salvo.Targets.Clear();
+                salvo.Cursor = 0;
+                while (salvo.Targets.Count < SalvoSize)
+                {
+                    var next = FindTarget(origin, unit, salvo.Targets);
+                    if (next == null) break;
+                    salvo.Targets.Add(next);
+                }
+            }
+
+            while (salvo.Targets.Count != 0)
+            {
+                salvo.Cursor %= salvo.Targets.Count;
+                var next = salvo.Targets[salvo.Cursor];
+                if (next.IsAlive && Vector2.Distance(origin, next.Position) <= unit.Range)
+                {
+                    salvo.Cursor++;
+                    return next;
+                }
+                salvo.Targets.RemoveAt(salvo.Cursor);
+            }
+            return FindTarget(origin, unit);
+        }
+
         // 보드 15칸을 돌며 쿨타임이 끝난 유닛마다 한 발씩 쏨 (한 Tick에 유닛당 최대 한 발)
         // 1. 쿨타임을 deltaTime만큼 줄임 (처음 보는 유닛은 0에서 시작해 바로 쏨)
         // 2. 사거리에서 타겟을 찾음 (없으면 쿨타임을 0으로 두고 다음 유닛으로)
@@ -428,7 +468,11 @@ namespace PokerDefense.Game
                 }
 
                 Vector2 slotPosition = GridBoard.SlotToLocalPosition(slot);
-                EnemyInstance target = FindTarget(slotPosition, unit);
+                Salvo salvo = null;
+                if (unit.Definition.Pattern == AttackPattern.RoyalSalvo && !salvos.TryGetValue(unit, out salvo))
+                    salvos.Add(unit, salvo = new Salvo());
+                EnemyInstance target = salvo == null ? FindTarget(slotPosition, unit)
+                    : NextSalvoTarget(slotPosition, unit, salvo);
 
                 if (target == null)
                 {
@@ -448,12 +492,21 @@ namespace PokerDefense.Game
                     ShotCount = previous.ShotCount + 1,
                 };
 
+                float interval = 1f / unit.AttacksPerSecond;
+                if (salvo != null)
+                {
+                    // 한 세트의 남은 시간은 마지막 발 뒤에 둔다.
+                    float gap = Mathf.Min(0.09f, interval / SalvoSize);
+                    salvo.Fired++;
+                    interval = salvo.Fired == SalvoSize ? interval - gap * (SalvoSize - 1) : gap;
+                }
                 Fire(slotPosition, unit, target);
+                if (salvo?.Fired == SalvoSize) salvo.Fired = 0;
                 // 여기까지 온 cooldown은 0 이하이고, 0보다 작은 만큼이 늦게 쏜 시간임 (예: -0.01이면 0.01초 늦음)
                 // 다음 쿨타임을 그만큼 짧게 채우면 늦어진 시간이 상쇄되어 평균 발사 간격이 정확히 맞음
                 // 단, 프레임이 너무 크게 끊겨 한 간격보다 더 늦었으면 0으로 둠
                 // 밀린 발을 몰아 쏘지 않고 다음 Tick에 한 발만 쏘기 위함
-                cooldowns[unit] = Mathf.Max(0f, cooldown + 1f / unit.AttacksPerSecond);
+                cooldowns[unit] = Mathf.Max(0f, cooldown + interval);
             }
         }
 
@@ -504,7 +557,7 @@ namespace PokerDefense.Game
         // 사거리 안에서 progress가 가장 큰 적(트랙을 가장 많이 간 적)을 찾음 (없으면 null)
         // TargetHighestHp 유닛은 남은 체력이 가장 많은 적을 찾음
         // 이번 Tick에 먼저 쏜 유닛이 처치한 적은 RemoveDead 전까지 목록에 남아 있으므로 건너뜀
-        EnemyInstance FindTarget(Vector2 slotPosition, UnitInstance unit)
+        EnemyInstance FindTarget(Vector2 slotPosition, UnitInstance unit, List<EnemyInstance> excluded = null)
         {
             EnemyInstance best = null;
 
@@ -512,7 +565,7 @@ namespace PokerDefense.Game
             {
                 EnemyInstance enemy = enemies[i];
 
-                if (enemy.IsAlive == false || Vector2.Distance(slotPosition, enemy.Position) > unit.Range)
+                if (enemy.IsAlive == false || Vector2.Distance(slotPosition, enemy.Position) > unit.Range || (excluded != null && excluded.Contains(enemy)))
                 {
                     continue;
                 }
@@ -535,6 +588,7 @@ namespace PokerDefense.Game
         // 패턴에 따라 때릴 적을 shotTargets에 모으고, 모두에게 같은 피해를 줌
         void Fire(Vector2 slotPosition, UnitInstance unit, EnemyInstance target)
         {
+            int salvoRound = unit.Definition.Pattern == AttackPattern.RoyalSalvo ? salvos[unit].Fired : 0;
             AimDirection aim = GetAimDirection(slotPosition, target.Position);
 
             switch (unit.Definition.Pattern)
@@ -597,6 +651,7 @@ namespace PokerDefense.Game
                 hits.Add(new HitEvent
                 {
                     Position = shotTargets[i].Position,
+                    SalvoRound = salvoRound,
                     Time = ElapsedTime,
                     Source = unit.Definition,
                     Origin = slotPosition,

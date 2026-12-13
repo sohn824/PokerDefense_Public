@@ -8,7 +8,7 @@ namespace PokerDefense.Tests
     /**
      * AttackPatternTests
      *
-     * 공격 패턴 6종이 때릴 적을 제대로 고르는지 검증함
+     * 공격 패턴 7종이 때릴 적을 제대로 고르는지 검증함
      * 다루는 것 - 패턴별 대상 선택, 에셋 값 누락
      */
     public class AttackPatternTests
@@ -53,6 +53,56 @@ namespace PokerDefense.Tests
             }
 
             return hit;
+        }
+
+        [Test]
+        public void 엠프레스는_조합과_직접_소환이_같고_처치한_적을_다시_때리지_않는다()
+        {
+            var table = AssetDatabase.LoadAssetAtPath<HandUnitTable>("Assets/_Project/Data/HandUnitTable.asset");
+            var unit = table.GetDefinition(PokerDefense.Poker.HandCategory.FiveOfAKind);
+            Assert.AreEqual(AttackPattern.RoyalSalvo, unit.Pattern);
+            Assert.IsFalse(unit.HasStars);
+            Assert.AreEqual(520f, unit.AttackPower * unit.AttacksPerSecond * CombatContext.SalvoSize);
+            for (int i = 0; i < 5; i++) Assert.IsNotNull(unit.SalvoIcon(i));
+            var quad = new UnitInstance(table.GetDefinition(PokerDefense.Poker.HandCategory.FourOfAKind));
+            var triple = UnitInstance.Restore(table.GetDefinition(PokerDefense.Poker.HandCategory.ThreeOfAKind), 3);
+            Assert.AreSame(unit, table.FindCombination(quad, triple).result);
+            var full = new UnitInstance(table.GetDefinition(PokerDefense.Poker.HandCategory.FullHouse));
+            var twoPair = UnitInstance.Restore(table.GetDefinition(PokerDefense.Poker.HandCategory.TwoPair), 3);
+            Assert.AreSame(table.FindById("jackpot"), table.FindCombination(full, twoPair).result);
+            Assert.IsNull(table.FindCombination(full, triple));
+
+            var combat = new CombatContext(BoardWith(unit), MakeWave(MakeEnemy(100f, 0f), 6, 0f, 100f));
+            combat.Tick(0f);
+            for (int i = 0; i < 40; i++) combat.Tick(0.01f);
+            Assert.AreEqual(1, combat.RemainingEnemies);
+            Assert.AreEqual(5, combat.RecentHits.Count);
+        }
+
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
+        public void 로열_살보는_다섯_발을_순차_분배한다(int count)
+        {
+            var board = BoardWith(MakeUnit(AttackPattern.RoyalSalvo, 130f, 0.8f, 100f));
+            var combat = new CombatContext(board, MakeWave(MakeEnemy(2000f, 0f), count, 0f, 100f));
+            combat.Tick(0f);
+            Assert.AreEqual(1, combat.RecentHits.Count);
+            for (int i = 0; i < 40; i++) combat.Tick(0.01f);
+            Assert.AreEqual(5, combat.RecentHits.Count);
+            Assert.AreEqual(0, combat.RecentSplashes.Count);
+            for (int i = 0; i < count; i++)
+            {
+                int hits = 5 / count + (i < 5 % count ? 1 : 0);
+                Assert.AreEqual(2000f - 130f * hits, combat.Enemies[i].Hp);
+            }
+            for (int i = 0; i < 84; i++) combat.Tick(0.01f);
+            Assert.AreEqual(0, combat.RecentHits.Count);
+            combat.Tick(0.02f);
+            Assert.AreEqual(1, combat.RecentHits[0].SalvoRound);
         }
 
         // ---------- 단일 (Rapid / Heavy) ----------

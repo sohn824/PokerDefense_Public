@@ -392,6 +392,7 @@ namespace PokerDefense.EditorTools
         {
             switch (definition.Pattern)
             {
+                case AttackPattern.RoyalSalvo: return CombatContext.SalvoSize;
                 case AttackPattern.Multi: return Mathf.Max(1f, definition.MultiTargets * 0.7f);
                 case AttackPattern.Splash: return 2f;
                 case AttackPattern.Pierce: return 2f;

@@ -50,6 +50,9 @@ namespace PokerDefense.UI
             float power = unit.AttackPower;
             string body = $"공격력 {power:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · DPS {power * unit.AttacksPerSecond:0} · 사거리 {unit.Range:0.#}";
 
+            if (definition.Pattern == AttackPattern.RoyalSalvo)
+                body = $"발당 {power:0.#} × 5 · 초당 {unit.AttacksPerSecond:0.#}세트 · DPS {power * CombatContext.SalvoSize * unit.AttacksPerSecond:0} · 사거리 {unit.Range:0.#}";
+
             if (definition.Pattern == AttackPattern.Shotgun)
                 body = $"발당 {power:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · 한 대상 최대 DPS {power * definition.MaxPelletsPerTarget * unit.AttacksPerSecond:0} · 사거리 {unit.Range:0.#}";
 
@@ -125,6 +128,8 @@ namespace PokerDefense.UI
             {
                 case AttackPattern.Shotgun:
                     return $"{name} {definition.PelletCount}발 · {definition.ConeAngle:0}° · 대상당 최대 {definition.MaxPelletsPerTarget}발";
+                case AttackPattern.RoyalSalvo:
+                    return $"{name} · 5발 순차 분배";
                 case AttackPattern.Multi:
                     return $"{name} 최대 {definition.MultiTargets}마리";
                 case AttackPattern.Splash:

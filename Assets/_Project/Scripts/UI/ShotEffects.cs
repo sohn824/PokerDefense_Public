@@ -279,6 +279,9 @@ namespace PokerDefense.UI
         // 맞은 적에 뜨는 십자 반짝임 1개 (가로·세로 두 장)
         sealed class Glint
         {
+            public SpriteRenderer Emblem;
+            public SpriteRenderer Shard;
+            public bool Joker;
             public SpriteRenderer Horizontal;
             public SpriteRenderer Vertical;
             public Vector2 Position;
@@ -598,6 +601,8 @@ namespace PokerDefense.UI
             {
                 glints[i] = new Glint
                 {
+                    Emblem = MakeRenderer("SalvoMark", parent, null, null),
+                    Shard = MakeRenderer("SalvoShard", parent, null, null),
                     Horizontal = MakeRenderer("GoldGlint", parent, glowSprite, additive),
                     Vertical = MakeRenderer("GoldGlint", parent, glowSprite, additive),
                 };
@@ -844,8 +849,9 @@ namespace PokerDefense.UI
             goldShotCursor = (goldShotCursor + 1) % goldShots.Length;
             shot.From = origin + MuzzleOffsetOf(source, direction);
             shot.To = target;
-            shot.Scale = Random.Range(0.85f, 1.15f);
-            shot.BornAt = Time.time + Random.Range(0f, GoldStagger);
+            bool salvo = source.Pattern == AttackPattern.RoyalSalvo;
+            shot.Scale = salvo ? 1.45f : Random.Range(0.85f, 1.15f);
+            shot.BornAt = Time.time + (salvo ? 0f : Random.Range(0f, GoldStagger));
             shot.Glow.sortingOrder = OrderFor(direction, -1);
             shot.Core.sortingOrder = OrderFor(direction, 0);
             shot.Bullet.sortingOrder = OrderFor(direction, 1);
@@ -854,11 +860,15 @@ namespace PokerDefense.UI
         }
 
         // 맞은 적에 delay초 뒤 십자 반짝임을 띄움
-        public void SpawnGlint(Vector2 position, float delay)
+        public void SpawnGlint(Vector2 position, float delay, Sprite emblem = null, bool joker = false)
         {
             var glint = glints[glintCursor];
             glintCursor = (glintCursor + 1) % glints.Length;
             glint.Position = position;
+            glint.Shard.sprite = glint.Emblem.sprite = emblem;
+            glint.Shard.sortingOrder = FrontOrder + 2;
+            glint.Emblem.sortingOrder = FrontOrder + 3;
+            glint.Joker = joker;
             glint.BornAt = Time.time + delay;
             TickGlint(glint);
         }
@@ -912,6 +922,18 @@ namespace PokerDefense.UI
             float t = (Time.time - glint.BornAt) / GlintSeconds;
             bool visible = t >= 0f && t < 1f;
             glint.Horizontal.enabled = glint.Vertical.enabled = visible;
+            var mark = glint.Emblem;
+            glint.Shard.enabled = mark.enabled = visible && mark.sprite != null;
+            if (mark.enabled)
+            {
+                mark.transform.localPosition = glint.Position + new Vector2(-0.13f * t, 0.1f + t * 0.19f);
+                mark.transform.localScale = Vector3.one * ((glint.Joker ? 0.32f : 0.18f) / mark.sprite.bounds.size.y);
+                mark.color = glint.Joker ? new Color(1f, 0.13f, 0.15f, 1f-t) : new Color(1f, 0.82f, 0.34f, 1f-t);
+                glint.Shard.transform.localPosition = glint.Position + new Vector2(t * 0.22f, 0.06f - t * t * 0.18f);
+                glint.Shard.transform.localRotation = Quaternion.Euler(0f, 0f, t * 180f);
+                glint.Shard.transform.localScale = mark.transform.localScale * (0.58f * (1f - t));
+                glint.Shard.color = mark.color;
+            }
             if (visible == false)
             {
                 return;
@@ -1393,7 +1415,7 @@ namespace PokerDefense.UI
             foreach (var glint in glints)
             {
                 glint.BornAt = float.NegativeInfinity;
-                glint.Horizontal.enabled = glint.Vertical.enabled = false;
+                glint.Shard.enabled = glint.Emblem.enabled = glint.Horizontal.enabled = glint.Vertical.enabled = false;
             }
             foreach (var shot in allInShots)
             {

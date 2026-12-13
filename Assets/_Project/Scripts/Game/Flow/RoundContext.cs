@@ -310,6 +310,7 @@ namespace PokerDefense.Game
             {
                 hand[i] = cards[i];
             }
+            JokerIndex = Array.FindIndex(hand, c => c.IsJoker);
 
             IsReplayable = false;
         }
