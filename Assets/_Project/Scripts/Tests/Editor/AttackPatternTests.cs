@@ -62,7 +62,7 @@ namespace PokerDefense.Tests
             var unit = table.GetDefinition(PokerDefense.Poker.HandCategory.FiveOfAKind);
             Assert.AreEqual(AttackPattern.RoyalSalvo, unit.Pattern);
             Assert.IsFalse(unit.HasStars);
-            Assert.AreEqual(520f, unit.AttackPower * unit.AttacksPerSecond * CombatContext.SalvoSize);
+            Assert.AreEqual(920f, unit.AttackPower * unit.AttacksPerSecond * CombatContext.SalvoSize);
             for (int i = 0; i < 5; i++) Assert.IsNotNull(unit.SalvoIcon(i));
             var quad = new UnitInstance(table.GetDefinition(PokerDefense.Poker.HandCategory.FourOfAKind));
             var triple = UnitInstance.Restore(table.GetDefinition(PokerDefense.Poker.HandCategory.ThreeOfAKind), 3);

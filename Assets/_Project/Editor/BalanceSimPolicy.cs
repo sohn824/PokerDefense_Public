@@ -21,6 +21,8 @@ namespace PokerDefense.EditorTools
      * rapid - 기본 초당 공격이 2 이상인 연사형 유닛 가치를 3배로 봄
      * balanced - 같은 공격 방식 묶음 안에서 두 번째 유닛부터 가치를 절반씩 줄여 한 방식에 몰리지 않게 함
      * combo_rush - 조합 결과 보너스를 크게 보고 재료 진행도를 일찍부터 쳐 줌
+     * collector - 유닛 종류마다 가장 센 한 기의 가치를 2배로 봐 보드에 없는 유닛을 먼저 노림
+     *             보드에 없는 조합 결과로 가는 재료 진행 보너스도 2배로 봄
      */
     public sealed class BalanceSimPolicy
     {
@@ -38,6 +40,7 @@ namespace PokerDefense.EditorTools
         const float BalanceDecay = 0.5f;
         const float ComboWeight = 0.5f;
         const float ComboRushWeight = 1.5f;
+        const float CollectorWeight = 2f;
 
         // 이보다 작은 점수 차이는 같은 것으로 봄 (같은 점수 사이를 오가지 않게 함)
         const float Epsilon = 0.01f;
@@ -72,7 +75,8 @@ namespace PokerDefense.EditorTools
 
         // 교체를 기대값으로 고르는 전략인지 (아니면 BalanceSimRunner의 기존 규칙을 씀)
         public bool UsesExpectedExchange =>
-            strategy == "expected" || strategy == "rapid" || strategy == "balanced" || strategy == "combo_rush";
+            strategy == "expected" || strategy == "rapid" || strategy == "balanced" || strategy == "combo_rush"
+            || strategy == "collector";
 
         public static UnitInstance[] Snapshot(GridBoard board)
         {
@@ -90,6 +94,7 @@ namespace PokerDefense.EditorTools
         {
             float total = 0f;
             Dictionary<int, List<float>> groups = strategy == "balanced" ? new Dictionary<int, List<float>>() : null;
+            Dictionary<UnitDefinition, float> kinds = strategy == "collector" ? new Dictionary<UnitDefinition, float>() : null;
 
             for (int i = 0; i < slots.Length; i++)
             {
@@ -100,6 +105,12 @@ namespace PokerDefense.EditorTools
                 }
 
                 float value = EffectiveDps(unit) * Coverage(i, unit.Range) * Weight(unit.Definition);
+
+                // 종류마다 가장 센 한 기만 기억해 두었다가 끝에 덤을 더함
+                if (kinds != null && (kinds.TryGetValue(unit.Definition, out float kindBest) == false || value > kindBest))
+                {
+                    kinds[unit.Definition] = value;
+                }
 
                 if (groups == null)
                 {
@@ -127,6 +138,14 @@ namespace PokerDefense.EditorTools
                         total += value * factor;
                         factor *= BalanceDecay;
                     }
+                }
+            }
+
+            if (kinds != null)
+            {
+                foreach (float value in kinds.Values)
+                {
+                    total += value * (CollectorWeight - 1f);
                 }
             }
 
@@ -357,6 +376,12 @@ namespace PokerDefense.EditorTools
                 }
 
                 float result = EffectiveDps(new UnitInstance(recipe.result)) * BestCoverage(recipe.result.Range) * Weight(recipe.result);
+
+                // collector는 보드에 없는 결과 유닛으로 가는 재료 진행도 2배로 봄
+                if (strategy == "collector" && slots.Any(unit => unit != null && unit.Definition == recipe.result) == false)
+                {
+                    result *= CollectorWeight;
+                }
                 bonus += result * (rush ? ComboRushWeight * Mathf.Sqrt(progress) : ComboWeight * progress);
             }
 
