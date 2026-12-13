@@ -12,6 +12,7 @@ namespace PokerDefense.UI
      * 타이틀과 게임 씬에서 함께 쓰는 메뉴를 관리하는 클래스
      * 메뉴 화면 - 일시정지, 오디오 옵션, 도움말, 타이틀로 갈 때의 선택(저장하고 나가기·포기), 새 게임 확인
      * 타이틀 - 이어하기 저장이 없으면 이어하기 버튼을 비활성화하고, 저장이 있으면 새 게임은 저장이 사라진다고 확인받은 뒤 시작함
+     * 타이틀 - 이어하기 아래에 튜토리얼 버튼을 코드로 만듦 (옵션 버튼을 복제하고 아래 버튼들을 한 칸씩 내린 뒤 판을 반 칸 키움)
      */
     public sealed class MenuScreen : MonoBehaviour
     {
@@ -69,6 +70,7 @@ namespace PokerDefense.UI
                 continueButton.onClick.AddListener(GameSession.LoadContinue);
                 // 이어하기와 나란히 있을 때는 무엇이 다른지 드러나게 "새 게임"으로 부름
                 startButton.GetComponentInChildren<TMP_Text>().text = hasSave ? "새 게임" : "게임 시작";
+                BuildTutorialButton();
             }
             if (newGameConfirmButton != null)
             {
@@ -163,6 +165,36 @@ namespace PokerDefense.UI
         public void OpenPause()
         {
             Show(pausePage);
+        }
+
+        // 이어하기 바로 아래에 튜토리얼 버튼을 넣고, 그 아래 버튼(옵션·도움말·종료)을 버튼 간격만큼 내림
+        // 튜토리얼은 이어하기 저장을 건드리지 않으므로 새 게임 확인 없이 바로 시작함
+        void BuildTutorialButton()
+        {
+            RectTransform continueRect = (RectTransform)continueButton.transform;
+            float gap = continueRect.anchoredPosition.y - ((RectTransform)optionsButton.transform).anchoredPosition.y;
+
+            foreach (Button below in new[] { optionsButton, helpButton, quitButton })
+            {
+                ((RectTransform)below.transform).anchoredPosition -= new Vector2(0f, gap);
+            }
+
+            Button tutorial = Instantiate(optionsButton, optionsButton.transform.parent);
+            tutorial.name = "Tutorial";
+            // 복제하면 씬에 저장된 클릭 연결까지 따라오므로 새로 만듦
+            tutorial.onClick = new Button.ButtonClickedEvent();
+            tutorial.onClick.AddListener(GameSession.LoadTutorial);
+            tutorial.GetComponentInChildren<TMP_Text>().text = "튜토리얼";
+            ((RectTransform)tutorial.transform).anchoredPosition = continueRect.anchoredPosition - new Vector2(0f, gap);
+            tutorial.transform.SetSiblingIndex(continueButton.transform.GetSiblingIndex() + 1);
+
+            // 판 아래 여백이 거의 없어지므로 판을 반 칸 키움 (위 여백은 그대로 두도록 내용을 1/4칸 올림)
+            RectTransform panel = (RectTransform)continueRect.parent;
+            panel.sizeDelta += new Vector2(0f, gap * 0.5f);
+            foreach (RectTransform child in panel)
+            {
+                child.anchoredPosition += new Vector2(0f, gap * 0.25f);
+            }
         }
 
         // 이어할 저장이 있으면 사라진다고 확인받고, 없으면 바로 새 게임 시작
