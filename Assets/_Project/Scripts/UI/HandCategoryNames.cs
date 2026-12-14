@@ -30,6 +30,25 @@ namespace PokerDefense.UI
             _ => category.ToString(),
         };
 
+        public static string BannerTitle(HandCategory category) => category switch
+        {
+            HandCategory.HighCard => "HIGH CARD",
+            HandCategory.OnePair => "ONE PAIR",
+            HandCategory.TwoPair => "TWO PAIR",
+            HandCategory.ThreeOfAKind => "THREE OF A KIND",
+            HandCategory.Straight => "STRAIGHT",
+            HandCategory.Flush => "FLUSH",
+            HandCategory.FullHouse => "FULL HOUSE",
+            HandCategory.FourOfAKind => "FOUR OF A KIND",
+            HandCategory.StraightFlush => "STRAIGHT FLUSH",
+            HandCategory.BackStraight => "BACK STRAIGHT",
+            HandCategory.Mountain => "MOUNTAIN",
+            HandCategory.BackStraightFlush => "BACK STRAIGHT FLUSH",
+            HandCategory.RoyalStraightFlush => "ROYAL FLUSH",
+            HandCategory.FiveOfAKind => "FIVE OF A KIND",
+            _ => category.ToString().ToUpperInvariant(),
+        };
+
         // 족보표에 보여줄 족보 조건 한 줄
         public static string RuleOf(HandCategory category) => category switch
         {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PokerDefense.Game;
+using PokerDefense.Poker;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -28,7 +29,7 @@ namespace PokerDefense.UI
             FireBackStraight, FireMountain, FireStraightFlush,
             FireBackStraightFlush, FireCommunity, FireCheckRaise,
             FireReraise, FireAllIn, FireHighCard, FireKicker, FireSplitPot,
-            FireJackpot, FireShowdown
+            FireJackpot, FireShowdown, HandRare, HandRoyal, HandFive
         }
 
         // 사운드 하나를 담당하는 클래스
@@ -636,6 +637,20 @@ namespace PokerDefense.UI
             }
         }
 
+        // 족보 전용 효과음 파일이 없으면 기존 카드 효과음만 재생함
+        public void PlayHandCelebration(HandCategory category)
+        {
+            var id = category == HandCategory.FiveOfAKind ? Sfx.HandFive
+                : category == HandCategory.RoyalStraightFlush ? Sfx.HandRoyal : Sfx.HandRare;
+            if (!lookup.ContainsKey(id))
+            {
+                var clip = Resources.Load<AudioClip>("HandFX/" + id);
+                lookup[id] = new Cue { id = id, variants = clip == null ? Array.Empty<AudioClip>() : new[] { clip },
+                    pitchVariation = 0, gain = .45f, cooldown = .35f };
+            }
+            Play(id);
+        }
+
         // 효과음을 재생함
         // 쿨다운 -> 남는 보이스 -> 남은 볼륨 순서로 확인해 하나라도 부족하면 재생하지 않음
         public void Play(Sfx id)
@@ -746,7 +761,7 @@ namespace PokerDefense.UI
             gate.MarkPlayed((int)id, now, cue.cooldown);
 
             // 중요한 효과음이 잘 들리도록 BGM 볼륨을 잠깐 줄임 (최대 1.5초)
-            if (id == Sfx.HandHigh || id == Sfx.BossAppear || id == Sfx.GameOver
+            if (id == Sfx.HandHigh || id == Sfx.HandRoyal || id == Sfx.HandFive || id == Sfx.BossAppear || id == Sfx.GameOver
                 || id == Sfx.StageClear || id == Sfx.MergeStar3 || id == Sfx.JokerPromote)
             {
                 duckUntil = Math.Max(duckUntil, now + Math.Min(clip.length, 1.5));
