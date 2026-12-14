@@ -48,11 +48,11 @@ namespace PokerDefense.UI
             public int[] Exchange;
             // 교체가 빗나간 뒤 조커를 넣을 자리 (-1이면 조커 단계 아님)
             public int JokerSlot = -1;
-            // 배치 대기 유닛을 놓을 칸
+            // 배치 대기 유닛을 놓을 칸 (놓을 수 없으면 PlaceTarget이 다른 칸을 고름)
             public int Slot;
         }
 
-        // 5단계 선물 유닛을 놓을 칸 (하이카드 ★3을 고른 뒤 원페어 ★3을 누르면 그 칸에 조합 유닛이 놓임)
+        // 5단계 선물 유닛을 놓을 기본 칸, 차 있으면 가까운 빈 칸에 놓음 (하이카드 ★3을 고른 뒤 원페어 ★3을 누르면 그 칸에 조합 유닛이 놓임)
         const int GiftFirstSlot = 11;
         const int GiftSecondSlot = 13;
         const int GiftLesson = 4;
@@ -134,6 +134,10 @@ namespace PokerDefense.UI
 
         bool giftsGiven;
         bool jokerChecked;
+
+        // 선물을 실제로 놓은 칸 (기본 칸이 차 있으면 가까운 빈 칸)
+        int giftFirst = GiftFirstSlot;
+        int giftSecond = GiftSecondSlot;
 
         // 이번 프레임에 대상 밖 터치를 막는지 (Decide가 끌 수 있음)
         bool blocking;
@@ -266,8 +270,9 @@ namespace PokerDefense.UI
 
             if (placement.Pending != null)
             {
-                AllowSlot(lesson.Slot);
-                return PlaceText(index);
+                int target = PlaceTarget(lesson.Slot, placement.Pending);
+                AllowSlot(target);
+                return PlaceText(index, placement.Board[target] != null);
             }
 
             // 전투 중에는 따로 할 일이 없으므로 막지 않음 (배속 버튼 등)
@@ -300,8 +305,10 @@ namespace PokerDefense.UI
             {
                 giftsGiven = true;
                 HandUnitTable table = placement.UnitTable;
-                placement.PlaceGift(GiftFirstSlot, UnitInstance.Restore(table.GetDefinition(HandCategory.HighCard), UnitDefinition.MaxStar));
-                placement.PlaceGift(GiftSecondSlot, UnitInstance.Restore(table.GetDefinition(HandCategory.OnePair), UnitDefinition.MaxStar));
+                giftFirst = NearestEmpty(GiftFirstSlot);
+                placement.PlaceGift(giftFirst, UnitInstance.Restore(table.GetDefinition(HandCategory.HighCard), UnitDefinition.MaxStar));
+                giftSecond = NearestEmpty(GiftSecondSlot);
+                placement.PlaceGift(giftSecond, UnitInstance.Restore(table.GetDefinition(HandCategory.OnePair), UnitDefinition.MaxStar));
             }
 
             // 조커는 5웨이브 클리어 보상으로 받음, 5웨이브를 놓쳐 조커가 없으면 1장 줌
@@ -381,37 +388,85 @@ namespace PokerDefense.UI
             };
         }
 
-        string PlaceText(int index)
+        // merge - 안내하는 칸에 합칠 유닛이 있음 (4단계에서 원페어를 퇴장시켰으면 빈 칸에 놓게 함)
+        string PlaceText(int index, bool merge)
         {
             UnitInstance pending = placement.Pending;
             return index switch
             {
                 0 => $"<b>{pending.DisplayLabel}</b> 소환! 유닛은 보드에 놓아야 싸웁니다.\n화살표가 가리키는 칸을 누르세요.",
-                3 => $"같은 유닛을 같은 ★끼리 겹쳐 놓으면 ★가 하나 오릅니다.\n{UnitName(HandCategory.OnePair)}가 있는 칸을 눌러 <b>★2</b>로 합치세요.",
+                3 when merge => $"같은 유닛을 같은 ★끼리 겹쳐 놓으면 ★가 하나 오릅니다.\n{UnitName(HandCategory.OnePair)}가 있는 칸을 눌러 <b>★2</b>로 합치세요.",
                 _ => $"<b>{pending.DisplayLabel}</b> 소환! 화살표가 가리키는 칸을 누르세요.",
             };
+        }
+
+        // 대기 유닛을 놓게 할 칸
+        // 전투 중 이동은 막지 않으므로 정해 둔 칸이 차 있을 수 있음
+        // 합칠 수 있는 칸이 있으면 그 칸 (정해 둔 칸 우선), 없으면 정해 둔 칸이나 가장 가까운 빈 칸
+        int PlaceTarget(int preferred, UnitInstance pending)
+        {
+            GridBoard board = placement.Board;
+            if (board[preferred] != null && board[preferred].CanMergeWith(pending))
+            {
+                return preferred;
+            }
+
+            for (int i = 0; i < GridBoard.SlotCount; i++)
+            {
+                if (board[i] != null && board[i].CanMergeWith(pending))
+                {
+                    return i;
+                }
+            }
+
+            return NearestEmpty(preferred);
+        }
+
+        // preferred에서 가장 가까운 빈 칸 (preferred가 비어 있으면 그 칸, 거리가 같으면 번호가 작은 칸, 빈 칸이 없으면 preferred)
+        int NearestEmpty(int preferred)
+        {
+            int best = preferred;
+            int bestDistance = int.MaxValue;
+            for (int i = 0; i < GridBoard.SlotCount; i++)
+            {
+                if (placement.Board[i] != null)
+                {
+                    continue;
+                }
+
+                int dx = i % GridBoard.Columns - preferred % GridBoard.Columns;
+                int dy = i / GridBoard.Columns - preferred / GridBoard.Columns;
+                int distance = dx * dx + dy * dy;
+                if (distance < bestDistance)
+                {
+                    best = i;
+                    bestDistance = distance;
+                }
+            }
+
+            return best;
         }
 
         // 5단계 - 하이카드 ★3을 고른 뒤 원페어 ★3을 눌러 조합 확인 창을 엶
         string DecideCombine()
         {
-            string kicker = placement.UnitTable.FindCombination(placement.Board[GiftFirstSlot], placement.Board[GiftSecondSlot])?.result.DisplayName ?? "조합 유닛";
-            AllowSlot(GiftFirstSlot);
+            string kicker = placement.UnitTable.FindCombination(placement.Board[giftFirst], placement.Board[giftSecond])?.result.DisplayName ?? "조합 유닛";
+            AllowSlot(giftFirst);
 
             if (boardScreen.HasSelection == false)
             {
                 return $"서로 다른 <b>★3 유닛 두 기</b>를 합치면 더 강한 <b>조합 유닛</b>이 됩니다.\n보라색으로 깜빡이는 {UnitName(HandCategory.HighCard)}를 누르세요.";
             }
 
-            AllowSlot(GiftSecondSlot);
-            arrowSlot = GiftSecondSlot;
+            AllowSlot(giftSecond);
+            arrowSlot = giftSecond;
             return $"이제 {UnitName(HandCategory.OnePair)}를 누르고 확인을 누르면 <b>{kicker}</b> 완성입니다.\n어떤 ★3끼리 조합되는지는 왼쪽 위 <b>조합</b> 버튼에서 볼 수 있습니다.";
         }
 
         // 선물 두 기 중 하나가 칸에서 사라졌으면 조합한 것 (다른 조작은 막혀 있음)
         bool HasCombined()
         {
-            return placement.Board[GiftFirstSlot] == null || placement.Board[GiftSecondSlot] == null;
+            return placement.Board[giftFirst] == null || placement.Board[giftSecond] == null;
         }
 
         string StartText(int index)
