@@ -50,7 +50,8 @@ namespace PokerDefense.UI
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
-            if (views == null || elapsed <= 0f) return;
+            if (views == null || elapsed <= 0f)
+                return;
             float fade = Mathf.Clamp01((1.4f - elapsed) / .4f);
             if (five) Box(mesh, rectTransform.rect, Color.black, .28f * fade * Mathf.Clamp01(elapsed * 5));
             Vector2 previous = default;
@@ -129,7 +130,8 @@ namespace PokerDefense.UI
 
         static void Quad(VertexHelper m, Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color tint, float alpha)
         {
-            if (alpha <= .001f) return;
+            if (alpha <= .001f)
+                return;
             tint.a = alpha;
             int start = m.currentVertCount;
             m.AddVert(a, tint, Vector2.zero);

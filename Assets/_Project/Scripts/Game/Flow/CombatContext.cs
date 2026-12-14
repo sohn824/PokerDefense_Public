@@ -156,7 +156,8 @@ namespace PokerDefense.Game
         // 유닛별로 이번 전투에서 실제로 깎은 HP 합 (딜미터용)
         public float? DamageShareOf(UnitInstance unit)
         {
-            if (unit == null || !damageDealt.TryGetValue(unit, out float damage)) return null;
+            if (unit == null || !damageDealt.TryGetValue(unit, out float damage))
+                return null;
             float total = damageDealt.Values.Sum();
             return total > 0f ? damage / total : 0f;
         }

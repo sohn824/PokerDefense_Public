@@ -121,7 +121,8 @@ namespace PokerDefense.Game
         public HandOddsRequest CaptureOdds(int version, IReadOnlyList<int> indices)
         {
             if (Phase != RoundPhase.Exchange || indices == null
-                || indices.Count == 0 || indices.Count > HandOdds.MaxSlots) return null;
+                || indices.Count == 0 || indices.Count > HandOdds.MaxSlots)
+                return null;
 
             // 이미 확인한 자리 비트마스크 (n번 비트 = n번 자리) - 같은 자리가 두 번 들어왔는지 확인용
             int seen = 0;

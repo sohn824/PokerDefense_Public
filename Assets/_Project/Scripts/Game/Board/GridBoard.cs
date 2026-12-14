@@ -252,7 +252,8 @@ namespace PokerDefense.Game
         {
             if (from < 0 || from >= SlotCount || to < 0 || to >= SlotCount || from == to
                 || slots[from] != expectedFrom || slots[to] != expectedTo
-                || recipe == null || !recipe.Matches(expectedFrom, expectedTo)) return false;
+                || recipe == null || !recipe.Matches(expectedFrom, expectedTo))
+                return false;
             UnitInstance result = new UnitInstance(recipe.result);
             slots[from] = null;
             slots[to] = result;

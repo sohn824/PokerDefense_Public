@@ -359,7 +359,8 @@ namespace PokerDefense.UI
 
         void PrepareSalvoCards(UnitDefinition definition)
         {
-            if (salvoCards != null || definition.SalvoCard == null) return;
+            if (salvoCards != null || definition.SalvoCard == null)
+                return;
             salvoCards = new SpriteRenderer[CombatContext.SalvoSize];
             for (int i = 0; i < salvoCards.Length; i++)
             {
@@ -385,7 +386,8 @@ namespace PokerDefense.UI
 
         void UpdateSalvoCards(int shots, float age)
         {
-            if (salvoCards == null) return;
+            if (salvoCards == null)
+                return;
             int fired = shots == 0 ? 0 : (shots - 1) % CombatContext.SalvoSize + 1;
             for (int i = 0; i < salvoCards.Length; i++)
             {

@@ -66,9 +66,11 @@ namespace PokerDefense.UI
         string ChallengeRecord(int wave)
         {
 #if UNITY_EDITOR
-            if (flow.UsedDevSkip) return "연습 기록";
+            if (flow.UsedDevSkip)
+                return "연습 기록";
 #endif
-            if (GameSession.IsTutorial) return "연습 기록";
+            if (GameSession.IsTutorial)
+                return "연습 기록";
             const string key = "challenge.best." + RunResult.CurrentRuleset;
             if (!priorBest.HasValue)
             {
@@ -79,7 +81,8 @@ namespace PokerDefense.UI
                     PlayerPrefs.Save();
                 }
             }
-            if (priorBest == 0) return "첫 도전 기록";
+            if (priorBest == 0)
+                return "첫 도전 기록";
             int delta = wave - priorBest.Value;
             return delta > 0 ? $"기기 신기록 +{delta}" : delta == 0 ? "기기 최고 기록과 동률" : $"기기 최고 {priorBest}W ({delta})";
         }

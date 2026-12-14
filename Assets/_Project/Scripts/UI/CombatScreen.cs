@@ -942,7 +942,8 @@ namespace PokerDefense.UI
         // 공격 방식별 타격 이펙트 크기
         static float HitScaleOf(UnitDefinition source)
         {
-            if (source != null && source.StraightPierce) return 0.9f;
+            if (source != null && source.StraightPierce)
+                return 0.9f;
             switch (source != null ? source.Pattern : AttackPattern.Rapid)
             {
                 case AttackPattern.Heavy:

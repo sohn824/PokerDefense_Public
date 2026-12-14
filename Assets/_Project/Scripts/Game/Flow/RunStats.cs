@@ -55,7 +55,8 @@ namespace PokerDefense.Game
         {
             FirstMythicWave = wave;
             totals.Clear();
-            if (saved == null) return;
+            if (saved == null)
+                return;
             foreach (var total in saved)
                 if (!string.IsNullOrEmpty(total.id)) totals[total.id] = total;
         }

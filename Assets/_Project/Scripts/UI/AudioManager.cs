@@ -615,7 +615,8 @@ namespace PokerDefense.UI
                 return Sfx.FireRoyalRifle;
             }
 
-            if (unit != null && unit.StraightPierce) return Sfx.FireHeavy;
+            if (unit != null && unit.StraightPierce)
+                return Sfx.FireHeavy;
             return FireCue(unit != null ? unit.Pattern : AttackPattern.Rapid);
         }
 

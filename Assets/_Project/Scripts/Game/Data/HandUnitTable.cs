@@ -87,7 +87,8 @@ namespace PokerDefense.Game
         public Combination FindCombination(UnitInstance a, UnitInstance b)
         {
             foreach (Combination recipe in combinations)
-                if (recipe != null && recipe.Matches(a, b)) return recipe;
+                if (recipe != null && recipe.Matches(a, b))
+                    return recipe;
             return null;
         }
 
@@ -107,7 +108,8 @@ namespace PokerDefense.Game
 
             foreach (Combination recipe in combinations)
             {
-                if (recipe != null && recipe.result != null && recipe.result.Id == id) return recipe.result;
+                if (recipe != null && recipe.result != null && recipe.result.Id == id)
+                    return recipe.result;
             }
             return null;
         }

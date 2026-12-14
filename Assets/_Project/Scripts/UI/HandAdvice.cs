@@ -239,7 +239,8 @@ namespace PokerDefense.UI
                 return $"<color={Green}>{name}{(material.HasStars ? " ★3" : "")} 준비됨</color>";
             }
             int need = Need(board, material);
-            if (need < 0) return $"{name} 필요";
+            if (need < 0)
+                return $"{name} 필요";
             return need == 0 ? $"{name} 합치면 ★3 완성" : $"{name} {need}번 더 필요";
         }
 

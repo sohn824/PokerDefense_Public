@@ -102,7 +102,8 @@ namespace PokerDefense.UI
             }
 
             float width = bodyRect.rect.width;
-            if (width <= 0f) return;
+            if (width <= 0f)
+                return;
 
             float height = Mathf.Max(baseHeight, bodyTop + bodyLabel.GetPreferredValues(bodyLabel.text, width, 0f).y);
             layout.minHeight = height;

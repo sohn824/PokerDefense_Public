@@ -335,7 +335,8 @@ namespace PokerDefense.UI
 
         void Update()
         {
-            if (rankUpElapsed < 0f || GameSession.IsPaused) return;
+            if (rankUpElapsed < 0f || GameSession.IsPaused)
+                return;
             rankUpElapsed += Time.unscaledDeltaTime;
             ApplyRankUp();
         }

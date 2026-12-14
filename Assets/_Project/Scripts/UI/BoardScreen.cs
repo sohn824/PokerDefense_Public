@@ -654,7 +654,8 @@ namespace PokerDefense.UI
             UnitInstance unit = placement.Board[index];
 
             string combination = placement.CombinationHint(unit);
-            if (combination != null) return combination;
+            if (combination != null)
+                return combination;
 
             if (unit.CanPromote == false)
             {

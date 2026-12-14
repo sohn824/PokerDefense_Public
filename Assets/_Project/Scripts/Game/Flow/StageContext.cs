@@ -75,7 +75,8 @@ namespace PokerDefense.Game
 
         public bool TryUseJoker()
         {
-            if (Jokers <= 0) return false;
+            if (Jokers <= 0)
+                return false;
             Jokers--;
             return true;
         }

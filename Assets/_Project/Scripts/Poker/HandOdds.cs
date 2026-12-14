@@ -202,7 +202,8 @@ namespace PokerDefense.Poker
 
             // 손패 장수가 안 맞거나, 고른 자리가 없거나 상한을 넘거나, 덱이 모자라면 계산하지 않음
             if (hand == null || hand.Count != HandEvaluator.HandSize || unseen == null || indices == null
-                || indices.Count == 0 || indices.Count > maxSlots || unseen.Count < indices.Count) return false;
+                || indices.Count == 0 || indices.Count > maxSlots || unseen.Count < indices.Count)
+                return false;
 
             // 같은 자리를 두 번 고르면 조합 수가 틀어지므로, 고른 자리를 비트로 표시해 중복을 걸러냄
             int selected = 0;

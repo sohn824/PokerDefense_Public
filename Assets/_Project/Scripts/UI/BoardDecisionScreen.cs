@@ -63,7 +63,8 @@ namespace PokerDefense.UI
 
         public void Close()
         {
-            if (panel.activeSelf == false) return;
+            if (panel.activeSelf == false)
+                return;
             pending = null;
             panel.SetActive(false);
             gameInput.interactable = previousInput;

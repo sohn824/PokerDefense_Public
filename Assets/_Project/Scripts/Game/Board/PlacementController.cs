@@ -79,7 +79,8 @@ namespace PokerDefense.Game
 
         public void SetGoal(HandUnitTable.Combination recipe)
         {
-            if (Goal == recipe) return;
+            if (Goal == recipe)
+                return;
             Goal = recipe;
             GoalChanged?.Invoke();
         }
@@ -193,7 +194,8 @@ namespace PokerDefense.Game
         {
             if (from == to || from < 0 || from >= GridBoard.SlotCount || to < 0 || to >= GridBoard.SlotCount
                 || round.Phase != RoundPhase.Place
-                || flow == null || flow.IsWaitingForBreak || flow.IsFinished) return null;
+                || flow == null || flow.IsWaitingForBreak || flow.IsFinished)
+                return null;
             return unitTable.FindCombination(board[from], board[to]);
         }
 
@@ -250,9 +252,11 @@ namespace PokerDefense.Game
         // 조합은 손패 소환 횟수에 더하지 않고 조합 수·최고 유닛 통계와 Placed(Combined)를 갱신함
         public bool TryCombineSlots(int from, int to, UnitInstance expectedFrom, UnitInstance expectedTo)
         {
-            if (GameSession.IsPaused || GameSession.IsLoading) return false;
+            if (GameSession.IsPaused || GameSession.IsLoading)
+                return false;
             HandUnitTable.Combination recipe = CombinationFor(from, to);
-            if (!board.TryCombine(from, to, expectedFrom, expectedTo, recipe)) return false;
+            if (!board.TryCombine(from, to, expectedFrom, expectedTo, recipe))
+                return false;
             stage.Stats.RecordCombination(board[to], unitTable);
             RecordAcquisition(board[to]);
             Placed?.Invoke(to, PlacementResult.Combined);

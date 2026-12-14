@@ -10,7 +10,8 @@ namespace PokerDefense.Game
         public static Vector2 Muzzle(UnitDefinition unit, Vector2 origin, AimDirection direction)
         {
             var offsets = unit.MuzzlesFor(direction);
-            if (offsets == null || offsets.Length == 0) return origin;
+            if (offsets == null || offsets.Length == 0)
+                return origin;
             var offset = offsets[0];
             if (direction == AimDirection.Left) offset.x = -offset.x;
             return origin + offset;
@@ -25,7 +26,8 @@ namespace PokerDefense.Game
         {
             var delta = end - muzzle;
             float length = delta.magnitude;
-            if (length < 0.0001f) return false;
+            if (length < 0.0001f)
+                return false;
             var direction = delta / length;
             float along = Vector2.Dot(point - muzzle, direction);
             return along >= 0 && along <= length
