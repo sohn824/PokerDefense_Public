@@ -86,6 +86,7 @@ namespace PokerDefense.Game
         // 직전 전투의 요약 스냅샷 (라운드 결과 화면·직전 전투 회고(RoundRecap)·최종 결과 화면이 공유)
         // 다음 전투가 끝날 때 교체됨, 첫 전투 전에는 null
         public RoundSummary? LastRound { get; private set; }
+        public float? RemainingBossRatio { get; private set; }
 
         // 루프가 멈춘 시점까지 걸린 시간 (최종 결과 화면이 사용)
         public float ElapsedSeconds { get; private set; }
@@ -175,6 +176,16 @@ namespace PokerDefense.Game
             // 스냅샷은 게임이 끝났든 아니든 항상 남김 (최종 결과 화면도 이 값을 씀)
             RoundSummary summary = BuildSummary(outcome, unresolved);
             LastRound = summary;
+            stage.Stats.RecordDamage(summary.Damage);
+            RemainingBossRatio = null;
+            float hp = 0f, max = 0f;
+            foreach (var enemy in combat.LatestCombatContext.Enemies)
+            {
+                if (!enemy.IsAlive || enemy.Definition.Type != EnemyType.Boss) continue;
+                hp += enemy.Hp;
+                max += enemy.MaxHp;
+            }
+            if (max > 0f) RemainingBossRatio = hp / max;
 
             // 게임이 끝났으면 라운드 결과 화면 없이 최종 결과 화면으로 바로 넘김
             if (ShouldStop())

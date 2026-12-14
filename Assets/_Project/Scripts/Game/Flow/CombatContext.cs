@@ -154,6 +154,13 @@ namespace PokerDefense.Game
         readonly Dictionary<UnitInstance, AimState> aims = new Dictionary<UnitInstance, AimState>();
 
         // 유닛별로 이번 전투에서 실제로 깎은 HP 합 (딜미터용)
+        public float? DamageShareOf(UnitInstance unit)
+        {
+            if (unit == null || !damageDealt.TryGetValue(unit, out float damage)) return null;
+            float total = damageDealt.Values.Sum();
+            return total > 0f ? damage / total : 0f;
+        }
+
         readonly Dictionary<UnitInstance, float> damageDealt = new Dictionary<UnitInstance, float>();
 
         // 최근 피격 기록 (EffectMemorySeconds보다 오래된 것은 Tick마다 버림)
@@ -186,6 +193,8 @@ namespace PokerDefense.Game
             }
 
             this.board = board;
+            for (int i = 0; i < GridBoard.SlotCount; i++)
+                if (board[i] != null) damageDealt[board[i]] = 0f;
             Wave = wave;
 
             // 웨이브 데이터로 적이 나올 시각표를 미리 만들어 둠

@@ -26,6 +26,25 @@ namespace PokerDefense.UI
         float bodyTop;
 
         // unit 정보와 아래 안내 한 줄(hint)을 표시
+        public void ShowComparison(UnitInstance current, UnitInstance incoming, float? share, bool goal, bool combine)
+        {
+            ShowPortrait(VisualOf(incoming.Definition));
+            string Name(UnitInstance u) => $"<color={UnitRarityNames.HexOf(u.Definition.Rarity)}>{ShortNameOf(u.Definition)}{(u.HasStars ? u.GradeLabel : "")}</color>";
+            string Stats(UnitInstance u) => $"{UnitRarityNames.Tag(u.Definition.Rarity)} · {AttackPatternNames.Of(u.Definition.Pattern)} · 공격 {u.AttackPower:0.#} × 초당 {u.AttacksPerSecond:0.##}{(u.Definition.Pattern == AttackPattern.RoyalSalvo ? "세트(5연격)" : "회")} · 사거리 {u.Range:0.#}";
+            nameLabel.text = $"<size=85%>교체 비교   {Name(current)} → {Name(incoming)}</size>";
+            string shareText = share.HasValue ? $"직전 피해 {share.Value * 100:0.#}%" : "직전 기록 없음";
+            var paths = new System.Collections.Generic.List<string>();
+            if (units != null)
+                foreach (var recipe in units.Combinations)
+                    if (recipe.first == current.Definition || recipe.second == current.Definition)
+                        paths.Add(ShortNameOf(recipe.result));
+            string note = paths.Count == 0 ? "" : " · " + string.Join("/", paths) + " 재료";
+            if (goal) note = " · <color=#FFD277>목표 재료</color>" + note;
+            string hint = combine ? "다시 누르면 교체 확인 · 보라색 칸은 조합" : "같은 칸을 다시 누르면 교체 확인";
+            bodyLabel.text = $"현재   {Stats(current)}\n대기   {Stats(incoming)}\n{shareText}{note}\n<color=#EBC787>{hint}</color>";
+            FitHeight();
+        }
+
         public void Show(UnitInstance unit, string hint)
         {
             UnitDefinition definition = unit.Definition;

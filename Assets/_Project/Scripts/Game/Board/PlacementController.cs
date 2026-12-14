@@ -71,6 +71,37 @@ namespace PokerDefense.Game
 
         // 족보 -> 유닛 표와 조합 레시피 (튜토리얼이 선물 유닛을 찾을 때 씀)
         public HandUnitTable UnitTable => unitTable;
+        public HandUnitTable.Combination Goal { get; private set; }
+        public event Action GoalChanged;
+
+        public bool IsGoalMaterial(UnitDefinition unit) =>
+            Goal != null && unit != null && (Goal.first == unit || Goal.second == unit);
+
+        public void SetGoal(HandUnitTable.Combination recipe)
+        {
+            if (Goal == recipe) return;
+            Goal = recipe;
+            GoalChanged?.Invoke();
+        }
+
+        public void RestoreGoal(string id)
+        {
+            if (!string.IsNullOrEmpty(id))
+                foreach (var recipe in unitTable.Combinations)
+                    if (recipe.result != null && recipe.result.Id == id)
+                    {
+                        SetGoal(recipe);
+                        return;
+                    }
+            SetGoal(null);
+        }
+
+        void RecordAcquisition(UnitInstance unit)
+        {
+            if (unit.Definition.Rarity == UnitRarity.Mythic)
+                stage.Stats.RecordMythic(stage.Stage.WaveIndex + 1);
+            if (Goal != null && Goal.result == unit.Definition) SetGoal(null);
+        }
 
         // 배치를 기다리는 소환 유닛 (없으면 null)
         public UnitInstance Pending { get; private set; }
@@ -136,6 +167,7 @@ namespace PokerDefense.Game
 
             Pending = null;
             stage.Stats.RecordSummon(board[index], unitTable);
+            RecordAcquisition(board[index]);
             Placed?.Invoke(index, result);
             PendingChanged?.Invoke(null);
             return true;
@@ -222,6 +254,7 @@ namespace PokerDefense.Game
             HandUnitTable.Combination recipe = CombinationFor(from, to);
             if (!board.TryCombine(from, to, expectedFrom, expectedTo, recipe)) return false;
             stage.Stats.RecordCombination(board[to], unitTable);
+            RecordAcquisition(board[to]);
             Placed?.Invoke(to, PlacementResult.Combined);
             return true;
         }
@@ -309,6 +342,7 @@ namespace PokerDefense.Game
             }
             Pending = null;
             stage.Stats.RecordSummon(board[index], unitTable);
+            RecordAcquisition(board[index]);
             Placed?.Invoke(index, PlacementResult.Replaced);
             PendingChanged?.Invoke(null);
             RewardRetire(expected);

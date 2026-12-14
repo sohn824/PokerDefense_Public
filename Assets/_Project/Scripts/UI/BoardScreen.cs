@@ -97,6 +97,7 @@ namespace PokerDefense.UI
             placement.PendingChanged += OnPendingChanged;
             placement.Placed += OnPlaced;
             placement.BoardChanged += Refresh;
+            placement.GoalChanged += Refresh;
             placement.RetireJokerGained += OnRetireJokerGained;
 
             // RoundController 이벤트 구독
@@ -259,12 +260,11 @@ namespace PokerDefense.UI
 
                 if (placement.TryPlace(slot.Index) == false)
                 {
-                    // 다른 유닛이 있는 칸이면, 빈 칸이 남았거나 조합 재료면 정보만 보여줌
-                    // 꽉 찼을 때는 재료가 아닌 칸이나 이미 보고 있는 칸을 누르면 교체 확인 창을 엶
+                    // 보드가 가득 차면 첫 클릭은 비교, 같은 칸을 다시 누르면 교체 확인
                     UnitInstance old = placement.Board[slot.Index];
                     UnitInstance next = placement.Pending;
                     int index = slot.Index;
-                    if (old != null && (HasEmptySlot() || (inspected != index && IsCombineMaterial(index))))
+                    if (old != null && (HasEmptySlot() || inspected != index))
                     {
                         Inspect(index);
                     }
@@ -372,7 +372,10 @@ namespace PokerDefense.UI
         {
             UnitInstance a = placement.Board[from];
             UnitInstance b = placement.Board[to];
-            decision.Open($"{a.DisplayLabel} + {b.DisplayLabel}\n↓\n{recipe.result.DisplayName} · {(recipe.result.CombinationOnly ? "조합 전용" : "특수")}\n\n재료 유닛 두 기가 사라집니다.\n새 유닛은 누른 칸에 놓이고, 먼저 고른 칸은 비워집니다.",
+            string warning = placement.Goal != null && placement.Goal.result != recipe.result
+                && (placement.IsGoalMaterial(a.Definition) || placement.IsGoalMaterial(b.Definition))
+                ? $"<color=#FFD277>{placement.Goal.result.DisplayName} 목표 재료를 사용합니다.</color>\n" : "";
+            decision.Open($"{warning}{a.DisplayLabel} + {b.DisplayLabel}\n↓\n{recipe.result.DisplayName} · {(recipe.result.CombinationOnly ? "조합 전용" : "특수")}\n\n재료 유닛 두 기가 사라집니다.\n새 유닛은 누른 칸에 놓이고, 먼저 고른 칸은 비워집니다.",
                 () => placement.TryCombineSlots(from, to, a, b));
         }
 
@@ -409,9 +412,13 @@ namespace PokerDefense.UI
             int now = placement.RetirePoints;
             int next = now + unit.RetirePoints;
             int goal = StageContext.RetirePointsPerJoker;
-            return next >= goal
+            string warning = placement.IsGoalMaterial(unit.Definition)
+                ? $"<color=#FFD277>{placement.Goal.result.DisplayName} 목표 재료입니다.</color>\n"
+                : unit.Definition.Rarity == UnitRarity.Mythic || unit.Definition.Special
+                    ? "<color=#FFD277>희귀한 유닛입니다.</color>\n" : "";
+            return warning + (next >= goal
                 ? $"<color=#C9A3FF>퇴장 점수 +{unit.RetirePoints} · 조커 1장 획득!</color>"
-                : $"<color=#C9A3FF>퇴장 점수 +{unit.RetirePoints} ({now} → {next} / {goal})</color>\n<size=80%>{goal}점을 모으면 조커 1장을 받습니다.</size>";
+                : $"<color=#C9A3FF>퇴장 점수 +{unit.RetirePoints} ({now} → {next} / {goal})</color>\n<size=80%>{goal}점을 모으면 조커 1장을 받습니다.</size>");
         }
 
         // 퇴장 점수로 조커를 받으면 효과음을 냄
@@ -442,12 +449,13 @@ namespace PokerDefense.UI
             for (int i = 0; i < slots.Length; i++)
             {
                 slots[i].Show(board[i]);
+                slots[i].SetGoalMark(placement.IsGoalMaterial(board[i]?.Definition));
                 slots[i].SetCombineMark(CombineMarkFor(board[i], ready));
 
                 if (pending != null)
                 {
                     // 대기 유닛이 있으면 배치 가능한 슬롯을 하이라이트 (처음 몇 Run에는 빈 칸도 깜빡임)
-                    // 정보를 보던 유닛의 조합 짝은 보라로 깜빡이고, 꽉 찬 보드의 조합 재료는 누르면 먼저 고름
+                    // 정보를 보던 유닛의 조합 짝은 보라로 깜빡이고, 꽉 찬 보드에서는 교체 후보를 먼저 비교함
                     bool placeable = board.CanPlaceAt(i, pending);
                     HandUnitTable.Combination recipe = inspected != NoSelection ? placement.CombinationFor(inspected, i) : null;
                     UnitSlotView.Pulse pulse = recipe != null ? UnitSlotView.Pulse.Combine
@@ -457,7 +465,7 @@ namespace PokerDefense.UI
                     slots[i].SetInteractable(true);
                     slots[i].SetActionHint(recipe != null ? $"조합 · {unitCard.ShortNameOf(recipe.result)}"
                         : board[i] == null ? "배치" : placeable ? "합치기" : hasEmpty ? string.Empty
-                        : i != inspected && IsCombineMaterial(i) ? "선택" : "유닛 교체");
+                        : i != inspected ? "교체 비교" : "유닛 교체");
                 }
                 else if (selected == NoSelection)
                 {
@@ -611,9 +619,15 @@ namespace PokerDefense.UI
 
                 if (inspected != NoSelection && placement.Board[inspected] != null)
                 {
+                    if (!HasEmptySlot())
+                    {
+                        var old = placement.Board[inspected];
+                        unitCard.ShowComparison(old, pending, combat?.LatestCombatContext?.DamageShareOf(old),
+                            placement.IsGoalMaterial(old.Definition), IsCombineMaterial(inspected));
+                        return;
+                    }
                     string note = IsCombineMaterial(inspected) == false ? "배치 대기 중 · 빈 칸을 누르면 새 유닛을 놓습니다"
-                        : HasEmptySlot() ? "새 유닛 대기 중 · 보라색으로 깜빡이는 유닛을 누르면 조합합니다"
-                        : "보라색 유닛을 누르면 조합, 이 유닛을 한 번 더 누르면 새 유닛과 교체";
+                        : "새 유닛 대기 중 · 보라색으로 깜빡이는 유닛을 누르면 조합합니다";
                     unitCard.Show(placement.Board[inspected], note);
                     return;
                 }

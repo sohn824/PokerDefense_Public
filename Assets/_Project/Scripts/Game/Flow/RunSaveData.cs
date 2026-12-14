@@ -51,6 +51,9 @@ namespace PokerDefense.Game
 
         // 결과 기록 - 최고 족보가 없으면 -1, 최고 유닛이 없으면 빈 문자열과 성급 0
         public int summons;
+        public string goalResultId;
+        public int firstMythicWave;
+        public RunStats.DamageTotal[] damageTotals;
         // 이 값이 없던 저장은 0으로 읽힘 (형식 버전은 그대로 둠)
         public int combinations;
         public int bestHand = -1;

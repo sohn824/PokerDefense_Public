@@ -168,7 +168,8 @@ namespace PokerDefense.UI
             title.text = hands ? "족보표" : "조합표";
             description.text = hands
                 ? "족보마다 소환되는 유닛 · 수치는 ★1 기준"
-                : "두 기를 합쳐 만드는 유닛 · 보드에 있는 재료는 초록색으로 표시";
+                : GameSession.IsTutorial ? "보드에 준비된 재료는 초록색으로 표시"
+                : "초록색은 준비된 재료 · 행을 눌러 목표 지정 또는 해제";
 
 
             var recipes = units == null || hands ? null : units.CombinationsByRarity();
@@ -204,6 +205,7 @@ namespace PokerDefense.UI
                     continue;
                 }
 
+                BindGoal(i, hands ? null : recipes[i]);
                 if (hands)
                 {
                     FillRow(i, units.Entries[i].category, units.Entries[i].unit);
@@ -217,6 +219,37 @@ namespace PokerDefense.UI
             scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, top);
             scroll.velocity = Vector2.zero;
             scroll.verticalNormalizedPosition = 1f;
+        }
+
+        void BindGoal(int index, HandUnitTable.Combination recipe)
+        {
+            var row = rows[index];
+            var button = row.GetComponent<Button>();
+            if (recipe == null || placement == null || GameSession.IsTutorial)
+            {
+                if (button != null) button.enabled = false;
+                return;
+            }
+
+            if (button == null)
+            {
+                var background = row.AddComponent<Image>();
+                background.color = Color.clear;
+                button = row.AddComponent<Button>();
+                button.targetGraphic = background;
+                button.navigation = new Navigation { mode = Navigation.Mode.None };
+            }
+            button.enabled = true;
+            button.targetGraphic.color = placement.Goal == recipe
+                ? new Color(1f, 0.76f, 0.29f, 0.14f) : Color.clear;
+            button.onClick.RemoveAllListeners();
+            button.onClick.AddListener(() =>
+            {
+                float position = scroll.verticalNormalizedPosition;
+                placement.SetGoal(placement.Goal == recipe ? null : recipe);
+                Show(Tab.Combinations);
+                scroll.verticalNormalizedPosition = position;
+            });
         }
 
         public void Close()
@@ -338,7 +371,7 @@ namespace PokerDefense.UI
         {
             UnitDefinition unit = recipe.result;
             string unitName = ShowPortrait(index, unit);
-            titles[index].text = $"<color=#EBC787>조합</color>  {NameText(unit, unitName)}";
+            titles[index].text = $"<color=#EBC787>{(placement != null && placement.Goal == recipe ? "목표" : "조합")}</color>  {NameText(unit, unitName)}";
 
             bool firstReady = HasMaterialOnBoard(recipe.first);
             bool secondReady = HasMaterialOnBoard(recipe.second);

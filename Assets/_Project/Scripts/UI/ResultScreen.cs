@@ -61,6 +61,26 @@ namespace PokerDefense.UI
             continueButton.gameObject.SetActive(false);
         }
 
+        int? priorBest;
+
+        string ChallengeRecord(int wave)
+        {
+            if (flow.UsedDevSkip || GameSession.IsTutorial) return "연습 기록";
+            const string key = "challenge.best." + RunResult.CurrentRuleset;
+            if (!priorBest.HasValue)
+            {
+                priorBest = PlayerPrefs.GetInt(key, 0);
+                if (wave > priorBest.Value)
+                {
+                    PlayerPrefs.SetInt(key, wave);
+                    PlayerPrefs.Save();
+                }
+            }
+            if (priorBest == 0) return "첫 도전 기록";
+            int delta = wave - priorBest.Value;
+            return delta > 0 ? $"기기 신기록 +{delta}" : delta == 0 ? "기기 최고 기록과 동률" : $"기기 최고 {priorBest}W ({delta})";
+        }
+
         void Refresh()
         {
             panel.SetActive(flow.IsFinished);
@@ -87,8 +107,21 @@ namespace PokerDefense.UI
             StringBuilder body = new StringBuilder();
             if (challenge)
             {
-                body.AppendLine($"도전 기록   {context.WaveIndex} / {context.TotalWaves} 웨이브");
-                body.AppendLine($"본편 {context.MainWaves}웨이브   클리어");
+                body.AppendLine($"<color=#EBC787>도전 {context.WaveIndex} / {context.TotalWaves}W · {ChallengeRecord(context.WaveIndex)}</color>");
+                if (context.IsGameOver && flow.LastRound.HasValue)
+                {
+                    var last = flow.LastRound.Value;
+                    string left = EnemyTypeNames.Unresolved(last.Unresolved);
+                    body.Append($"<color=#FFAC99>{(last.BossLeft > 0 ? "보스 생존" : "라이프 소진")} · 남은 적 {last.EnemiesLeft}기");
+                    if (flow.RemainingBossRatio.HasValue)
+                        body.Append($" · 보스 체력 {Mathf.CeilToInt(flow.RemainingBossRatio.Value * 100)}%");
+                    body.AppendLine("</color>");
+                    if (!string.IsNullOrEmpty(left)) body.AppendLine($"<size=80%>{left}</size>");
+                }
+                var mvp = stats.Mvp;
+                if (mvp.amount > 0) body.AppendLine($"누적 피해 1위   {mvp.name} · {mvp.amount:N0}");
+                string first = stats.FirstMythicWave > 0 ? $"{stats.FirstMythicWave}W" : "기록 없음";
+                body.AppendLine($"본편 {context.MainWaves}W 클리어 · 첫 신화 {first}");
             }
             else
             {
@@ -101,8 +134,7 @@ namespace PokerDefense.UI
 
             if (challenge)
             {
-                body.AppendLine();
-                body.Append($"총 플레이 시간   {Duration(flow.ElapsedSeconds)}");
+                body.Append($" · 플레이 {Duration(flow.ElapsedSeconds)}");
             }
             else if (cleared)
             {
@@ -139,11 +171,13 @@ namespace PokerDefense.UI
                 if (meter.Length > 0)
                 {
                     body.AppendLine();
-                    body.Append($"<size=60%><line-height=110%>\n마지막 전투 유닛별 피해\n{meter}</line-height></size>");
+                    body.Append($"<size=60%><line-height={(challenge ? 85 : 110)}%>\n마지막 전투 유닛별 피해\n{meter}</line-height></size>");
                 }
             }
 
-            bodyLabel.text = body.ToString();
+            // 도전 결과에는 잔존 적과 누적 기록이 추가돼 기본 줄 간격을 줄인다.
+            if (challenge) bodyLabel.lineSpacing = 0f;
+            bodyLabel.text = challenge ? $"<size=80%><line-height=105%>{body}</line-height></size>" : body.ToString();
             FitTitle();
         }
 

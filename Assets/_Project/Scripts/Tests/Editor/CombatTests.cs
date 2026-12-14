@@ -212,6 +212,10 @@ namespace PokerDefense.Tests
             List<CombatContext.UnitDamage> damage = combat.CollectDamage();
             Assert.AreEqual(CombatOutcome.Cleared, combat.Outcome);
             Assert.AreEqual(3, damage.Count);
+            Assert.AreEqual(0.6f, combat.DamageShareOf(first).Value, 0.001f);
+            Assert.AreEqual(0.4f, combat.DamageShareOf(board[7]).Value, 0.001f);
+            Assert.AreEqual(0f, combat.DamageShareOf(board[0]).Value);
+            Assert.IsNull(combat.DamageShareOf(new UnitInstance(shooter)));
             Assert.AreSame(first, damage[0].Unit, "피해가 큰 쪽이 앞이고 대표는 앞 칸 유닛");
             Assert.AreEqual(2, damage[0].Count);
             Assert.AreEqual(50f, damage[0].Amount, 0.001f, "적 HP보다 큰 피해까지 셌다");

@@ -134,6 +134,35 @@ namespace PokerDefense.Tests
         }
 
         [Test]
+        public void 지정한_목표는_특수_재료가_없어도_표시한다()
+        {
+            var recipe = table.Combinations.First(r => !r.first.HasStars || !r.second.HasStars);
+            string text = HandAdvice.NextGoal(new GridBoard(), table, recipe);
+            StringAssert.Contains(recipe.result.DisplayName, text);
+            StringAssert.Contains("필요", text);
+            StringAssert.DoesNotContain("-1", text);
+        }
+
+        [Test]
+        public void 이어하기에서_누적_피해와_최초_신화_웨이브를_유지한다()
+        {
+            var stats = new RunStats();
+            var unit = new UnitInstance(table.Combinations[0].first);
+            var row = new CombatContext.UnitDamage { Unit = unit, Amount = 100 };
+            stats.RecordDamage(new[] { row, row });
+            stats.RecordMythic(37);
+            var data = new RunSaveData { firstMythicWave = stats.FirstMythicWave, damageTotals = stats.CaptureDamage() };
+            var saved = UnityEngine.JsonUtility.FromJson<RunSaveData>(UnityEngine.JsonUtility.ToJson(data));
+            stats = new RunStats();
+            stats.RestoreHighlights(saved.firstMythicWave, saved.damageTotals);
+            stats.RecordMythic(50);
+            stats.RecordDamage(new[] { row });
+            Assert.AreEqual(37, stats.FirstMythicWave);
+            Assert.AreEqual(300, stats.Mvp.amount);
+            Assert.AreEqual(unit.Definition.Id, stats.Mvp.id);
+        }
+
+        [Test]
         public void 다음_목표는_남은_횟수가_가장_적은_조합이다()
         {
             HandUnitTable.Combination first = table.Combinations[0];

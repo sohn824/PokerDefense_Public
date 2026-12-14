@@ -166,12 +166,17 @@ namespace PokerDefense.UI
         // 보드에서 가장 가까운 조합 목표 한 줄 (노릴 수 있는 레시피가 없으면 null)
         // 남은 횟수가 가장 적은 레시피를 고르고, 같으면 조합표에 등록된 순서를 따름
         // 성급 없는 재료(특수·조합 유닛)가 보드에 없는 레시피는 노리지 않음
-        public static string NextGoal(GridBoard board, HandUnitTable table)
+        public static string NextGoal(GridBoard board, HandUnitTable table, HandUnitTable.Combination pinned = null)
         {
             if (board == null || table == null)
             {
                 return null;
             }
+
+            if (pinned != null && HasReady(board, pinned.first) && HasReady(board, pinned.second))
+                return $"<color={Green}>{WithObject(pinned.result.DisplayName)} 만들 수 있습니다</color> · 손패 확정 뒤 ◆ 유닛 두 기를 차례로 누르세요";
+            if (pinned != null)
+                return $"<color=#EBC787>목표 {pinned.result.DisplayName}</color> · {Progress(board, table, pinned.first)} · {Progress(board, table, pinned.second)}";
 
             HandUnitTable.Combination best = null;
             int bestNeed = int.MaxValue;
@@ -234,6 +239,7 @@ namespace PokerDefense.UI
                 return $"<color={Green}>{name}{(material.HasStars ? " ★3" : "")} 준비됨</color>";
             }
             int need = Need(board, material);
+            if (need < 0) return $"{name} 필요";
             return need == 0 ? $"{name} 합치면 ★3 완성" : $"{name} {need}번 더 필요";
         }
 

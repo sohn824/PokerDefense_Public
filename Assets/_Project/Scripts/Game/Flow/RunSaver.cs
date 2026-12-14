@@ -56,6 +56,7 @@ namespace PokerDefense.Game
             placement.PendingChanged += OnPendingChanged;
             placement.Placed += OnPlaced;
             placement.BoardChanged += MarkDirty;
+            placement.GoalChanged += MarkDirty;
             combat.CombatStarted += OnCombatStarted;
             combat.CombatFinished += OnCombatFinished;
             stage.Changed += MarkDirty;
@@ -69,6 +70,7 @@ namespace PokerDefense.Game
             placement.PendingChanged -= OnPendingChanged;
             placement.Placed -= OnPlaced;
             placement.BoardChanged -= MarkDirty;
+            placement.GoalChanged -= MarkDirty;
             combat.CombatStarted -= OnCombatStarted;
             combat.CombatFinished -= OnCombatFinished;
             stage.Changed -= MarkDirty;
@@ -184,6 +186,9 @@ namespace PokerDefense.Game
                 waitingForBreak = flow.IsWaitingForBreak,
                 roundSeed = round.LastSeed,
                 summons = stats.Summons,
+                goalResultId = placement.Goal?.result.Id,
+                firstMythicWave = stats.FirstMythicWave,
+                damageTotals = stats.CaptureDamage(),
                 combinations = stats.Combinations,
                 bestHand = stats.BestHand.HasValue ? (int)stats.BestHand.Value : -1,
             };
@@ -323,6 +328,8 @@ namespace PokerDefense.Game
             restoreStarted = true;
             stage.Restore(data.life, data.jokers, data.waveIndex, data.summons, bestHand, bestUnit, data.combinations, data.retirePoints);
             placement.Restore(slots, pending);
+            stage.Stats.RestoreHighlights(data.firstMythicWave, data.damageTotals);
+            placement.RestoreGoal(data.goalResultId);
             round.Restore(data.roundSeed, actions);
             flow.RestoreProgress(data.roundNumber, data.elapsedSeconds, data.usedDevSkip);
 

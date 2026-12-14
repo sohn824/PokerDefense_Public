@@ -1,4 +1,6 @@
 using PokerDefense.Poker;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace PokerDefense.Game
 {
@@ -14,6 +16,49 @@ namespace PokerDefense.Game
         // 소환된 유닛(Pending)을 보드에 놓은 횟수 (배치·머지·교체 모두 포함)
         // 소환을 포기하면 세지 않고, 퇴장해도 줄지 않음
         public int Summons { get; private set; }
+
+        [System.Serializable]
+        public struct DamageTotal
+        {
+            public string id;
+            public string name;
+            public double amount;
+        }
+
+        readonly Dictionary<string, DamageTotal> totals = new Dictionary<string, DamageTotal>();
+        public int FirstMythicWave { get; private set; }
+        public DamageTotal Mvp => totals.Values.OrderByDescending(t => t.amount).FirstOrDefault();
+
+        public void RecordMythic(int wave)
+        {
+            if (FirstMythicWave == 0) FirstMythicWave = wave;
+        }
+
+        public void RecordDamage(IReadOnlyList<CombatContext.UnitDamage> rows)
+        {
+            foreach (var row in rows)
+            {
+                if (row.Amount <= 0) continue;
+                var unit = row.Unit.Definition;
+                if (string.IsNullOrEmpty(unit.Id)) continue;
+                totals.TryGetValue(unit.Id, out var total);
+                total.id = unit.Id;
+                total.name = unit.DisplayName;
+                total.amount += row.Amount;
+                totals[unit.Id] = total;
+            }
+        }
+
+        public DamageTotal[] CaptureDamage() => totals.Values.ToArray();
+
+        public void RestoreHighlights(int wave, DamageTotal[] saved)
+        {
+            FirstMythicWave = wave;
+            totals.Clear();
+            if (saved == null) return;
+            foreach (var total in saved)
+                if (!string.IsNullOrEmpty(total.id)) totals[total.id] = total;
+        }
 
         // 유닛 두 기를 이종 조합한 횟수 (소환 수에는 더하지 않음)
         public int Combinations { get; private set; }
@@ -80,6 +125,7 @@ namespace PokerDefense.Game
                 throw new System.ArgumentOutOfRangeException(nameof(combinations), $"조합 수는 0 이상이어야 함: {combinations}");
             }
 
+            RestoreHighlights(0, null);
             Summons = summons;
             Combinations = combinations;
             BestHand = bestHand;

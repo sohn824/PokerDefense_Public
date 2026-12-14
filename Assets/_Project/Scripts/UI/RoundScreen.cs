@@ -125,6 +125,7 @@ namespace PokerDefense.UI
             controller.Evaluated += ShowResult;
             controller.OddsChanged += Refresh;
             stage.Changed += Refresh;
+            placement.GoalChanged += Refresh;
         }
 
         void OnDisable()
@@ -150,6 +151,7 @@ namespace PokerDefense.UI
             controller.Evaluated -= ShowResult;
             controller.OddsChanged -= Refresh;
             stage.Changed -= Refresh;
+            placement.GoalChanged -= Refresh;
         }
 
         // 페이즈 전환 반영 - 새 교체 단계에서 결과 문구를 비우고 딜 사운드 재생
@@ -588,7 +590,7 @@ namespace PokerDefense.UI
             string jokerGuide = picked == 0 && jokerSlots.Count > 0
                 ? $"<color=#6FD08C>조커를 넣으면 {HandCategoryNames.Of(jokerCategory)}</color>\n깜빡이는 카드를 고른 뒤 조커를 누르세요"
                 : null;
-            string goal = picked == 0 && jokerGuide == null ? HandAdvice.NextGoal(placement.Board, unitTable) : null;
+            string goal = picked == 0 && jokerGuide == null ? HandAdvice.NextGoal(placement.Board, unitTable, placement.Goal) : null;
             showingGoal = goal != null;
             goalPanel.SetActive(showOdds || showingGoal || jokerGuide != null);
 
@@ -654,7 +656,9 @@ namespace PokerDefense.UI
         // category 유닛을 지금 소환하면 보드와 어떻게 이어지는지 (해당 없으면 null)
         string BoardTag(HandCategory category)
         {
-            return HandAdvice.BoardTag(unitTable.GetDefinition(category), placement.Board, unitTable);
+            var definition = unitTable.GetDefinition(category);
+            string tag = HandAdvice.BoardTag(definition, placement.Board, unitTable);
+            return placement.IsGoalMaterial(definition) ? ("목표 재료 " + tag).TrimEnd() : tag;
         }
 
         static string TagSuffix(string tag)

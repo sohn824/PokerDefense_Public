@@ -236,6 +236,24 @@ namespace PokerDefense.UI
         }
 
         // 조합 표시를 바꿈 (빈 문자열이면 숨김)
+        TextMeshPro goalMark;
+
+        public void SetGoalMark(bool visible)
+        {
+            if (visible && goalMark == null)
+            {
+                goalMark = Instantiate(starLabel, transform);
+                goalMark.name = "GoalMark";
+                goalMark.transform.localPosition = new Vector3(-0.29f, 0.2f, 0f);
+                goalMark.transform.localScale = Vector3.one;
+                goalMark.enableVertexGradient = false;
+                goalMark.color = new Color32(255, 213, 116, 255);
+                goalMark.text = "목표";
+                goalMark.sortingOrder = 7;
+            }
+            if (goalMark != null) goalMark.gameObject.SetActive(visible);
+        }
+
         public void SetCombineMark(string text)
         {
             combineMark.text = text;
