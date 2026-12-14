@@ -65,7 +65,10 @@ namespace PokerDefense.UI
 
         string ChallengeRecord(int wave)
         {
-            if (flow.UsedDevSkip || GameSession.IsTutorial) return "연습 기록";
+#if UNITY_EDITOR
+            if (flow.UsedDevSkip) return "연습 기록";
+#endif
+            if (GameSession.IsTutorial) return "연습 기록";
             const string key = "challenge.best." + RunResult.CurrentRuleset;
             if (!priorBest.HasValue)
             {
