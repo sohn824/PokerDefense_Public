@@ -29,6 +29,7 @@ namespace PokerDefense.UI
 
         // 직전 전투를 다시 연 상태인지 (닫아도 DismissBreak를 부르지 않음)
         bool reviewing;
+        DamageMeterView meter;
 
         // 씬에 놓인 배치 (본문이 제목과 안내 문구 사이보다 길면 이 값에서 늘림)
         Vector2 plateSize;
@@ -45,6 +46,7 @@ namespace PokerDefense.UI
             dismissArea.onClick.AddListener(Proceed);
             panel.SetActive(false);
 
+            meter = new DamageMeterView(bodyLabel, 62f);
             plateSize = plate.sizeDelta;
             titleY = titleLabel.rectTransform.anchoredPosition.y;
             hintY = hintLabel.rectTransform.anchoredPosition.y;
@@ -64,7 +66,7 @@ namespace PokerDefense.UI
         }
 
         // 교체·배치 단계에서 직전 전투 결과를 다시 띄움 (딜미터는 보드 유닛 전부)
-        public void ShowReview(GameFlowController.RoundSummary s)
+        public void ShowReview(GameFlowController.RoundSummary? s)
         {
             if (panel.activeSelf)
             {
@@ -72,7 +74,19 @@ namespace PokerDefense.UI
             }
 
             reviewing = true;
-            Show(s, GridBoard.SlotCount, "탭하여 닫기");
+            var totals = flow.RankedDamage();
+            if (!s.HasValue && totals.Length == 0)
+            {
+                ShowNoRecord();
+                return;
+            }
+
+            titleLabel.text = "피해 기록";
+            bodyLabel.text = s.HasValue ? $"웨이브 {s.Value.Wave} · {BodyText(s.Value)}" : "이어서 진행 중인 판의 누적 기록입니다";
+            meter.ShowHistory(s, totals, 10);
+            hintLabel.text = "탭하여 닫기";
+            FitBody();
+            panel.SetActive(true);
         }
 
         // 직전 전투가 없는 1라운드에 딜미터 버튼을 누르면 기록이 없다는 안내를 띄움
@@ -84,6 +98,7 @@ namespace PokerDefense.UI
             }
 
             reviewing = true;
+            meter.Show(null, 0);
             titleLabel.text = "전투 기록 없음";
             bodyLabel.text = "첫 전투가 끝나면 유닛별 피해가 표시됩니다";
             hintLabel.text = "탭하여 닫기";
@@ -95,7 +110,8 @@ namespace PokerDefense.UI
         void Show(GameFlowController.RoundSummary s, int meterRows, string hint)
         {
             titleLabel.text = s.Cleared ? $"웨이브 {s.Wave} 클리어" : $"웨이브 {s.Wave} 시간 초과";
-            bodyLabel.text = BodyText(s, meterRows);
+            bodyLabel.text = BodyText(s);
+            meter.Show(s, meterRows);
             hintLabel.text = hint;
             FitBody();
 
@@ -107,17 +123,18 @@ namespace PokerDefense.UI
         {
             RectTransform body = bodyLabel.rectTransform;
             float space = bodyTop - bodyBottom;
-            float extra = Mathf.Max(0f, bodyLabel.GetPreferredValues(bodyLabel.text, body.sizeDelta.x, 0f).y - space);
+            float extra = Mathf.Max(0f, bodyLabel.GetPreferredValues(bodyLabel.text, body.sizeDelta.x, 0f).y + meter.Height + 18f - space);
 
             plate.sizeDelta = new Vector2(plateSize.x, plateSize.y + extra);
-            body.anchoredPosition = new Vector2(body.anchoredPosition.x, (bodyTop + bodyBottom) * 0.5f);
-            body.sizeDelta = new Vector2(body.sizeDelta.x, space + extra);
+            body.anchoredPosition = new Vector2(body.anchoredPosition.x, (bodyTop + bodyBottom + meter.Height) * 0.5f);
+            body.sizeDelta = new Vector2(body.sizeDelta.x, space + extra - meter.Height);
+            meter.SetTop(bodyBottom - extra * 0.5f + meter.Height);
             titleLabel.rectTransform.anchoredPosition = new Vector2(titleLabel.rectTransform.anchoredPosition.x, titleY + extra * 0.5f);
             hintLabel.rectTransform.anchoredPosition = new Vector2(hintLabel.rectTransform.anchoredPosition.x, hintY - extra * 0.5f);
         }
 
-        // 라운드 결과 화면의 본문 문구를 만듦 (전투 결과 요약, 다음 Act 예고, 딜미터 최대 meterRows줄)
-        static string BodyText(GameFlowController.RoundSummary s, int meterRows)
+        // 라운드 결과 화면의 본문 문구를 만듦 (전투 결과 요약, 다음 Act 예고)
+        static string BodyText(GameFlowController.RoundSummary s)
         {
             string line;
 
@@ -137,15 +154,11 @@ namespace PokerDefense.UI
                 }
             }
 
+            line += $"\n<size=82%>{DamageMeterText.Summary(s)}</size>";
+
             if (s.NextAct > 0)
             {
                 line += $"\n<size=80%>다음 · ACT {s.NextAct} · {ActSubtitle(s.NextAct)}</size>";
-            }
-
-            string meter = DamageMeterText.Lines(s.Damage, meterRows);
-            if (meter.Length > 0)
-            {
-                line += $"\n\n<size=72%>{meter}</size>";
             }
 
             return line;

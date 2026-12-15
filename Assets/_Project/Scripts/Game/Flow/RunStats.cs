@@ -38,16 +38,25 @@ namespace PokerDefense.Game
         {
             foreach (var row in rows)
             {
-                if (row.Amount <= 0) continue;
-                var unit = row.Unit.Definition;
-                if (string.IsNullOrEmpty(unit.Id)) continue;
-                totals.TryGetValue(unit.Id, out var total);
-                total.id = unit.Id;
-                total.name = unit.DisplayName;
-                total.amount += row.Amount;
-                totals[unit.Id] = total;
+                RecordDamage(row.Unit.Definition, row.Amount);
             }
         }
+
+        internal void RecordDamage(UnitDefinition unit, float amount)
+        {
+            if (amount <= 0f || string.IsNullOrEmpty(unit.Id))
+            {
+                return;
+            }
+
+            totals.TryGetValue(unit.Id, out var total);
+            total.id = unit.Id;
+            total.name = unit.DisplayName;
+            total.amount += amount;
+            totals[unit.Id] = total;
+        }
+
+        public DamageTotal[] RankedDamage() => totals.Values.OrderByDescending(t => t.amount).ToArray();
 
         public DamageTotal[] CaptureDamage() => totals.Values.ToArray();
 

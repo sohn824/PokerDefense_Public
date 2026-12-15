@@ -99,6 +99,13 @@ namespace PokerDefense.Tests
             Assert.AreEqual(0f, record.board[2].damage);
             Assert.IsEmpty(record.remainingEnemies);
             Assert.AreEqual(0f, record.remainingHp);
+
+            var summary = new GameFlowController.RoundSummary(1, 0, 0, combat);
+            Assert.IsTrue(summary.Cleared);
+            Assert.AreEqual(combat.ElapsedTime, summary.Elapsed);
+            Assert.Less(summary.Elapsed, summary.TimeLimit);
+            Assert.AreEqual(0f, summary.RemainingMaxHp);
+            Assert.AreEqual(100f, summary.Damage[0].Amount);
         }
 
         [Test]
@@ -124,6 +131,13 @@ namespace PokerDefense.Tests
             Assert.IsTrue(record.remainingEnemies[1].pending);
             Assert.AreEqual(200f, record.remainingEnemies[1].hp);
             Assert.AreEqual(370f, record.remainingHp);
+
+            var summary = new GameFlowController.RoundSummary(99, 2, 0, combat);
+            Assert.AreEqual(record.remainingHp, summary.RemainingHp);
+            Assert.AreEqual(400f, summary.RemainingMaxHp);
+            Assert.AreEqual(0.5f, summary.Elapsed);
+            Assert.AreEqual(2, summary.EnemiesLeft);
+            Assert.IsFalse(summary.Cleared);
         }
 
         [Test]
@@ -149,6 +163,24 @@ namespace PokerDefense.Tests
             Run(next, 1f);
             Assert.AreEqual(0, next.ShotCountOf(unit));
             Assert.AreEqual(direction, new CombatContext(board, wave, next).AimOf(unit));
+        }
+
+        [Test]
+        public void 전투_요약의_총_피해에는_퇴장한_유닛도_포함된다()
+        {
+            var board = BoardWith(new UnitInstance(assets.Unit(40f, range: 100f)));
+            var combat = new CombatContext(board, assets.Wave(assets.Enemy(100f, 0f), 1, timeLimit: 1f));
+            combat.Tick(0.1f);
+            board.ClearAt(7);
+            Run(combat, 1f);
+
+            var summary = new GameFlowController.RoundSummary(1, 1, 0, combat);
+            Assert.IsEmpty(summary.Damage);
+            Assert.AreEqual(40f, summary.TotalDamage);
+            Assert.AreEqual(60f, summary.RemainingHp);
+            var stats = new RunStats();
+            combat.RecordRunDamage(stats);
+            Assert.AreEqual(40d, stats.RankedDamage()[0].amount);
         }
 
         // ---------- 공격 ----------

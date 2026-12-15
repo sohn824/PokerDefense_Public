@@ -158,9 +158,20 @@ namespace PokerDefense.Game
         {
             if (unit == null || !damageDealt.TryGetValue(unit, out float damage))
                 return null;
-            float total = damageDealt.Values.Sum();
+            float total = TotalDamage;
             return total > 0f ? damage / total : 0f;
         }
+
+        // 전투 도중 퇴장하거나 합쳐진 유닛의 피해도 포함한다.
+        public void RecordRunDamage(RunStats stats)
+        {
+            foreach (var entry in damageDealt)
+            {
+                stats.RecordDamage(entry.Key.Definition, entry.Value);
+            }
+        }
+
+        public float TotalDamage => damageDealt.Values.Sum();
 
         public float DamageOf(UnitInstance unit)
         {

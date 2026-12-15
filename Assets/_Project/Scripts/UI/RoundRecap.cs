@@ -7,10 +7,10 @@ namespace PokerDefense.UI
     /**
      * RoundRecap
      *
-     * 교체·배치 단계에 직전 전투의 "딜미터" 버튼을 보여주는 클래스 (전투 중이면 숨김)
+     * 교체·배치 단계에 "딜미터" 버튼을 보여주는 클래스 (전투 중이면 숨김)
      * 직전 전투가 없는 1라운드에 누르면 아직 기록이 없다는 안내 창을 띄움
      * 누르면 라운드 결과 화면(RoundBreakScreen)을 다시 열어 남은 적·조커·유닛별 피해(딜미터) 전체를 보여줌
-     * GameFlowController.LastRound를 읽어 표시함
+     * 직전 전투와 이번 판 누적 피해를 전환할 수 있음
      */
     public sealed class RoundRecap : MonoBehaviour
     {
@@ -28,14 +28,7 @@ namespace PokerDefense.UI
 
         void Open()
         {
-            if (flow.LastRound.HasValue)
-            {
-                breakScreen.ShowReview(flow.LastRound.Value);
-            }
-            else
-            {
-                breakScreen.ShowNoRecord();
-            }
+            breakScreen.ShowReview(flow.LastRound);
         }
 
         void Update()

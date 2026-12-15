@@ -144,6 +144,27 @@ namespace PokerDefense.Tests
         }
 
         [Test]
+        public void 누적_딜미터는_성급을_합산하고_이어하기_후에도_피해량순으로_정렬한다()
+        {
+            var first = new UnitInstance(table.Combinations[0].first);
+            var second = new UnitInstance(table.Combinations[0].second);
+            var stats = new RunStats();
+            stats.RecordDamage(new[]
+            {
+                new CombatContext.UnitDamage { Unit = first, Amount = 30 },
+                new CombatContext.UnitDamage { Unit = second, Amount = 60 }
+            });
+            var resumed = new RunStats();
+            resumed.RestoreHighlights(0, stats.CaptureDamage());
+            resumed.RecordDamage(new[] { new CombatContext.UnitDamage { Unit = first.Promoted(), Amount = 45 } });
+            var ranked = resumed.RankedDamage();
+            Assert.AreEqual(2, ranked.Length);
+            Assert.AreEqual(first.Definition.Id, ranked[0].id);
+            Assert.AreEqual(75d, ranked[0].amount);
+            Assert.AreEqual(60d, ranked[1].amount);
+        }
+
+        [Test]
         public void 이어하기에서_누적_피해와_최초_신화_웨이브를_유지한다()
         {
             var stats = new RunStats();

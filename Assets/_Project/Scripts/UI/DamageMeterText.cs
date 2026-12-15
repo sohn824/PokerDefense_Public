@@ -1,81 +1,301 @@
 using System.Collections.Generic;
-using System.Text;
 using PokerDefense.Game;
+using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace PokerDefense.UI
 {
-    /**
-     * DamageMeterText
-     *
-     * 직전 전투에서 유닛마다 넣은 피해를 막대와 수치로 적은 문구 (라운드 결과 화면·직전 전투 줄이 사용)
-     * 같은 유닛·같은 성급은 한 줄로 합쳐 ×N으로 적음
-     * 막대는 가장 많이 넣은 유닛을 꽉 찬 칸으로 두고 나머지를 비율대로 채움
-     * 막대 색은 유닛 희귀도 색, 괄호 안은 전체 피해 중 비율
-     */
     public static class DamageMeterText
     {
-        // 막대 칸 수
-        const int BarCells = 10;
-
-        // 막대 한 칸 (정적 글꼴에 있는 글자여야 함)
-        const char Cell = '■';
-
-        // 빈 막대 칸 색
-        const string EmptyColor = "#3A3F4A";
-
-        // 문구 왼쪽 여백 (문구 폭의 비율, 긴 유닛 이름도 한 줄에 들어가게 맞춘 값)
-        const string LeftMargin = "6%";
-
-        // damage의 앞에서부터 최대 limit줄을 적음 (유닛이 없으면 빈 문자열)
-        public static string Lines(IReadOnlyList<CombatContext.UnitDamage> damage, int limit)
+        public static string Summary(GameFlowController.RoundSummary round)
         {
-            if (damage == null || damage.Count == 0)
+            if (round.Cleared)
             {
-                return "";
+                float spare = Mathf.Max(0f, round.TimeLimit - round.Elapsed);
+                return $"전투 {round.Elapsed:0.0}초 / {round.TimeLimit:0.#}초   ·   남은 시간 {spare:0.0}초";
             }
 
-            // damage는 큰 순서라 첫 유닛이 가장 많이 넣은 유닛
-            float top = damage[0].Amount;
-            float total = 0f;
-            for (int i = 0; i < damage.Count; i++)
+            if (round.RemainingMaxHp <= 0f)
             {
-                total += damage[i].Amount;
+                return string.Empty;
             }
 
-            // 쓰는 두 화면 모두 가운데 정렬이라 줄마다 막대 시작점이 달라짐
-            // 이 문구만 왼쪽 정렬하고 왼쪽 여백을 줘서 막대를 한 줄로 맞춤
-            StringBuilder text = new StringBuilder($"<align=left><margin-left={LeftMargin}>");
-            int count = Mathf.Min(limit, damage.Count);
+            float percent = round.RemainingHp / round.RemainingMaxHp * 100f;
+            string ratio = Share(percent);
+            return $"남은 적 체력   {Mathf.CeilToInt(round.RemainingHp):N0} / {Mathf.CeilToInt(round.RemainingMaxHp):N0}   ({ratio})";
+        }
 
-            for (int i = 0; i < count; i++)
+        public static string Share(float percent)
+        {
+            if (percent > 0f && percent < 1f)
             {
-                CombatContext.UnitDamage entry = damage[i];
-                UnitDefinition definition = entry.Unit.Definition;
+                return "1% 미만";
+            }
+            return $"{percent:0.#}%";
+        }
+    }
 
-                // 조금이라도 넣었으면 한 칸은 채워서 0과 구분함
-                int filled = top > 0f ? Mathf.RoundToInt(BarCells * entry.Amount / top) : 0;
-                if (entry.Amount > 0f && filled == 0)
+    // 결과 화면별로 행을 한 번만 만들고, 다시 열 때 내용과 표시할 행 수만 바꾼다.
+    sealed class DamageMeterView
+    {
+        const float HeaderHeight = 62f;
+        const float TabHeight = 76f;
+        Button recentTab, totalTab, previous, next;
+        PlacementController placement;
+        GameFlowController.RoundSummary? recent;
+        RunStats.DamageTotal[] totals;
+        double cumulativeDamage;
+        int pageSize;
+        int page;
+        bool cumulative;
+        bool history;
+        readonly RectTransform root;
+        readonly TMP_Text template;
+        readonly TMP_Text header;
+        readonly UnitInfoCard info;
+        readonly List<Row> rows = new List<Row>();
+        readonly float rowHeight;
+
+        sealed class Row
+        {
+            public RectTransform Root;
+            public RawImage Portrait;
+            public TMP_Text Name;
+            public TMP_Text Amount;
+            public TMP_Text Share;
+            public RectTransform Fill;
+            public Image Accent;
+        }
+
+        public DamageMeterView(TMP_Text body, float height)
+        {
+            template = body;
+            rowHeight = height;
+            info = Object.FindAnyObjectByType<UnitInfoCard>(FindObjectsInactive.Include);
+            root = Rect("DamageMeter", body.transform.parent, 0, 0, 880, 0);
+            root.pivot = new Vector2(0.5f, 1f);
+            root.gameObject.SetActive(false);
+            header = Label(root, "Total", 0, -HeaderHeight / 2, 880, 28, TextAlignmentOptions.Center);
+        }
+
+        public float Height => root.sizeDelta.y;
+
+        public void Show(GameFlowController.RoundSummary? summary, int limit)
+        {
+            history = false;
+            recent = summary;
+            totals = null;
+            pageSize = limit;
+            SelectTab(false);
+        }
+
+        public void ShowHistory(GameFlowController.RoundSummary? summary, RunStats.DamageTotal[] ranked, int limit)
+        {
+            // 랭킹 서버의 응답으로 결과 창이 다시 그려져도 보던 탭과 페이지를 유지한다.
+            bool preserve = history && recent?.Wave == summary?.Wave;
+            history = true;
+            recent = summary;
+            totals = ranked;
+            pageSize = limit;
+            cumulativeDamage = 0;
+            foreach (var entry in totals)
+            {
+                cumulativeDamage += entry.amount;
+            }
+
+            if (recentTab == null)
+            {
+                placement = Object.FindAnyObjectByType<PlacementController>(FindObjectsInactive.Include);
+                recentTab = ButtonAt("직전 전투", -216, -34, 420, 68, () => SelectTab(false));
+                totalTab = ButtonAt("이번 판 누적", 216, -34, 420, 68, () => SelectTab(true));
+                previous = ButtonAt("이전", -372, -107, 130, 56, () => ChangePage(-1));
+                next = ButtonAt("다음", 372, -107, 130, 56, () => ChangePage(1));
+            }
+            if (!preserve)
+            {
+                SelectTab(!summary.HasValue);
+                return;
+            }
+            Render();
+        }
+
+        Button ButtonAt(string text, float x, float y, float width, float height, UnityEngine.Events.UnityAction click)
+        {
+            var rect = Rect(text, root, x, y, width, height);
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = rect.gameObject.AddComponent<Image>();
+            button.targetGraphic.color = UiStyle.BorderMuted;
+            button.onClick.AddListener(click);
+            Label(rect, "Label", 0, 0, width, 31, TextAlignmentOptions.Center).text = text;
+            return button;
+        }
+
+        void SelectTab(bool showTotal)
+        {
+            cumulative = showTotal;
+            page = 0;
+            Render();
+        }
+
+        void ChangePage(int delta)
+        {
+            page += delta;
+            Render();
+        }
+
+        void Render()
+        {
+            var damage = recent?.Damage;
+            int recentCount = damage?.Count ?? 0;
+            int totalCount = totals?.Length ?? 0;
+            int length = cumulative ? totalCount : recentCount;
+            int pages = Mathf.Max(1, Mathf.CeilToInt(length / (float)Mathf.Max(1, pageSize)));
+            page = Mathf.Clamp(page, 0, pages - 1);
+            int offset = page * pageSize;
+            int count = Mathf.Min(pageSize, length - offset);
+            double total = cumulative ? cumulativeDamage : recent?.TotalDamage ?? 0f;
+            bool visible = history || count > 0 || total > 0;
+            root.gameObject.SetActive(visible);
+            // 두 탭의 높이를 맞춰 탭 전환이나 페이지 이동 중에 버튼이 움직이지 않게 한다.
+            int capacity = history ? Mathf.Min(pageSize, Mathf.Max(recentCount, totalCount)) : count;
+            float inset = history ? TabHeight : 0f;
+            root.sizeDelta = new Vector2(880, visible ? inset + HeaderHeight + rowHeight * capacity : 0f);
+            if (!visible)
+            {
+                return;
+            }
+
+            if (recentTab != null)
+            {
+                recentTab.gameObject.SetActive(history);
+                totalTab.gameObject.SetActive(history);
+                recentTab.interactable = recent.HasValue;
+                recentTab.targetGraphic.color = cumulative ? UiStyle.BorderMuted : UiStyle.ButtonPrimary;
+                totalTab.targetGraphic.color = cumulative ? UiStyle.ButtonPrimary : UiStyle.BorderMuted;
+                previous.gameObject.SetActive(history && pages > 1);
+                next.gameObject.SetActive(history && pages > 1);
+                previous.interactable = page > 0;
+                next.interactable = page + 1 < pages;
+            }
+
+            header.rectTransform.anchoredPosition = new Vector2(0, -inset - HeaderHeight / 2);
+            header.rectTransform.sizeDelta = new Vector2(history && pages > 1 ? 598 : 880, 44);
+            string title = cumulative ? "성급 합산" : "유닛별 피해";
+            string suffix = history && pages > 1 ? $"   ·   {page + 1} / {pages}" : "";
+            if (!history && count < length)
+            {
+                suffix = $"   ·   상위 {count}";
+            }
+            if (!cumulative && damage != null)
+            {
+                double onBoard = 0;
+                foreach (var entry in damage)
                 {
-                    filled = 1;
+                    onBoard += entry.Amount;
                 }
-
-                int percent = total > 0f ? Mathf.RoundToInt(100f * entry.Amount / total) : 0;
-                string star = definition.HasStars ? $" ★{entry.Unit.Star}" : "";
-                string copies = entry.Count > 1 ? $" ×{entry.Count}" : "";
-
-                if (i > 0)
+                if (total - onBoard > System.Math.Max(0.01, total * 0.00001))
                 {
-                    text.Append('\n');
+                    title = "퇴장 전 피해 포함";
                 }
-
-                text.Append($"<color={UnitRarityNames.HexOf(definition.Rarity)}>{new string(Cell, filled)}</color>");
-                text.Append($"<color={EmptyColor}>{new string(Cell, BarCells - filled)}</color>");
-                text.Append($" {definition.DisplayName}{star}{copies}  {entry.Amount:N0} ({percent}%)");
+            }
+            header.text = length == 0 && total == 0 ? "기록된 피해가 없습니다"
+                : $"<color=#EBC787>{title}</color>   ·   총 피해 {total:N0}{suffix}";
+            while (rows.Count < count)
+            {
+                rows.Add(CreateRow(rows.Count));
             }
 
-            text.Append("</margin></align>");
-            return text.ToString();
+            for (int i = 0; i < rows.Count; i++)
+            {
+                Row row = rows[i];
+                row.Root.gameObject.SetActive(i < count);
+                if (i >= count)
+                {
+                    continue;
+                }
+                row.Root.anchoredPosition = new Vector2(0, -inset - HeaderHeight - (i + 0.5f) * rowHeight);
+                if (cumulative)
+                {
+                    var entry = totals[offset + i];
+                    var definition = placement != null ? placement.UnitTable.FindById(entry.id) : null;
+                    SetRow(row, definition, entry.name, entry.amount, total);
+                }
+                else
+                {
+                    var entry = damage[offset + i];
+                    var unit = entry.Unit;
+                    string star = unit.HasStars ? $" <color=#FFD76B>★{unit.Star}</color>" : "";
+                    string copies = entry.Count > 1 ? $" ×{entry.Count}" : "";
+                    SetRow(row, unit.Definition, unit.Definition.DisplayName, entry.Amount, total, star + copies);
+                }
+            }
+        }
+
+        void SetRow(Row row, UnitDefinition definition, string fallback, double amount, double total, string suffix = "")
+        {
+            var visual = info != null && definition != null ? info.VisualOf(definition) : null;
+            row.Portrait.enabled = visual != null;
+            if (visual != null)
+            {
+                row.Portrait.texture = visual.portrait.texture;
+                row.Portrait.uvRect = visual.FaceUv();
+            }
+            row.Name.text = (visual != null && !string.IsNullOrEmpty(visual.displayName) ? visual.displayName : fallback) + suffix;
+            row.Amount.text = $"{amount:N0}";
+            float share = total > 0 ? Mathf.Clamp01((float)(amount / total)) : 0f;
+            row.Share.text = DamageMeterText.Share(share * 100f);
+            row.Accent.color = definition != null ? UnitRarityNames.ColorOf(definition.Rarity) : UiStyle.TextMuted;
+            row.Fill.anchorMax = new Vector2(share, 1f);
+        }
+
+        public void SetTop(float y) => root.anchoredPosition = new Vector2(0, y);
+
+        Row CreateRow(int index)
+        {
+            var line = Rect("Unit", root, 0, -HeaderHeight - (index + 0.5f) * rowHeight, 880, rowHeight);
+            float size = rowHeight - 6f;
+            var portrait = Rect("Portrait", line, -410, 0, size, size).gameObject.AddComponent<RawImage>();
+            portrait.raycastTarget = false;
+            var track = Rect("Track", line, 41, 0, 234, 12).gameObject.AddComponent<Image>();
+            track.raycastTarget = false;
+            track.color = new Color(0.23f, 0.26f, 0.32f);
+            var fill = Rect("Damage", track.transform, 0, 0, 0, 0);
+            fill.anchorMin = fill.pivot = Vector2.zero;
+            var accent = fill.gameObject.AddComponent<Image>();
+            accent.raycastTarget = false;
+            return new Row
+            {
+                Root = line, Portrait = portrait, Fill = fill, Accent = accent,
+                Name = Label(line, "Name", -232, 0, 282, 29, TextAlignmentOptions.MidlineLeft),
+                Amount = Label(line, "Amount", 236, 0, 136, 29, TextAlignmentOptions.MidlineRight, Color.white),
+                Share = Label(line, "Share", 389, 0, 102, 27, TextAlignmentOptions.MidlineRight, UiStyle.TitleGold),
+            };
+        }
+
+        TMP_Text Label(Transform parent, string name, float x, float y, float width, float size, TextAlignmentOptions alignment, Color? color = null)
+        {
+            var label = Rect(name, parent, x, y, width, 44).gameObject.AddComponent<TextMeshProUGUI>();
+            label.font = template.font;
+            label.fontSharedMaterial = template.fontSharedMaterial;
+            label.color = color ?? template.color;
+            label.alignment = alignment;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 20;
+            label.fontSizeMax = size;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.raycastTarget = false;
+            return label;
+        }
+
+        RectTransform Rect(string name, Transform parent, float x, float y, float w, float h)
+        {
+            var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(.5f, parent == root ? 1f : .5f);
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.sizeDelta = new Vector2(w, h);
+            return rect;
         }
     }
 }

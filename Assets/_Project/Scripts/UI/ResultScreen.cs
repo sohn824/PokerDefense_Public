@@ -32,6 +32,7 @@ namespace PokerDefense.UI
         // 본문과 제목 중심 사이의 최소 간격, 씬에 놓인 제목 높이
         const float TitleGap = 90f;
         float titleY;
+        DamageMeterView meter;
 
         // 계속 도전 버튼을 보일 때 두 버튼을 좌우로 벌리는 거리
         const float ButtonSpread = 215f;
@@ -40,6 +41,7 @@ namespace PokerDefense.UI
         void Awake()
         {
             titleY = titleLabel.rectTransform.anchoredPosition.y;
+            meter = new DamageMeterView(bodyLabel, 52f);
             BuildContinueButton();
             restartButton.onClick.AddListener(Restart);
             flow.FlowChanged += Refresh;
@@ -170,31 +172,33 @@ namespace PokerDefense.UI
                 body.Append(ranking);
             }
 
-            // 마지막 전투의 딜미터 (본문 줄 간격이 넓어 이 부분만 줄 높이를 줄임)
-            if (flow.LastRound.HasValue)
+            var lastRound = flow.LastRound;
+            if (lastRound.HasValue)
             {
-                string meter = DamageMeterText.Lines(flow.LastRound.Value.Damage, MeterRows);
-                if (meter.Length > 0)
-                {
-                    body.AppendLine();
-                    body.Append($"<size=60%><line-height={(challenge ? 85 : 110)}%>\n마지막 전투 유닛별 피해\n{meter}</line-height></size>");
-                }
+                body.AppendLine();
+                body.Append($"<color=#EBC787>{DamageMeterText.Summary(lastRound.Value)}</color>");
             }
 
-            // 도전 결과에는 잔존 적과 누적 기록이 추가돼 기본 줄 간격을 줄인다.
-            if (challenge) bodyLabel.lineSpacing = 0f;
-            bodyLabel.text = challenge ? $"<size=80%><line-height=105%>{body}</line-height></size>" : body.ToString();
-            FitTitle();
+            meter.ShowHistory(lastRound, flow.RankedDamage(), MeterRows);
+            bodyLabel.lineSpacing = 0f;
+            bodyLabel.text = body.ToString();
+            FitResult(challenge);
         }
 
-        // 본문은 가운데를 기준으로 위아래로 늘어나므로, 줄이 많으면 제목을 위로 밀어냄
-        void FitTitle()
+        // 버튼 위에 딜미터 공간을 먼저 확보하고 남은 높이에 결과 요약을 맞춘다.
+        void FitResult(bool challenge)
         {
             RectTransform body = bodyLabel.rectTransform;
-            float height = bodyLabel.GetPreferredValues(bodyLabel.text, body.rect.width, 0f).y;
-            RectTransform title = titleLabel.rectTransform;
-            title.anchoredPosition = new Vector2(title.anchoredPosition.x,
-                Mathf.Max(titleY, body.anchoredPosition.y + height * 0.5f + TitleGap));
+            RectTransform button = (RectTransform)restartButton.transform;
+            float bottom = button.anchoredPosition.y + button.sizeDelta.y * 0.5f + 22f;
+            float top = titleY - TitleGap;
+            float available = top - bottom - meter.Height;
+            bodyLabel.enableAutoSizing = true;
+            bodyLabel.fontSizeMin = 22f;
+            bodyLabel.fontSizeMax = challenge ? 33f : 38f;
+            body.sizeDelta = new Vector2(body.sizeDelta.x, available);
+            body.anchoredPosition = new Vector2(0f, top - available * 0.5f);
+            meter.SetTop(bottom + meter.Height);
         }
 
         // RankingLine - 결과 화면에 넣을 랭킹 줄 문구를 만듦

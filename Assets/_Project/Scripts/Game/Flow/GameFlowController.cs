@@ -23,21 +23,54 @@ namespace PokerDefense.Game
         // 전투 한 판을 마친 직후의 요약 (라운드 결과 화면이 사용)
         public readonly struct RoundSummary
         {
-            public RoundSummary(int wave, bool cleared, int enemiesLeft, int lifeLost, int jokerGained, int nextAct,
-                int bossLeft, IReadOnlyList<CombatContext.UnresolvedCount> unresolved,
-                IReadOnlyList<CombatContext.UnitDamage> damage)
+            public RoundSummary(int wave, int lifeLost, int nextAct, CombatContext combat)
             {
                 Wave = wave;
-                Cleared = cleared;
-                EnemiesLeft = enemiesLeft;
+                Cleared = combat.Outcome == CombatOutcome.Cleared;
+                EnemiesLeft = combat.UnresolvedEnemies;
                 LifeLost = lifeLost;
-                JokerGained = jokerGained;
+                JokerGained = Cleared ? combat.Wave.JokerReward : 0;
                 NextAct = nextAct;
-                BossLeft = bossLeft;
-                Unresolved = unresolved;
-                Damage = damage;
+                BossLeft = combat.UnresolvedBosses;
+                Unresolved = combat.CollectUnresolved();
+                Damage = combat.CollectDamage();
+                TotalDamage = combat.TotalDamage;
+                TimeLimit = combat.Wave.TimeLimit;
+                Elapsed = Mathf.Min(combat.ElapsedTime, TimeLimit);
+
+                // 분모는 남은 적의 최대 체력 합계다. 등장 대기 중인 적은 체력이 가득 찬 상태로 센다.
+                float hp = 0f, max = 0f, bossHp = 0f, bossMax = 0f;
+                foreach (var enemy in combat.Enemies)
+                {
+                    hp += enemy.Hp;
+                    max += enemy.MaxHp;
+                    if (enemy.Definition.Type == EnemyType.Boss)
+                    {
+                        bossHp += enemy.Hp;
+                        bossMax += enemy.MaxHp;
+                    }
+                }
+                foreach (var spawn in combat.PendingEnemies())
+                {
+                    hp += spawn.hp;
+                    max += spawn.hp;
+                    if (spawn.enemy.Type == EnemyType.Boss)
+                    {
+                        bossHp += spawn.hp;
+                        bossMax += spawn.hp;
+                    }
+                }
+                RemainingHp = hp;
+                RemainingMaxHp = max;
+                BossRatio = bossMax > 0f ? bossHp / bossMax : (float?)null;
             }
 
+            public float TotalDamage { get; }
+            public float TimeLimit { get; }
+            public float Elapsed { get; }
+            public float RemainingHp { get; }
+            public float RemainingMaxHp { get; }
+            public float? BossRatio { get; }
             public int Wave { get; }
             public bool Cleared { get; }
             public int EnemiesLeft { get; }
@@ -86,7 +119,8 @@ namespace PokerDefense.Game
         // 직전 전투의 요약 스냅샷 (라운드 결과 화면·직전 전투 회고(RoundRecap)·최종 결과 화면이 공유)
         // 다음 전투가 끝날 때 교체됨, 첫 전투 전에는 null
         public RoundSummary? LastRound { get; private set; }
-        public float? RemainingBossRatio { get; private set; }
+        public RunStats.DamageTotal[] RankedDamage() => stage.Stats.RankedDamage();
+        public float? RemainingBossRatio => LastRound?.BossRatio;
 
         // 루프가 멈춘 시점까지 걸린 시간 (최종 결과 화면이 사용)
         public float ElapsedSeconds { get; private set; }
@@ -174,18 +208,9 @@ namespace PokerDefense.Game
         void OnCombatFinished(CombatOutcome outcome, int unresolved)
         {
             // 스냅샷은 게임이 끝났든 아니든 항상 남김 (최종 결과 화면도 이 값을 씀)
-            RoundSummary summary = BuildSummary(outcome, unresolved);
+            RoundSummary summary = BuildSummary();
             LastRound = summary;
-            stage.Stats.RecordDamage(summary.Damage);
-            RemainingBossRatio = null;
-            float hp = 0f, max = 0f;
-            foreach (var enemy in combat.LatestCombatContext.Enemies)
-            {
-                if (!enemy.IsAlive || enemy.Definition.Type != EnemyType.Boss) continue;
-                hp += enemy.Hp;
-                max += enemy.MaxHp;
-            }
-            if (max > 0f) RemainingBossRatio = hp / max;
+            combat.LatestCombatContext.RecordRunDamage(stage.Stats);
 
             // 게임이 끝났으면 라운드 결과 화면 없이 최종 결과 화면으로 바로 넘김
             if (ShouldStop())
@@ -200,19 +225,13 @@ namespace PokerDefense.Game
             RoundSettled?.Invoke(summary);
         }
 
-        RoundSummary BuildSummary(CombatOutcome outcome, int unresolved)
+        RoundSummary BuildSummary()
         {
-            bool cleared = outcome == CombatOutcome.Cleared;
-            int lifeLost = stage.Stage.LastLifeLost;
-            int jokerGained = cleared ? combat.LatestCombatContext.Wave.JokerReward : 0;
-
             // 11·21·31·41라운드가 각각 Act 2~5의 시작
             int next = RoundNumber + 1;
             int nextAct = next == 11 || next == 21 || next == 31 || next == 41 ? next / 10 + 1 : 0;
 
-            return new RoundSummary(RoundNumber, cleared, unresolved, lifeLost, jokerGained, nextAct,
-                combat.LatestCombatContext.UnresolvedBosses, combat.LatestCombatContext.CollectUnresolved(),
-                combat.LatestCombatContext.CollectDamage());
+            return new RoundSummary(RoundNumber, stage.Stage.LastLifeLost, nextAct, combat.LatestCombatContext);
         }
 
         // DismissBreak - 라운드 결과 화면이 닫혔다는 신호, 대기를 풀고 다음 라운드로 넘김
