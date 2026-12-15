@@ -162,6 +162,21 @@ namespace PokerDefense.Game
             return total > 0f ? damage / total : 0f;
         }
 
+        public float DamageOf(UnitInstance unit)
+        {
+            return damageDealt.TryGetValue(unit, out float damage) ? damage : 0f;
+        }
+
+        // 전투 종료 시 아직 등장하지 않은 적도 웨이브의 체력 배율을 반영한다.
+        public IEnumerable<(EnemyDefinition enemy, float hp)> PendingEnemies()
+        {
+            for (int i = nextSpawnIndex; i < waveSchedule.Count; i++)
+            {
+                ScheduledSpawn spawn = waveSchedule[i];
+                yield return (spawn.Enemy, spawn.Enemy.MaxHp * spawn.HpMultiplier);
+            }
+        }
+
         readonly Dictionary<UnitInstance, float> damageDealt = new Dictionary<UnitInstance, float>();
 
         // 최근 피격 기록 (EffectMemorySeconds보다 오래된 것은 Tick마다 버림)

@@ -52,10 +52,80 @@ namespace PokerDefense.Game
             public int life;
         }
 
-        // 웨이브 전투 하나의 성능 (일시정지 동안의 프레임은 빠짐)
         [Serializable]
-        sealed class WavePerf
+        public struct UnitRecord
         {
+            public int slot;
+            public string id;
+            public string name;
+            public int star;
+            public float damage;
+        }
+
+        [Serializable]
+        public struct EnemyRecord
+        {
+            public string id;
+            public string type;
+            public bool pending;
+            public float hp;
+            public float maxHp;
+        }
+
+        // 전투가 끝난 시점의 보드와 남은 적, 프레임 통계
+        [Serializable]
+        public sealed class WaveRecord
+        {
+            public string outcome;
+            public float elapsedSeconds;
+            public List<UnitRecord> board = new List<UnitRecord>();
+            public List<EnemyRecord> remainingEnemies = new List<EnemyRecord>();
+            public float remainingHp;
+
+            public WaveRecord(int number, GridBoard grid, CombatContext context)
+            {
+                wave = number;
+                outcome = context.Outcome.ToString();
+                elapsedSeconds = context.ElapsedTime;
+
+                // 빈 칸은 생략하고 같은 유닛도 슬롯 번호(0부터 시작)로 구분한다.
+                for (int slot = 0; slot < GridBoard.SlotCount; slot++)
+                {
+                    UnitInstance unit = grid[slot];
+                    if (unit == null)
+                    {
+                        continue;
+                    }
+
+                    board.Add(new UnitRecord
+                    {
+                        slot = slot,
+                        id = unit.Definition.Id,
+                        name = unit.Definition.DisplayName,
+                        star = unit.HasStars ? unit.Star : 0,
+                        damage = context.DamageOf(unit),
+                    });
+                }
+
+                foreach (EnemyInstance enemy in context.Enemies)
+                {
+                    AddEnemy(enemy.Definition, enemy.Hp, enemy.MaxHp, false);
+                }
+                foreach (var spawn in context.PendingEnemies())
+                {
+                    AddEnemy(spawn.enemy, spawn.hp, spawn.hp, true);
+                }
+            }
+
+            void AddEnemy(EnemyDefinition enemy, float hp, float maxHp, bool pending)
+            {
+                remainingEnemies.Add(new EnemyRecord
+                {
+                    id = enemy.Id, type = enemy.Type.ToString(), hp = hp, maxHp = maxHp, pending = pending,
+                });
+                remainingHp += hp;
+            }
+
             public int wave;
             public int frames;
 
@@ -71,7 +141,7 @@ namespace PokerDefense.Game
             public float peakMemoryMb;
 
             // 전투가 끝난 순간의 배터리 잔량 (0~1, 알 수 없으면 -1)
-            public float battery;
+            public float battery = -1f;
 
             public int enemies;
         }
@@ -103,7 +173,7 @@ namespace PokerDefense.Game
             public int targetFrameRate;
 
             public List<Entry> entries = new List<Entry>();
-            public List<WavePerf> waves = new List<WavePerf>();
+            public List<WaveRecord> waves = new List<WaveRecord>();
         }
 
         // 이보다 긴 프레임은 앱이 백그라운드에 갔다 온 것으로 보고 성능 집계에서 뺌
@@ -203,7 +273,15 @@ namespace PokerDefense.Game
         void OnFinished(CombatOutcome outcome, int unresolved)
         {
             Record("combat:" + outcome);
-            RecordPerf();
+            var result = new WaveRecord(flow.RoundNumber, placement.Board, combat.LatestCombatContext);
+            RecordPerf(result);
+            journal.waves.Add(result);
+
+            // 종료 알림이 먼저 와서 저장한 경우에도 마지막 전투 결과를 반영한다.
+            if (flow.IsFinished)
+            {
+                Save();
+            }
         }
 
         // 전투 중 한 프레임의 시간·메모리·적 수를 모음 (배속과 상관없는 실제 시간)
@@ -227,8 +305,7 @@ namespace PokerDefense.Game
             }
         }
 
-        // 모은 프레임으로 이번 전투의 성능을 WavePerf 한 건으로 남김 (프레임이 없으면 건너뜀)
-        void RecordPerf()
+        void RecordPerf(WaveRecord result)
         {
             if (frameTimes.Count == 0)
             {
@@ -254,18 +331,14 @@ namespace PokerDefense.Game
                 worstTotal += frameTimes[i];
             }
 
-            journal.waves.Add(new WavePerf
-            {
-                wave = flow.RoundNumber,
-                frames = frameTimes.Count,
-                averageFps = frameTimes.Count / total,
-                low1Fps = worst / worstTotal,
-                maxFrameMs = frameTimes[frameTimes.Count - 1] * 1000f,
-                slowFrames = slow,
-                peakMemoryMb = peakMemory / (1024f * 1024f),
-                battery = SystemInfo.batteryLevel,
-                enemies = peakEnemies,
-            });
+            result.frames = frameTimes.Count;
+            result.averageFps = frameTimes.Count / total;
+            result.low1Fps = worst / worstTotal;
+            result.maxFrameMs = frameTimes[frameTimes.Count - 1] * 1000f;
+            result.slowFrames = slow;
+            result.peakMemoryMb = peakMemory / (1024f * 1024f);
+            result.battery = SystemInfo.batteryLevel;
+            result.enemies = peakEnemies;
         }
         void OnJokerPlaced(int index) => Record("round:joker");
         void OnPlaced(int index, PlacementResult result) => Record("board:" + result);

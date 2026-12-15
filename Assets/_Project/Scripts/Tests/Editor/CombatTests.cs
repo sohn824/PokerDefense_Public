@@ -81,6 +81,51 @@ namespace PokerDefense.Tests
             Assert.AreEqual(250f, combat.Enemies[0].MaxHp, 0.001f);
         }
 
+        [Test]
+        public void 전투_기록은_같은_유닛도_슬롯별로_구분하고_초과_피해를_제외한다()
+        {
+            var definition = assets.Unit(60f, range: 100f);
+            var board = BoardWith(new UnitInstance(definition));
+            board.TryPlace(8, new UnitInstance(definition));
+            board.TryPlace(9, new UnitInstance(definition));
+            var combat = new CombatContext(board, assets.Wave(assets.Enemy(100f, 0f), 1));
+            Run(combat, 1f);
+
+            var record = new RunJournal.WaveRecord(1, board, combat);
+            Assert.AreEqual(3, record.board.Count);
+            Assert.AreEqual(7, record.board[0].slot);
+            Assert.AreEqual(60f, record.board[0].damage);
+            Assert.AreEqual(40f, record.board[1].damage);
+            Assert.AreEqual(0f, record.board[2].damage);
+            Assert.IsEmpty(record.remainingEnemies);
+            Assert.AreEqual(0f, record.remainingHp);
+        }
+
+        [Test]
+        public void 전투_기록은_생존한_적과_등장_전인_적의_체력을_구분해_저장한다()
+        {
+            var board = BoardWith(new UnitInstance(assets.Unit(30f, range: 100f)));
+            var wave = assets.Wave(assets.Enemy(100f, 0f), 2, interval: 10f, timeLimit: 0.5f);
+            var so = new SerializedObject(wave);
+            so.FindProperty("entries").GetArrayElementAtIndex(0).FindPropertyRelative("hpMultiplier").floatValue = 2f;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var combat = new CombatContext(board, wave);
+            Run(combat, 1f);
+
+            string json = UnityEngine.JsonUtility.ToJson(new RunJournal.WaveRecord(99, board, combat));
+            var record = UnityEngine.JsonUtility.FromJson<RunJournal.WaveRecord>(json);
+            Assert.AreEqual(99, record.wave);
+            Assert.AreEqual("TimedOut", record.outcome);
+            Assert.AreEqual(30f, record.board[0].damage);
+            Assert.AreEqual(2, record.remainingEnemies.Count);
+            Assert.IsFalse(record.remainingEnemies[0].pending);
+            Assert.AreEqual(170f, record.remainingEnemies[0].hp);
+            Assert.AreEqual(200f, record.remainingEnemies[0].maxHp);
+            Assert.IsTrue(record.remainingEnemies[1].pending);
+            Assert.AreEqual(200f, record.remainingEnemies[1].hp);
+            Assert.AreEqual(370f, record.remainingHp);
+        }
+
         // ---------- 공격 ----------
 
         [Test]
