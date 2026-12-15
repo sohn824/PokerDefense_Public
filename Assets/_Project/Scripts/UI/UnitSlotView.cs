@@ -729,7 +729,7 @@ namespace PokerDefense.UI
 
             Color c = renderer.color;
             c.a = 1f - t * t;
-            renderer.color = c;
+            renderer.color = DisplayPreferences.EffectColor(c);
         }
 
         void HideMuzzles()

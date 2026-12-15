@@ -5,7 +5,7 @@ namespace PokerDefense.UI
     /**
      * DisplayPreferences
      *
-     * PC 화면 모드 설정 (PlayerPrefs에 저장)
+     * 전투 연출과 PC 화면 모드 설정 (PlayerPrefs에 저장)
      * 전체화면 - 모니터 높이에 맞춘 세로 화면을 그리고 좌우는 검게 둠 (테두리 없는 전체화면)
      * 창 모드 - 모니터 높이의 85% 크기 세로 창
      * 에디터·모바일에서는 아무것도 하지 않음
@@ -13,6 +13,32 @@ namespace PokerDefense.UI
     public static class DisplayPreferences
     {
         const string FullscreenKey = "PokerDefense.Display.Fullscreen";
+
+        const string ShakeKey = "PokerDefense.Display.ScreenShake";
+        // 기존 설정과 호환되도록 저장할 때만 투명도 기준으로 변환한다.
+        const string TransparencyKey = "PokerDefense.Display.EffectTransparency";
+
+        public static bool ShakeEnabled { get; private set; } = PlayerPrefs.GetInt(ShakeKey, 1) != 0;
+        public static int EffectOpacity { get; private set; } = 100 - Mathf.Clamp(PlayerPrefs.GetInt(TransparencyKey, 0), 0, 100);
+
+        public static void SetShake(bool enabled)
+        {
+            ShakeEnabled = enabled;
+            PlayerPrefs.SetInt(ShakeKey, enabled ? 1 : 0);
+        }
+
+        public static void SetOpacity(int percent)
+        {
+            EffectOpacity = Mathf.Clamp(percent, 0, 100);
+            PlayerPrefs.SetInt(TransparencyKey, 100 - EffectOpacity);
+        }
+
+        // 이펙트가 원래 가지고 있는 시간별 투명도 변화는 유지한다.
+        public static Color EffectColor(Color color)
+        {
+            color.a *= EffectOpacity * 0.01f;
+            return color;
+        }
 
         // 세로 화면 비율 (가로 / 세로)
         const float Aspect = 9f / 16f;

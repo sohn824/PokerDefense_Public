@@ -737,7 +737,7 @@ namespace PokerDefense.UI
 
                 Color c = hitPool[i].color;
                 c.a = 1f - t * t;
-                hitPool[i].color = c;
+                hitPool[i].color = DisplayPreferences.EffectColor(c);
             }
         }
 
@@ -851,7 +851,7 @@ namespace PokerDefense.UI
                     c = Color.Lerp(new Color(1f, 0.95f, 0.8f), new Color(0.8f, 0.3f, 0.65f), t);
                     c.a = Mathf.Pow(1f - t, 1.4f);
                 }
-                splashPool[i].color = c;
+                splashPool[i].color = DisplayPreferences.EffectColor(c);
             }
         }
 
@@ -1012,7 +1012,7 @@ namespace PokerDefense.UI
             sr.transform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
             sr.transform.localScale = Vector3.zero;
             hitScale[index] = HitScaleOf(source);
-            sr.color = Color.white;
+            sr.color = DisplayPreferences.EffectColor(Color.white);
             sr.enabled = true;
 
             // 범위 공격은 포탄이 착탄 지점에 닿는 순간 맞은 것으로 보이게 늦춤

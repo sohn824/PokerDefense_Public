@@ -55,6 +55,68 @@ namespace PokerDefense.UI
         [SerializeField] Toggle fullscreen;
         [SerializeField] TMP_Text volumeLabel;
 
+        Toggle shakeToggle;
+        Slider opacity;
+        TMP_Text opacityLabel;
+
+        void BuildEffectOptions()
+        {
+            opacity = Instantiate(effects, effects.transform.parent);
+            opacity.name = "EffectOpacity";
+            opacity.wholeNumbers = true;
+            opacity.maxValue = 100f;
+            opacityLabel = Instantiate(SliderLabel(effects), effects.transform.parent);
+            opacityLabel.name = "EffectOpacityLabel";
+
+            LayoutSlider(master, 295f);
+            LayoutSlider(music, 150f);
+            LayoutSlider(effects, 5f);
+            LayoutSlider(opacity, -140f);
+            opacity.onValueChanged.AddListener(value =>
+            {
+                DisplayPreferences.SetOpacity(Mathf.RoundToInt(value));
+                RefreshOpacityLabel();
+            });
+
+            shakeToggle = Instantiate(mute, mute.transform.parent);
+            shakeToggle.name = "ScreenShake";
+            shakeToggle.GetComponentInChildren<TMP_Text>(true).text = "화면 흔들림";
+            float offset = DisplayPreferences.IsSupported ? 265f : 155f;
+            LayoutToggle(mute, -offset);
+            LayoutToggle(shakeToggle, DisplayPreferences.IsSupported ? 0f : offset);
+            LayoutToggle(fullscreen, offset);
+            shakeToggle.onValueChanged.AddListener(DisplayPreferences.SetShake);
+        }
+
+        static TMP_Text SliderLabel(Slider slider)
+        {
+            return slider.transform.parent.Find(slider.name + "Label").GetComponent<TMP_Text>();
+        }
+
+        static void LayoutSlider(Slider slider, float y)
+        {
+            SliderLabel(slider).rectTransform.anchoredPosition = new Vector2(0f, y + 40f);
+            ((RectTransform)slider.transform).anchoredPosition = new Vector2(0f, y - 35f);
+        }
+
+        void RefreshOpacityLabel()
+        {
+            opacityLabel.text = $"이펙트 불투명도  {DisplayPreferences.EffectOpacity}%";
+        }
+
+        static void LayoutToggle(Toggle toggle, float x)
+        {
+            var row = (RectTransform)toggle.transform;
+            row.anchoredPosition = new Vector2(x, -286f);
+            row.sizeDelta = new Vector2(260f, 95f);
+            toggle.targetGraphic.rectTransform.anchoredPosition = new Vector2(-90f, 0f);
+            TMP_Text label = toggle.GetComponentInChildren<TMP_Text>(true);
+            label.fontSize = 36f;
+            label.rectTransform.anchoredPosition = new Vector2(42f, 0f);
+            label.rectTransform.sizeDelta = new Vector2(176f, 80f);
+            label.raycastTarget = true;
+        }
+
         void Awake()
         {
             overlay.SetActive(false);
@@ -102,7 +164,14 @@ namespace PokerDefense.UI
                 || Application.isEditor);
             quitButton.onClick.AddListener(Application.Quit);
             backButton.onClick.AddListener(Back);
-            resetButton.onClick.AddListener(() => { AudioPreferences.Set(1f, 1f, 1f, false); RefreshOptions(); });
+            BuildEffectOptions();
+            resetButton.onClick.AddListener(() =>
+            {
+                AudioPreferences.Set(1f, 1f, 1f, false);
+                DisplayPreferences.SetShake(true);
+                DisplayPreferences.SetOpacity(100);
+                RefreshOptions();
+            });
             abandonButton.onClick.AddListener(() => GameSession.Load(GameSession.TitleScene));
             if (saveTitleButton != null)
             {
@@ -307,6 +376,9 @@ namespace PokerDefense.UI
             music.SetValueWithoutNotify(AudioPreferences.Music);
             effects.SetValueWithoutNotify(AudioPreferences.Effects);
             mute.SetIsOnWithoutNotify(AudioPreferences.Muted);
+            shakeToggle.SetIsOnWithoutNotify(DisplayPreferences.ShakeEnabled);
+            opacity.SetValueWithoutNotify(DisplayPreferences.EffectOpacity);
+            RefreshOpacityLabel();
             fullscreen.SetIsOnWithoutNotify(DisplayPreferences.Fullscreen);
             RefreshVolumeLabel();
         }

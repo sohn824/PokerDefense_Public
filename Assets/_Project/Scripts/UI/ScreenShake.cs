@@ -30,6 +30,11 @@ namespace PokerDefense.UI
         // amplitude(월드 단위)만큼 seconds초 동안 흔듦 (진행 중인 흔들림보다 약하면 무시)
         public void Add(float amplitude, float seconds)
         {
+            if (!DisplayPreferences.ShakeEnabled)
+            {
+                return;
+            }
+
             float current = remaining > 0f ? this.amplitude * remaining / duration : 0f;
             if (amplitude < current)
             {
@@ -46,6 +51,12 @@ namespace PokerDefense.UI
         {
             if (target == null || remaining <= 0f)
             {
+                return;
+            }
+
+            if (!DisplayPreferences.ShakeEnabled)
+            {
+                Stop();
                 return;
             }
 

@@ -693,7 +693,7 @@ namespace PokerDefense.UI
             Stretch(raise.Trail, raise.From, tip, RaiseTrailThickness * (1f - 0.5f * fade));
             Color trail = RaiseTrailColor;
             trail.a *= 1f - fade;
-            raise.Trail.color = trail;
+            raise.Trail.color = DisplayPreferences.EffectColor(trail);
 
             if (flying == false)
             {
@@ -702,16 +702,16 @@ namespace PokerDefense.UI
 
             Vector2 tail = raise.From + direction * Mathf.Max(0f, reach - RaiseTailLength);
             Stretch(raise.Glow, tail, tip, RaiseGlowThickness);
-            raise.Glow.color = RaiseGlowColor;
+            raise.Glow.color = DisplayPreferences.EffectColor(RaiseGlowColor);
             Stretch(raise.Core, tail, tip, RaiseCoreThickness);
-            raise.Core.color = RaiseCoreColor;
+            raise.Core.color = DisplayPreferences.EffectColor(RaiseCoreColor);
 
             // 총구를 막 벗어날 때는 탄두가 총 안쪽으로 튀어나오지 않게 짧게 그림
             Stretch(raise.Bullet, tip - direction * Mathf.Min(RaiseBulletLength, reach), tip, RaiseBulletThickness);
-            raise.Bullet.color = RaiseBulletColor;
+            raise.Bullet.color = DisplayPreferences.EffectColor(RaiseBulletColor);
             raise.Halo.transform.localPosition = tip - direction * RaiseBulletLength * 0.3f;
             raise.Halo.transform.localScale = new Vector3(RaiseHaloSize, RaiseHaloSize, 1f);
-            raise.Halo.color = RaiseHaloColor;
+            raise.Halo.color = DisplayPreferences.EffectColor(RaiseHaloColor);
         }
 
         // 올인 관통탄 1발을 총구에서 적을 지나 AllInOvershoot만큼 더 날림 (피해는 겨눈 적 하나만)
@@ -762,11 +762,11 @@ namespace PokerDefense.UI
                 float flash = AllInFlashSize * Mathf.Lerp(0.6f, 1f, Mathf.Min(1f, muzzle / 0.3f));
                 shot.Flash.transform.localPosition = shot.From;
                 shot.Flash.transform.localScale = new Vector3(flash, flash, 1f);
-                shot.Flash.color = new Color(1f, 0.85f, 0.6f, 1f - muzzle * muzzle);
+                shot.Flash.color = DisplayPreferences.EffectColor(new Color(1f, 0.85f, 0.6f, 1f - muzzle * muzzle));
                 float ring = AllInRingSize * Mathf.Lerp(0.3f, 1f, 1f - (1f - muzzle) * (1f - muzzle));
                 shot.Ring.transform.localPosition = shot.From;
                 shot.Ring.transform.localScale = new Vector3(ring, ring, 1f);
-                shot.Ring.color = new Color(1f, 0.6f, 0.35f, 0.8f * (1f - muzzle));
+                shot.Ring.color = DisplayPreferences.EffectColor(new Color(1f, 0.6f, 0.35f, 0.8f * (1f - muzzle)));
             }
 
             // 관통 빛·파편 (적에 닿은 순간부터)
@@ -778,7 +778,7 @@ namespace PokerDefense.UI
                 float glow = 0.7f * Mathf.Lerp(0.6f, 1.2f, exit);
                 shot.ExitGlow.transform.localPosition = shot.Target + direction * 0.2f;
                 shot.ExitGlow.transform.localScale = new Vector3(glow, glow, 1f);
-                shot.ExitGlow.color = new Color(1f, 0.7f, 0.4f, 0.9f * (1f - exit));
+                shot.ExitGlow.color = DisplayPreferences.EffectColor(new Color(1f, 0.7f, 0.4f, 0.9f * (1f - exit)));
             }
             for (int i = 0; i < shot.Sparks.Length; i++)
             {
@@ -797,7 +797,7 @@ namespace PokerDefense.UI
                 Vector2 head = shot.Target + way * (0.1f + reach);
                 float length = 0.35f * (1f - 0.6f * exit);
                 Stretch(spark, head - way * length, head, 0.07f * (1f - exit));
-                spark.color = new Color(1f, 0.6f + 0.3f * (1f - exit), 0.3f, (1f - exit) * (1f - exit));
+                spark.color = DisplayPreferences.EffectColor(new Color(1f, 0.6f + 0.3f * (1f - exit), 0.3f, (1f - exit) * (1f - exit)));
             }
 
             if (visible == false)
@@ -811,7 +811,7 @@ namespace PokerDefense.UI
             Stretch(shot.Trail, shot.From, tip, AllInTrailThickness * (1f - 0.5f * fade));
             Color trail = AllInTrailColor;
             trail.a *= 1f - fade;
-            shot.Trail.color = trail;
+            shot.Trail.color = DisplayPreferences.EffectColor(trail);
 
             if (flying == false)
             {
@@ -825,21 +825,21 @@ namespace PokerDefense.UI
             Stretch(shot.Glow, tail, tip, AllInGlowThickness);
             Color glowColor = AllInGlowColor;
             glowColor.a *= alpha;
-            shot.Glow.color = glowColor;
+            shot.Glow.color = DisplayPreferences.EffectColor(glowColor);
             Stretch(shot.Core, tail, tip, AllInCoreThickness);
             Color core = AllInCoreColor;
             core.a *= alpha;
-            shot.Core.color = core;
+            shot.Core.color = DisplayPreferences.EffectColor(core);
 
             Stretch(shot.Bullet, tip - direction * Mathf.Min(AllInBulletLength, reachAll), tip, AllInBulletThickness);
             Color bullet = AllInBulletColor;
             bullet.a *= alpha;
-            shot.Bullet.color = bullet;
+            shot.Bullet.color = DisplayPreferences.EffectColor(bullet);
             shot.Halo.transform.localPosition = tip - direction * AllInBulletLength * 0.3f;
             shot.Halo.transform.localScale = new Vector3(AllInHaloSize, AllInHaloSize, 1f);
             Color halo = AllInHaloColor;
             halo.a *= alpha;
-            shot.Halo.color = halo;
+            shot.Halo.color = DisplayPreferences.EffectColor(halo);
         }
 
         // 잭팟 산탄 1발을 금빛 탄으로 그림 (발마다 조금씩 늦게·크기를 달리해 부채꼴이 딱딱해 보이지 않게 함)
@@ -898,44 +898,61 @@ namespace PokerDefense.UI
             Stretch(shot.Glow, tail, tip, GoldGlowThickness * shot.Scale);
             Color glow = GoldGlowColor;
             glow.a *= fade;
-            shot.Glow.color = glow;
+            shot.Glow.color = DisplayPreferences.EffectColor(glow);
 
             Stretch(shot.Core, tail, tip, GoldCoreThickness * shot.Scale);
             Color core = GoldCoreColor;
             core.a *= fade;
-            shot.Core.color = core;
+            shot.Core.color = DisplayPreferences.EffectColor(core);
 
             if (shot.Bullet.enabled)
             {
                 Stretch(shot.Bullet, tip - direction * BulletLength * shot.Scale, tip, BulletThickness * shot.Scale);
-                shot.Bullet.color = BulletColor;
+                shot.Bullet.color = DisplayPreferences.EffectColor(BulletColor);
                 float halo = GoldHaloSize * shot.Scale;
                 shot.Halo.transform.localPosition = tip - direction * BulletLength * shot.Scale * 0.3f;
                 shot.Halo.transform.localScale = new Vector3(halo, halo, 1f);
-                shot.Halo.color = GoldHaloColor;
+                shot.Halo.color = DisplayPreferences.EffectColor(GoldHaloColor);
             }
         }
 
-        // 가로로 긴 빛과 세로로 긴 빛이 커지며 옅어짐 (회전 없음)
+        // 금빛 섬광과 카드 문양을 표시한다.
         static void TickGlint(Glint glint)
         {
-            float t = (Time.time - glint.BornAt) / GlintSeconds;
+            float t = (Time.time - glint.BornAt) / (glint.Joker ? 0.31f : GlintSeconds);
             bool visible = t >= 0f && t < 1f;
             glint.Horizontal.enabled = glint.Vertical.enabled = visible;
             var mark = glint.Emblem;
-            glint.Shard.enabled = mark.enabled = visible && mark.sprite != null;
+            mark.enabled = visible && mark.sprite != null;
+            glint.Shard.enabled = mark.enabled;
             if (mark.enabled)
             {
                 mark.transform.localPosition = glint.Position + new Vector2(-0.13f * t, 0.1f + t * 0.19f);
-                mark.transform.localScale = Vector3.one * ((glint.Joker ? 0.32f : 0.18f) / mark.sprite.bounds.size.y);
-                mark.color = glint.Joker ? new Color(1f, 0.13f, 0.15f, 1f-t) : new Color(1f, 0.82f, 0.34f, 1f-t);
+                Vector3 iconScale = Vector3.one / mark.sprite.bounds.size.y;
+                mark.transform.localScale = iconScale * (glint.Joker ? 0.48f : 0.18f);
+                mark.color = DisplayPreferences.EffectColor(glint.Joker ? new Color(1f, 0.13f, 0.15f, 1f-t) : new Color(1f, 0.82f, 0.34f, 1f-t));
                 glint.Shard.transform.localPosition = glint.Position + new Vector2(t * 0.22f, 0.06f - t * t * 0.18f);
                 glint.Shard.transform.localRotation = Quaternion.Euler(0f, 0f, t * 180f);
-                glint.Shard.transform.localScale = mark.transform.localScale * (0.58f * (1f - t));
+                // 조커 본체만 강조하고 주변 파편은 기존 크기를 유지한다.
+                glint.Shard.transform.localScale = iconScale * ((glint.Joker ? 0.32f : 0.18f) * 0.58f * (1f - t));
                 glint.Shard.color = mark.color;
             }
             if (visible == false)
             {
+                return;
+            }
+
+            // 마지막 조커는 금빛 섬광이 먼저 퍼지고 붉은 문양이 잠시 남는다.
+            if (glint.Joker)
+            {
+                float pulse = Mathf.Clamp01(t / 0.58f);
+                float reach = 0.55f * (1f - Mathf.Pow(1f - pulse, 4f));
+                Vector2 axis = new Vector2(1f, 0.26f) * reach;
+                Vector2 cross = new Vector2(-axis.y, axis.x) * 0.55f;
+                float width = Mathf.Lerp(0.13f, 0.025f, pulse);
+                Stretch(glint.Horizontal, glint.Position - axis, glint.Position + axis, width);
+                Stretch(glint.Vertical, glint.Position - cross, glint.Position + cross, width);
+                glint.Horizontal.color = glint.Vertical.color = DisplayPreferences.EffectColor(new Color(1f, 0.72f, 0.25f, 1f - pulse));
                 return;
             }
 
@@ -945,7 +962,7 @@ namespace PokerDefense.UI
             Stretch(glint.Horizontal, p - new Vector2(length * 0.5f, 0f), p + new Vector2(length * 0.5f, 0f), thickness);
             Stretch(glint.Vertical, p - new Vector2(0f, length * 0.35f), p + new Vector2(0f, length * 0.35f), thickness);
             Color color = new Color(1f, 0.92f, 0.6f, 1f - t * t);
-            glint.Horizontal.color = glint.Vertical.color = color;
+            glint.Horizontal.color = glint.Vertical.color = DisplayPreferences.EffectColor(color);
         }
 
         // 크게 떠서 판 위로 내려앉듯 줄어든 뒤 옅어짐 (회전 없음)
@@ -962,7 +979,7 @@ namespace PokerDefense.UI
             float size = ChipSize * Mathf.Lerp(1.35f, 1f, 1f - (1f - land) * (1f - land));
             chip.Renderer.transform.localPosition = chip.Position;
             chip.Renderer.transform.localScale = new Vector3(size, size * ChipSquash, 1f);
-            chip.Renderer.color = new Color(1f, 0.78f, 0.38f, t < 0.3f ? 1f : 1f - (t - 0.3f) / 0.7f);
+            chip.Renderer.color = DisplayPreferences.EffectColor(new Color(1f, 0.78f, 0.38f, t < 0.3f ? 1f : 1f - (t - 0.3f) / 0.7f));
         }
 
         // 탄두가 먼저 적에 닿고 번짐·심은 꼬리부터 줄어듦, 탄두는 닿은 뒤 커지며 사라짐
@@ -985,17 +1002,17 @@ namespace PokerDefense.UI
             Stretch(shot.Glow, a, b, RoyalGlowThickness * (1f - 0.5f * t));
             Color glow = RoyalGlowColor;
             glow.a *= fade;
-            shot.Glow.color = glow;
+            shot.Glow.color = DisplayPreferences.EffectColor(glow);
 
             Stretch(shot.Core, a, b, RoyalCoreThickness);
             Color core = RoyalCoreColor;
             core.a *= fade;
-            shot.Core.color = core;
+            shot.Core.color = DisplayPreferences.EffectColor(core);
 
             float size = RoyalHeadSize * (head < 1f ? 0.7f : Mathf.Lerp(0.7f, 1.3f, (t - RoyalTravelRatio) / (1f - RoyalTravelRatio)));
             shot.Head.transform.localPosition = b;
             shot.Head.transform.localScale = new Vector3(size, size, 1f);
-            shot.Head.color = new Color(1f, 0.95f, 0.8f, head < 1f ? 1f : 1f - t);
+            shot.Head.color = DisplayPreferences.EffectColor(new Color(1f, 0.95f, 0.8f, head < 1f ? 1f : 1f - t));
         }
 
         // 불꽃은 총구 쪽이 가장 밝고 끝으로 갈수록 옅으며, 처음에 빠르게 뻗은 뒤 가늘어지며 사라짐 (회전 없음)
@@ -1012,13 +1029,13 @@ namespace PokerDefense.UI
             float glowSize = RoyalMuzzleGlowSize * Mathf.Lerp(0.8f, 1.1f, t);
             muzzle.Glow.transform.localPosition = muzzle.Position;
             muzzle.Glow.transform.localScale = new Vector3(glowSize, glowSize, 1f);
-            muzzle.Glow.color = new Color(1f, 0.3f, 0.32f, 0.75f * (1f - t));
+            muzzle.Glow.color = DisplayPreferences.EffectColor(new Color(1f, 0.3f, 0.32f, 0.75f * (1f - t)));
 
             // Streak은 +x 끝이 밝으므로 불꽃 끝에서 총구 쪽으로 늘여 총구가 가장 밝게 함
             float length = RoyalFlameLength * Mathf.Lerp(0.6f, 1f, Mathf.Min(1f, t / 0.3f));
             Vector2 tip = muzzle.Position + muzzle.Direction * length;
             Stretch(muzzle.Flame, tip, muzzle.Position, RoyalFlameThickness * (1f - 0.6f * t));
-            muzzle.Flame.color = new Color(1f, 0.92f, 0.65f, 1f - t * t);
+            muzzle.Flame.color = DisplayPreferences.EffectColor(new Color(1f, 0.92f, 0.65f, 1f - t * t));
         }
 
         // 템페스트 한 발의 첫 번개를 총구에서 첫 적까지 그리고, 그 적에 회전 고리를 띄움
@@ -1095,10 +1112,10 @@ namespace PokerDefense.UI
 
                 Color glow = BoltGlowColor;
                 glow.a *= alpha;
-                bolt.Glows[j].color = glow;
+                bolt.Glows[j].color = DisplayPreferences.EffectColor(glow);
                 Color core = BoltCoreColor;
                 core.a *= alpha;
-                bolt.Cores[j].color = core;
+                bolt.Cores[j].color = DisplayPreferences.EffectColor(core);
                 bolt.Glows[j].enabled = bolt.Cores[j].enabled = true;
                 previous = next;
             }
@@ -1119,7 +1136,7 @@ namespace PokerDefense.UI
             wheel.Renderer.transform.localPosition = wheel.Position;
             wheel.Renderer.transform.localRotation = Quaternion.Euler(0f, 0f, wheel.Angle - 200f * t);
             wheel.Renderer.transform.localScale = new Vector3(size, size, 1f);
-            wheel.Renderer.color = new Color(0.75f, 0.9f, 1f, 1f - t);
+            wheel.Renderer.color = DisplayPreferences.EffectColor(new Color(0.75f, 0.9f, 1f, 1f - t));
         }
 
         // seed·step·k마다 고정된 0~1 값 (같은 step 동안은 번개 모양이 그대로 유지됨)
@@ -1161,13 +1178,13 @@ namespace PokerDefense.UI
                 float size = blast.Radius * 2f / BlastRingRadius * Mathf.Lerp(0.15f, 0.82f, 1f - Mathf.Pow(1f - echoT, 3f));
                 blast.Echo.transform.localPosition = blast.Position;
                 blast.Echo.transform.localScale = new Vector3(size, size, 1f);
-                blast.Echo.color = new Color(0.75f, 0.25f, 1f, 0.9f * (1f - echoT));
+                blast.Echo.color = DisplayPreferences.EffectColor(new Color(0.75f, 0.25f, 1f, 0.9f * (1f - echoT)));
             }
             if (blast.Cross.enabled)
             {
                 Stretch(blast.Cross, blast.Position - Vector2.right * blast.Radius, blast.Position + Vector2.right * blast.Radius,
                     blast.Radius * 0.22f * (1f - t * 2f));
-                blast.Cross.color = new Color(1f, 0.9f, 0.5f, 1f - t * 2f);
+                blast.Cross.color = DisplayPreferences.EffectColor(new Color(1f, 0.9f, 0.5f, 1f - t * 2f));
                 Stretch(blast.CrossVertical, blast.Position - Vector2.up * blast.Radius * 0.65f,
                     blast.Position + Vector2.up * blast.Radius * 0.65f, blast.Radius * 0.12f * (1f - t * 2f));
                 blast.CrossVertical.color = blast.Cross.color;
@@ -1180,7 +1197,7 @@ namespace PokerDefense.UI
                 float size = blast.Radius * Mathf.Lerp(1.3f, 1.9f, coreT);
                 blast.Core.transform.localPosition = blast.Position;
                 blast.Core.transform.localScale = new Vector3(size, size, 1f);
-                blast.Core.color = new Color(1f, 0.95f, 0.8f, 1f - coreT);
+                blast.Core.color = DisplayPreferences.EffectColor(new Color(1f, 0.95f, 0.8f, 1f - coreT));
             }
 
             blast.Ring.enabled = visible && blast.NoRing == false;
@@ -1190,15 +1207,15 @@ namespace PokerDefense.UI
                 float scale = ringRadius * 2f / BlastRingRadius;
                 blast.Ring.transform.localPosition = blast.Position;
                 blast.Ring.transform.localScale = new Vector3(scale, scale, 1f);
-                blast.Ring.color = new Color(1f, 0.72f, 0.38f, 0.9f * (1f - t));
-                if (blast.Showdown) blast.Ring.color = new Color(0.6f, 0.32f, 1f, 1f - t);
+                blast.Ring.color = DisplayPreferences.EffectColor(new Color(1f, 0.72f, 0.38f, 0.9f * (1f - t)));
+                if (blast.Showdown) blast.Ring.color = DisplayPreferences.EffectColor(new Color(0.6f, 0.32f, 1f, 1f - t));
             }
 
             for (int i = 0; i < blast.Sparks.Length; i++)
             {
                 var spark = blast.Sparks[i];
                 spark.enabled = visible;
-                if (visible == false) continue;
+                if (!spark.enabled) continue;
                 float angle = (blast.Angle + i * (360f / blast.Sparks.Length) + (i % 2) * 17f) * Mathf.Deg2Rad;
                 var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
                 float reach = (i % 2 == 0 ? 1.25f : 0.95f) * blast.Radius;
@@ -1207,7 +1224,7 @@ namespace PokerDefense.UI
                 Stretch(spark, head - direction * length, head, 0.1f * Mathf.Sqrt(blast.Radius) * (1f - t));
                 if (blast.Showdown)
                     Stretch(spark, head - direction * length * 1.5f, head, 0.23f * Mathf.Sqrt(blast.Radius) * (1f - t));
-                spark.color = new Color(1f, 0.8f + 0.15f * (1f - t), 0.45f, 1f - t);
+                spark.color = DisplayPreferences.EffectColor(new Color(1f, 0.8f + 0.15f * (1f - t), 0.45f, 1f - t));
             }
         }
 
@@ -1319,20 +1336,20 @@ namespace PokerDefense.UI
             {
                 impact.Core.transform.localPosition = impact.Position;
                 impact.Core.transform.localScale = Vector3.one * impact.Size * Mathf.Lerp(0.6f, 0.2f, t);
-                impact.Core.color = new Color(1f, 0.94f, 0.8f, 1 - t / 0.38f);
+                impact.Core.color = DisplayPreferences.EffectColor(new Color(1f, 0.94f, 0.8f, 1 - t / 0.38f));
             }
             for (int i = 0; i < impact.Sparks.Length; i++)
             {
                 var spark = impact.Sparks[i];
                 spark.enabled = visible;
-                if (!visible) continue;
+                if (!spark.enabled) continue;
                 float angle = (i * 137.5f + 15f) * Mathf.Deg2Rad;
                 var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
                 float distance = impact.Size * (0.08f + 0.65f * t);
                 float length = impact.Size * (0.23f - 0.16f * t);
                 var head = impact.Position + direction * distance;
                 Stretch(spark, head, head + direction * length, 0.045f * impact.Size * (1-t));
-                spark.color = new Color(1f, 0.65f + 0.2f * (1-t), 0.32f, (1-t)*(1-t));
+                spark.color = DisplayPreferences.EffectColor(new Color(1f, 0.65f + 0.2f * (1-t), 0.32f, (1-t)*(1-t)));
             }
         }
 
@@ -1457,7 +1474,7 @@ namespace PokerDefense.UI
 
             Color color = tracer.Style.Color;
             color.a = 1f - Mathf.Max(0f, t - 0.5f) * 2f;
-            sr.color = color;
+            sr.color = DisplayPreferences.EffectColor(color);
             Stretch(sr, a, b, tracer.Style.Thickness);
         }
 
@@ -1486,13 +1503,13 @@ namespace PokerDefense.UI
             // 레일건은 적을 지난 구간까지 같은 심을 이어 관통선이 끊기지 않게 함
             Vector2 coreEnd = beam.From + direction * (beam.RailGunner ? reach : Mathf.Min(reach, coreLength));
             Stretch(beam.Core, beam.From, coreEnd, BeamCoreThickness * width);
-            beam.Core.color = new Color(1f, 1f, 1f, width);
+            beam.Core.color = DisplayPreferences.EffectColor(new Color(1f, 1f, 1f, width));
             beam.Core.enabled = true;
 
             Stretch(beam.Glow, beam.From, coreEnd, (beam.RailGunner ? 0.22f : BeamGlowThickness) * (0.6f + 0.4f * width));
             Color glow = beam.RailGunner ? new Color(0.15f, 0.85f, 1f, 0.4f) : BeamGlowColor;
             glow.a *= width;
-            beam.Glow.color = glow;
+            beam.Glow.color = DisplayPreferences.EffectColor(glow);
             beam.Glow.enabled = true;
 
             // 적을 지난 꼬리 - 다 뻗었을 때 기준으로 끝 쪽이 투명해지는 Streak을 그림
@@ -1502,7 +1519,7 @@ namespace PokerDefense.UI
                 Stretch(beam.Tail, beam.Target, beam.Target + direction * (reach - coreLength), BeamTailThickness * width);
                 Color tail = beam.RailGunner ? new Color(0.4f, 0.95f, 1f, 0.85f) : BeamTailColor;
                 tail.a *= width;
-                beam.Tail.color = tail;
+                beam.Tail.color = DisplayPreferences.EffectColor(tail);
             }
             beam.Tail.enabled = tailVisible;
 
@@ -1517,7 +1534,7 @@ namespace PokerDefense.UI
                 flash.localScale = new Vector3(size / beam.Flash.sprite.bounds.size.x, size / beam.Flash.sprite.bounds.size.y, 1f);
                 Color color = beam.RailGunner ? new Color(0.7f, 1f, 1f, 1f) : FlashColor;
                 color.a = 1f - flashT;
-                beam.Flash.color = color;
+                beam.Flash.color = DisplayPreferences.EffectColor(color);
             }
             beam.Flash.enabled = flashT < 1f;
         }
