@@ -368,7 +368,7 @@ namespace PokerDefense.UI
                 var card = new GameObject("SalvoCard").AddComponent<SpriteRenderer>();
                 salvoCards[i] = card;
                 card.transform.SetParent(transform, false);
-                card.transform.localPosition = new Vector3(0.232f + x * 0.078f, 0.38f - x * 0.027f - x * x * 0.009f, 0);
+                card.transform.localPosition = new Vector3(0.28f + x * 0.066f, 0.36f - x * 0.042f - x * x * 0.009f, 0);
                 card.transform.localRotation = Quaternion.Euler(0, 0, -25f - x * 12f);
                 card.sprite = definition.SalvoCard;
                 card.sortingLayerID = art.sortingLayerID;
@@ -401,12 +401,10 @@ namespace PokerDefense.UI
             }
         }
 
-        public void Show(UnitInstance unit)
+        public void Show(UnitInstance unit, AimDirection direction = AimDirection.Down)
         {
             current = unit;
             bool empress = unit != null && unit.Definition.Pattern == AttackPattern.RoyalSalvo;
-            // 중앙의 왕관과 겹치지 않도록 엠프레스의 등급 별을 왼쪽으로 옮긴다.
-            starLabel.transform.localPosition = new Vector3(empress ? -0.27f : 0f, StarTopY, 0f);
             if (empress)
             {
                 PrepareSalvoCards(unit.Definition);
@@ -445,7 +443,7 @@ namespace PokerDefense.UI
             starLabel.color = holoStar ? Color.white : starBaseColor;
             ApplyHoloStar();
             art.enabled = true;
-            art.sprite = unit.Definition.ArtFor(AimDirection.Down);
+            art.sprite = unit.Definition.ArtFor(direction);
             FitArtToCell();
             ApplyArtTransform(0f);
 

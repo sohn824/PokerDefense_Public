@@ -55,7 +55,7 @@ namespace PokerDefense.Game
      */
     public enum AimDirection
     {
-        // 화면 아래 (정면, 전투 밖 기본값)
+        // 화면 아래 (정면, 새 유닛의 기본값)
         Down,
 
         // 화면 위 (뒷모습)

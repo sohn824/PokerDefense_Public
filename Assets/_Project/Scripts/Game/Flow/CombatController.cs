@@ -54,7 +54,7 @@ namespace PokerDefense.Game
                 return;
             }
 
-            LatestCombatContext = new CombatContext(placement.Board, Stage.CurrentWave);
+            LatestCombatContext = new CombatContext(placement.Board, Stage.CurrentWave, LatestCombatContext);
             CombatStarted?.Invoke(LatestCombatContext);
         }
 
@@ -69,7 +69,7 @@ namespace PokerDefense.Game
                 throw new InvalidOperationException("지금은 전투를 계산할 수 없음");
             }
 
-            LatestCombatContext = new CombatContext(placement.Board, Stage.CurrentWave);
+            LatestCombatContext = new CombatContext(placement.Board, Stage.CurrentWave, LatestCombatContext);
 
             while (LatestCombatContext.Outcome == CombatOutcome.InProgress)
             {

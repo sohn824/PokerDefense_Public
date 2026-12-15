@@ -196,7 +196,7 @@ namespace PokerDefense.Game
         // 트랙이 비어서 남은 시각표를 앞당긴 시간(초)
         float scheduleShift;
 
-        public CombatContext(GridBoard board, WaveDefinition wave)
+        public CombatContext(GridBoard board, WaveDefinition wave, CombatContext previousCombat = null)
         {
             if (board == null)
             {
@@ -210,7 +210,20 @@ namespace PokerDefense.Game
 
             this.board = board;
             for (int i = 0; i < GridBoard.SlotCount; i++)
-                if (board[i] != null) damageDealt[board[i]] = 0f;
+            {
+                UnitInstance unit = board[i];
+                if (unit == null)
+                {
+                    continue;
+                }
+
+                damageDealt[unit] = 0f;
+                // 자리를 옮겨도 같은 유닛이면 방향만 이어받고 발사 횟수와 반동은 초기화한다.
+                if (previousCombat != null && previousCombat.aims.TryGetValue(unit, out AimState last))
+                {
+                    aims[unit] = new AimState { Direction = last.Direction };
+                }
+            }
             Wave = wave;
 
             // 웨이브 데이터로 적이 나올 시각표를 미리 만들어 둠
@@ -543,7 +556,7 @@ namespace PokerDefense.Game
 
         public IReadOnlyList<SplashEvent> RecentSplashes => splashes;
 
-        // 유닛이 마지막으로 겨눈 방향 (아직 안 쐈으면 Down)
+        // 유닛이 마지막으로 겨눈 방향 (이전 전투에서도 쏜 적이 없으면 Down)
         public AimDirection AimOf(UnitInstance unit)
         {
             AimState state;
@@ -554,7 +567,7 @@ namespace PokerDefense.Game
         public float SecondsSinceShot(UnitInstance unit)
         {
             AimState state;
-            return aims.TryGetValue(unit, out state) ? ElapsedTime - state.LastShotTime : -1f;
+            return aims.TryGetValue(unit, out state) && state.ShotCount > 0 ? ElapsedTime - state.LastShotTime : -1f;
         }
 
         // 지금까지 쏜 횟수 (총구가 여럿인 유닛이 어느 총구로 쏠지 고를 때 씀, 아직 안 쐈으면 0)

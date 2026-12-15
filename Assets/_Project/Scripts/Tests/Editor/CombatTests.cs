@@ -126,6 +126,31 @@ namespace PokerDefense.Tests
             Assert.AreEqual(370f, record.remainingHp);
         }
 
+        [Test]
+        public void 다음_웨이브는_유닛별로_마지막_방향만_이어받는다()
+        {
+            var definition = assets.Unit(100f, range: 100f);
+            var unit = new UnitInstance(definition);
+            var board = BoardWith(unit);
+            var wave = assets.Wave(assets.Enemy(10f, 0f), 1);
+            var first = new CombatContext(board, wave);
+            Run(first, 1f);
+            var direction = first.AimOf(unit);
+            Assert.AreNotEqual(AimDirection.Down, direction);
+
+            Assert.IsTrue(board.TryMoveSlot(7, 8));
+            var newcomer = new UnitInstance(definition);
+            board.TryPlace(7, newcomer);
+            var next = new CombatContext(board, wave, first);
+            Assert.AreEqual(direction, next.AimOf(unit));
+            Assert.AreEqual(AimDirection.Down, next.AimOf(newcomer));
+            Assert.AreEqual(0, next.ShotCountOf(unit));
+            Assert.AreEqual(-1f, next.SecondsSinceShot(unit));
+            Run(next, 1f);
+            Assert.AreEqual(0, next.ShotCountOf(unit));
+            Assert.AreEqual(direction, new CombatContext(board, wave, next).AimOf(unit));
+        }
+
         // ---------- 공격 ----------
 
         [Test]

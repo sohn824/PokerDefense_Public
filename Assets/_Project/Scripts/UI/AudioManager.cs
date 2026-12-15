@@ -29,7 +29,8 @@ namespace PokerDefense.UI
             FireBackStraight, FireMountain, FireStraightFlush,
             FireBackStraightFlush, FireCommunity, FireCheckRaise,
             FireReraise, FireAllIn, FireHighCard, FireKicker, FireSplitPot,
-            FireJackpot, FireShowdown, HandRare, HandRoyal, HandFive
+            FireJackpot, FireShowdown, HandRare, HandRoyal, HandFive,
+            FireEmpress1, FireEmpress2, FireEmpress3, FireEmpress4, FireEmpress5
         }
 
         // 사운드 하나를 담당하는 클래스
@@ -180,6 +181,17 @@ namespace PokerDefense.UI
                 if (cue != null)
                 {
                     lookup[cue.id] = cue;
+                }
+            }
+
+            // 각 음원에 카드 소리와 음높이 변화가 들어 있어 연격 순서대로 한 번씩 재생한다.
+            foreach (Sfx id in EmpressShots)
+            {
+                AudioClip clip = Resources.Load<AudioClip>("EmpressFX/" + id);
+                if (clip != null)
+                {
+                    lookup[id] = new Cue { id = id, variants = new[] { clip }, gain = 0.55f,
+                        cooldown = 0.025f, pitchVariation = 0f };
                 }
             }
 
@@ -495,7 +507,7 @@ namespace PokerDefense.UI
                 || id == Sfx.FireReraise || id == Sfx.FireAllIn
                 || id == Sfx.FireHighCard || id == Sfx.FireKicker
                 || id == Sfx.FireSplitPot || id == Sfx.FireJackpot
-                || id == Sfx.FireShowdown;
+                || id == Sfx.FireShowdown || (id >= Sfx.FireEmpress1 && id <= Sfx.FireEmpress5);
         }
 
         // 착탄·처치음인지 확인
@@ -506,10 +518,20 @@ namespace PokerDefense.UI
                 || id == Sfx.ImpactPierce || id == Sfx.EnemyDeath;
         }
 
+        static readonly Sfx[] EmpressShots =
+        {
+            Sfx.FireEmpress1, Sfx.FireEmpress2, Sfx.FireEmpress3, Sfx.FireEmpress4, Sfx.FireEmpress5
+        };
+
         // 유닛의 발사음을 고름
         // 지정 유닛은 전용 발사음, 나머지는 공격 패턴별 발사음을 씀
-        public static Sfx FireCue(UnitDefinition unit)
+        public static Sfx FireCue(UnitDefinition unit, int salvoRound = 0)
         {
+            if (unit != null && unit.Pattern == AttackPattern.RoyalSalvo)
+            {
+                return EmpressShots[Mathf.Clamp(salvoRound - 1, 0, EmpressShots.Length - 1)];
+            }
+
             if (unit != null && unit.Id == "high_card")
             {
                 return Sfx.FireHighCard;
@@ -624,6 +646,8 @@ namespace PokerDefense.UI
         {
             switch (pattern)
             {
+                case AttackPattern.RoyalSalvo:
+                    return Sfx.FireEmpress1;
                 case AttackPattern.Shotgun:
                 case AttackPattern.Heavy:
                     return Sfx.FireHeavy;

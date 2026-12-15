@@ -684,7 +684,7 @@ namespace PokerDefense.UI
                     // 발사음과 Splash·Pierce 착탄음은 피격마다 요청 (최소 간격은 AudioManager가 cooldown으로 확인)
                     if (recent[i].Source != null)
                     {
-                        AudioManager.Instance?.Play(AudioManager.FireCue(recent[i].Source));
+                        AudioManager.Instance?.Play(AudioManager.FireCue(recent[i].Source, recent[i].SalvoRound));
 
                         AttackPattern pattern = recent[i].Source.Pattern;
 

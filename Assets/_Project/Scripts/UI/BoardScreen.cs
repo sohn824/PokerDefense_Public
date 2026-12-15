@@ -220,7 +220,8 @@ namespace PokerDefense.UI
         void UpdateSlotArt()
         {
             GridBoard board = placement.Board;
-            CombatContext combatContext = combat.IsFighting ? combat.LatestCombatContext : null;
+            CombatContext combatContext = combat.LatestCombatContext;
+            bool fighting = combat.IsFighting;
 
             for (int i = 0; i < slots.Length; i++)
             {
@@ -231,10 +232,10 @@ namespace PokerDefense.UI
                     continue;
                 }
 
-                // 전투 중이 아닐 경우 조준 방향은 아래로 고정하고 발사 반동은 0으로 설정
-                if (combatContext == null)
+                // 전투가 끝나면 마지막 방향은 유지하고 반동과 연격 표시만 초기화한다.
+                if (!fighting)
                 {
-                    slots[i].SetAim(AimDirection.Down, -1f, unit.AttacksPerSecond, 0);
+                    slots[i].SetAim(combatContext?.AimOf(unit) ?? AimDirection.Down, -1f, unit.AttacksPerSecond, 0);
                     continue;
                 }
 
@@ -448,7 +449,10 @@ namespace PokerDefense.UI
 
             for (int i = 0; i < slots.Length; i++)
             {
-                slots[i].Show(board[i]);
+                UnitInstance unit = board[i];
+                AimDirection direction = unit == null ? AimDirection.Down
+                    : combat.LatestCombatContext?.AimOf(unit) ?? AimDirection.Down;
+                slots[i].Show(unit, direction);
                 slots[i].SetGoalMark(placement.IsGoalMaterial(board[i]?.Definition));
                 slots[i].SetCombineMark(CombineMarkFor(board[i], ready));
 
