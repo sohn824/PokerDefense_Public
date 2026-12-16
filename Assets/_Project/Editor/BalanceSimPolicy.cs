@@ -369,7 +369,8 @@ namespace PokerDefense.EditorTools
                     continue;
                 }
 
-                float progress = Progress(slots, recipe.first) * Progress(slots, recipe.second);
+                float progress = recipe.first == recipe.second ? PairProgress(slots, recipe.first)
+                    : Progress(slots, recipe.first) * Progress(slots, recipe.second);
                 if (progress <= 0f || (countReady == false && progress >= 1f))
                 {
                     continue;
@@ -405,6 +406,34 @@ namespace PokerDefense.EditorTools
             }
 
             return best;
+        }
+
+        // 같은 유닛 두 기를 쓰는 레시피의 진행도 (가장 준비된 두 기의 곱)
+        static float PairProgress(UnitInstance[] slots, UnitDefinition material)
+        {
+            float best = 0f;
+            float second = 0f;
+
+            foreach (UnitInstance unit in slots)
+            {
+                if (unit == null || unit.Definition != material)
+                {
+                    continue;
+                }
+
+                float value = HandUnitTable.Combination.IsReady(unit) ? 1f : unit.Star * 0.25f;
+                if (value > best)
+                {
+                    second = best;
+                    best = value;
+                }
+                else if (value > second)
+                {
+                    second = value;
+                }
+            }
+
+            return best * second;
         }
 
         static float EffectiveDps(UnitInstance unit)

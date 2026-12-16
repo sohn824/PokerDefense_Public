@@ -378,8 +378,9 @@ namespace PokerDefense.UI
             string ownedText = owned > 1 ? $"  <color={OwnedColor}>· 보유 {owned}</color>" : owned == 1 ? $"  <color={OwnedColor}>· 보유</color>" : "";
             titles[index].text = $"<color=#EBC787>{(placement != null && placement.Goal == recipe ? "목표" : "조합")}</color>  {NameText(unit, unitName)}{ownedText}";
 
-            bool firstReady = HasMaterialOnBoard(recipe.first);
-            bool secondReady = HasMaterialOnBoard(recipe.second);
+            // 같은 유닛 두 기를 쓰는 레시피면 두 번째 재료는 두 기째가 있어야 준비됨
+            bool firstReady = ReadyOnBoard(recipe.first) >= 1;
+            bool secondReady = ReadyOnBoard(recipe.second) >= (recipe.first == recipe.second ? 2 : 1);
             string materials = $"{MaterialText(recipe.first, firstReady)} + {MaterialText(recipe.second, secondReady)}";
             if (firstReady && secondReady)
             {
@@ -430,24 +431,25 @@ namespace PokerDefense.UI
             return $"<color={(ready ? ReadyColor : "#9AA0B0")}>{HandCategoryNames.MaterialOf(units, material)}</color>";
         }
 
-        // 보드에 재료로 쓸 수 있는 material이 한 기라도 있는지 (성급 있으면 ★3)
-        bool HasMaterialOnBoard(UnitDefinition material)
+        // 보드에 재료로 쓸 수 있는 material 수 (성급 있으면 ★3)
+        int ReadyOnBoard(UnitDefinition material)
         {
             if (placement == null)
             {
-                return false;
+                return 0;
             }
 
+            int count = 0;
             for (int i = 0; i < GridBoard.SlotCount; i++)
             {
                 UnitInstance unit = placement.Board[i];
                 if (unit != null && unit.Definition == material && HandUnitTable.Combination.IsReady(unit))
                 {
-                    return true;
+                    count++;
                 }
             }
 
-            return false;
+            return count;
         }
 
         // 보드에 있는 unit 수 (조합표에서 이미 가진 결과 유닛 표시용)

@@ -36,7 +36,7 @@ namespace PokerDefense.Game
         // 족보별 연결 (족보마다 1줄)
         [SerializeField] Entry[] entries;
 
-        // 서로 다른 종류의 재료 두 기를 소비하는 레시피 (재료 순서는 무관함)
+        // 재료 두 기를 소비하는 레시피 (재료 순서는 무관함, 같은 유닛 두 기를 쓰는 레시피도 있음)
         // 성급 있는 재료는 ★3만, 성급 없는 재료(특수·조합 전용)는 그대로 씀
         // 결과는 성급 없는 유닛(조합 전용 또는 특수)
         // 조합 전용 유닛은 레시피에 재료로 적힌 것(키커·스플릿 팟)만 다시 재료가 됨
@@ -51,7 +51,7 @@ namespace PokerDefense.Game
             public bool Matches(UnitInstance a, UnitInstance b)
             {
                 return a != null && b != null && IsReady(a) && IsReady(b)
-                    && first != second && result != null && result.HasStars == false
+                    && result != null && result.HasStars == false
                     && ((a.Definition == first && b.Definition == second)
                         || (a.Definition == second && b.Definition == first));
             }

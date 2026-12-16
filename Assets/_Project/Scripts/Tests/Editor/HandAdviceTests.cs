@@ -232,5 +232,19 @@ namespace PokerDefense.Tests
                 $"{HandCategoryNames.BriefOf(table, r.first)}+{HandCategoryNames.BriefOf(table, r.second)}"));
             Assert.AreEqual(expected, HandCategoryNames.SourceOf(table, allIn));
         }
+
+        [Test]
+        public void 같은_유닛_두_기를_쓰는_레시피는_두_기째가_있어야_조합_가능하다()
+        {
+            HandUnitTable.Combination recipe = table.Combinations.First(r => r.first == r.second);
+            var board = new GridBoard();
+            board.TryPlace(0, UnitInstance.Restore(recipe.first, 3));
+            StringAssert.Contains("4번 더 필요", HandAdvice.NextGoal(board, table, recipe));
+            Assert.IsNull(table.FindCombination(board[0], UnitInstance.Restore(recipe.first, 2)));
+
+            board.TryPlace(1, UnitInstance.Restore(recipe.first, 3));
+            StringAssert.Contains("만들 수 있습니다", HandAdvice.NextGoal(board, table, recipe));
+            Assert.AreSame(recipe, table.FindCombination(board[0], board[1]));
+        }
     }
 }

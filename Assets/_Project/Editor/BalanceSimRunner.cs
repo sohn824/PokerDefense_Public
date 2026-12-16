@@ -22,6 +22,7 @@ namespace PokerDefense.EditorTools
      * expected·rapid·balanced·combo_rush - 교체할 자리를 기대값으로 고름 (전략별 가치 기준은 BalanceSimPolicy)
      * 조커 - 모든 전략이 교체 뒤 스트레이트 이상이 될 때만 넣음 (2장 이상 들고 있으면 트리플 이상에도 넣음)
      * 배치·조합 - 모든 전략이 BalanceSimPolicy의 보드 점수로 놓을 자리·교체·조합·자리 이동을 고름
+     * made 열 - 그 웨이브 동안 만든 조합 결과와 ★3이 된 유닛 (웨이브 끝 보드에 남지 않고 바로 재료로 쓰인 것도 셈)
      *
      * 배속은 GameSession.SetSpeed로만 올림
      * 전투는 CombatController.ResolveImmediately로 한 프레임에 끝까지 계산함 (화면 없이 1/60초 단위로 진행)
@@ -62,6 +63,10 @@ namespace PokerDefense.EditorTools
         // 이번 라운드에 조합·자리 이동을 마쳤는지
         static bool organized;
         static int combos;
+
+        // 이번 웨이브에 만든 조합 결과·★3 유닛과 판 전체 누적 (made 열과 요약 파일에 씀)
+        static readonly List<string> madeThisWave = new List<string>();
+        static readonly Dictionary<string, int> madeTotal = new Dictionary<string, int>();
         static int firstLegendaryWave;
         static int firstMythicWave;
 
@@ -193,6 +198,8 @@ namespace PokerDefense.EditorTools
             policy = new BalanceSimPolicy(strategy, table, runId.GetHashCode());
             organized = false;
             combos = 0;
+            madeThisWave.Clear();
+            madeTotal.Clear();
             firstLegendaryWave = 0;
             firstMythicWave = 0;
 
@@ -200,7 +207,16 @@ namespace PokerDefense.EditorTools
             round.HandChanged += h => cachedHand = h;
             placement.Placed += (index, result) =>
             {
-                if (result == PlacementResult.Combined) combos++;
+                UnitInstance unit = placement.Board[index];
+                if (result == PlacementResult.Combined)
+                {
+                    combos++;
+                    RecordMade(unit.Definition.Id);
+                }
+                else if (result == PlacementResult.Merged && unit != null && unit.Star == UnitDefinition.MaxStar)
+                {
+                    RecordMade(UnitLabel(unit));
+                }
             };
             combat.CombatFinished += (outcome, unresolved) => LogWaveRow(outcome);
 
@@ -309,6 +325,13 @@ namespace PokerDefense.EditorTools
                     break;
                 }
             }
+        }
+
+        static void RecordMade(string label)
+        {
+            madeThisWave.Add(label);
+            madeTotal.TryGetValue(label, out int count);
+            madeTotal[label] = count + 1;
         }
 
         // 보드에서 합칠 수 있는 두 유닛(같은 종류·같은 성급)을 더 없을 때까지 앞 칸으로 합침
@@ -560,7 +583,10 @@ namespace PokerDefense.EditorTools
                 string.Join(";", roster.OrderBy(r => r)),
                 // 유닛 한 기마다 피해, 큰 순서 (예: one_pair*3:1200;kicker:850;kicker:700)
                 string.Join(";", damage.Select(d => UnitLabel(d.Unit) + ":" + d.Amount.ToString("F0", CultureInfo.InvariantCulture))),
+                // 이번 웨이브에 만든 조합 결과·★3 유닛 (예: kicker;two_pair*3)
+                string.Join(";", madeThisWave),
             });
+            madeThisWave.Clear();
 
             File.AppendAllText(logPath, row + "\n");
         }
@@ -581,7 +607,7 @@ namespace PokerDefense.EditorTools
 
             File.WriteAllText(logPath,
                 "run_id,strategy,wave,outcome,combat_sec,time_limit,life,jokers,star1,star2,star3,occupied,wall_sec,"
-                + "combos,legendary,mythic,top_unit,top_share,boss_laps,roster,damage\n");
+                + "combos,legendary,mythic,top_unit,top_share,boss_laps,roster,damage,made\n");
         }
 
         static void FinalizeRun()
@@ -597,14 +623,14 @@ namespace PokerDefense.EditorTools
                 stage.Life.ToString(), stage.Jokers.ToString(),
                 "", "", "", "",
                 (Time.realtimeSinceStartup - startedRealtime).ToString("F1", CultureInfo.InvariantCulture),
-                combos.ToString(), "", "", "", "", "", "", "",
+                combos.ToString(), "", "", "", "", "", "", "", "",
             });
 
             File.AppendAllText(logPath, summary + "\n");
 
             string best = stageCtrl.Stats.BestUnit != null ? stageCtrl.Stats.BestUnit.ToString() : "none";
             File.AppendAllText(logPath + ".summary.txt",
-                $"{runId},{strategy},{reason},wave={stage.WaveIndex}/{stage.TotalWaves},life={stage.Life},summons={stageCtrl.Stats.Summons},bestHand={stageCtrl.Stats.BestHand},bestUnit={best},combos={combos},firstLegendary={firstLegendaryWave},firstMythic={firstMythicWave},mainCleared={stage.IsCleared}\n");
+                $"{runId},{strategy},{reason},wave={stage.WaveIndex}/{stage.TotalWaves},life={stage.Life},summons={stageCtrl.Stats.Summons},bestHand={stageCtrl.Stats.BestHand},bestUnit={best},combos={combos},firstLegendary={firstLegendaryWave},firstMythic={firstMythicWave},mainCleared={stage.IsCleared},made={string.Join(";", madeTotal.OrderBy(m => m.Key).Select(m => m.Key + ":" + m.Value))}\n");
 
             GameSession.SetSpeed(1f);
             SessionState.SetBool(ActiveKey, false);

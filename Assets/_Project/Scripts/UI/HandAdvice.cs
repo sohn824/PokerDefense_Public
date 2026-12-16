@@ -173,10 +173,10 @@ namespace PokerDefense.UI
                 return null;
             }
 
-            if (pinned != null && HasReady(board, pinned.first) && HasReady(board, pinned.second))
+            if (pinned != null && Ready(board, pinned))
                 return $"<color={Green}>{WithObject(pinned.result.DisplayName)} 만들 수 있습니다</color> · 손패 확정 뒤 ◆ 유닛 두 기를 차례로 누르세요";
             if (pinned != null)
-                return $"<color=#EBC787>목표 {pinned.result.DisplayName}</color> · {Progress(board, table, pinned.first)} · {Progress(board, table, pinned.second)}";
+                return $"<color=#EBC787>목표 {pinned.result.DisplayName}</color> · {RecipeProgress(board, table, pinned)}";
 
             HandUnitTable.Combination best = null;
             int bestNeed = int.MaxValue;
@@ -186,12 +186,11 @@ namespace PokerDefense.UI
                 {
                     continue;
                 }
-                int first = Need(board, recipe.first);
-                int second = Need(board, recipe.second);
-                if (first >= 0 && second >= 0 && first + second < bestNeed)
+                int need = RecipeNeed(board, recipe);
+                if (need >= 0 && need < bestNeed)
                 {
                     best = recipe;
-                    bestNeed = first + second;
+                    bestNeed = need;
                 }
             }
 
@@ -199,18 +198,47 @@ namespace PokerDefense.UI
             {
                 return null;
             }
-            if (HasReady(board, best.first) && HasReady(board, best.second))
+            if (Ready(board, best))
             {
                 return $"<color={Green}>{WithObject(best.result.DisplayName)} 만들 수 있습니다</color> · 손패 확정 뒤 ◆ 유닛 두 기를 차례로 누르세요";
             }
-            return $"다음 목표 {best.result.DisplayName} · {Progress(board, table, best.first)} · {Progress(board, table, best.second)}";
+            return $"다음 목표 {best.result.DisplayName} · {RecipeProgress(board, table, best)}";
         }
 
-        // 재료 하나를 갖추려면 같은 유닛을 몇 번 더 소환해야 하는지 (★3 = ★1 네 기)
-        // 이미 갖췄거나 합치기만 남았으면 0, 성급 없는 재료가 보드에 없으면 -1
-        static int Need(GridBoard board, UnitDefinition material)
+        // 같은 유닛 두 기를 쓰는 레시피면 그 재료가 두 기 필요함
+        static int Copies(HandUnitTable.Combination recipe) => recipe.first == recipe.second ? 2 : 1;
+
+        // 레시피의 재료가 보드에 모두 준비됐는지
+        static bool Ready(GridBoard board, HandUnitTable.Combination recipe)
         {
-            if (HasReady(board, material))
+            return Copies(recipe) == 2 ? ReadyCount(board, recipe.first) >= 2
+                : HasReady(board, recipe.first) && HasReady(board, recipe.second);
+        }
+
+        // 레시피를 갖추려면 몇 번 더 소환해야 하는지 (성급 없는 재료가 보드에 없으면 -1)
+        static int RecipeNeed(GridBoard board, HandUnitTable.Combination recipe)
+        {
+            if (Copies(recipe) == 2)
+            {
+                return Need(board, recipe.first, 2);
+            }
+            int first = Need(board, recipe.first);
+            int second = Need(board, recipe.second);
+            return first < 0 || second < 0 ? -1 : first + second;
+        }
+
+        // 목표 줄에 쓰는 레시피 재료 진행 상황 (같은 재료 두 기면 한 번만 적음)
+        static string RecipeProgress(GridBoard board, HandUnitTable table, HandUnitTable.Combination recipe)
+        {
+            return Copies(recipe) == 2 ? Progress(board, table, recipe.first, 2)
+                : $"{Progress(board, table, recipe.first)} · {Progress(board, table, recipe.second)}";
+        }
+
+        // 재료 copies기를 갖추려면 같은 유닛을 몇 번 더 소환해야 하는지 (★3 = ★1 네 기)
+        // 이미 갖췄거나 합치기만 남았으면 0, 성급 없는 재료가 보드에 없으면 -1
+        static int Need(GridBoard board, UnitDefinition material, int copies = 1)
+        {
+            if (ReadyCount(board, material) >= copies)
             {
                 return 0;
             }
@@ -227,18 +255,19 @@ namespace PokerDefense.UI
                     have += 1 << (board[i].Star - 1);
                 }
             }
-            return System.Math.Max(0, 4 - have);
+            return System.Math.Max(0, 4 * copies - have);
         }
 
-        // 목표 줄에 쓰는 재료 하나의 진행 상황 (예: 하이카드 ★3 준비됨, 원페어 3번 더 필요)
-        static string Progress(GridBoard board, HandUnitTable table, UnitDefinition material)
+        // 목표 줄에 쓰는 재료 하나의 진행 상황 (예: 하이카드 ★3 준비됨, 원페어 3번 더 필요, 원페어 ★3 두 기 준비됨)
+        static string Progress(GridBoard board, HandUnitTable table, UnitDefinition material, int copies = 1)
         {
             string name = HandCategoryNames.BriefOf(table, material);
-            if (HasReady(board, material))
+            string count = copies > 1 ? " 두 기" : "";
+            if (ReadyCount(board, material) >= copies)
             {
-                return $"<color={Green}>{name}{(material.HasStars ? " ★3" : "")} 준비됨</color>";
+                return $"<color={Green}>{name}{(material.HasStars ? " ★3" : "")}{count} 준비됨</color>";
             }
-            int need = Need(board, material);
+            int need = Need(board, material, copies);
             if (need < 0)
                 return $"{name} 필요";
             return need == 0 ? $"{name} 합치면 ★3 완성" : $"{name} {need}번 더 필요";
@@ -260,6 +289,20 @@ namespace PokerDefense.UI
                 }
             }
             return false;
+        }
+
+        // 보드에서 재료로 바로 쓸 수 있는 unit 수
+        static int ReadyCount(GridBoard board, UnitDefinition unit)
+        {
+            int count = 0;
+            for (int i = 0; i < GridBoard.SlotCount; i++)
+            {
+                if (board[i] != null && board[i].Definition == unit && HandUnitTable.Combination.IsReady(board[i]))
+                {
+                    count++;
+                }
+            }
+            return count;
         }
 
         static bool HasReady(GridBoard board, UnitDefinition unit)
