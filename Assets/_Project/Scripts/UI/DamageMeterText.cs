@@ -241,12 +241,27 @@ namespace PokerDefense.UI
                 row.Portrait.texture = visual.portrait.texture;
                 row.Portrait.uvRect = visual.FaceUv();
             }
-            row.Name.text = (visual != null && !string.IsNullOrEmpty(visual.displayName) ? visual.displayName : fallback) + suffix;
-            row.Amount.text = $"{amount:N0}";
+            string name = visual != null && !string.IsNullOrEmpty(visual.displayName) ? visual.displayName : fallback;
+            SetCell(row.Name, name + suffix);
+            SetCell(row.Amount, $"{amount:N0}");
             float share = total > 0 ? Mathf.Clamp01((float)(amount / total)) : 0f;
-            row.Share.text = DamageMeterText.Share(share * 100f);
+            SetCell(row.Share, DamageMeterText.Share(share * 100f));
             row.Accent.color = definition != null ? UnitRarityNames.ColorOf(definition.Rarity) : UiStyle.TextMuted;
             row.Fill.anchorMax = new Vector2(share, 1f);
+        }
+
+        static void SetCell(TMP_Text label, string value)
+        {
+            // 페이지 전환으로 행을 재사용할 때 이전 값에 맞춰 줄인 글자 크기를 복원한다.
+            label.enableAutoSizing = false;
+            label.fontSize = label.fontSizeMax;
+            label.text = value;
+            float width = label.GetPreferredValues(value, Mathf.Infinity, Mathf.Infinity).x;
+            float available = label.rectTransform.sizeDelta.x - 2f;
+            if (width > available)
+            {
+                label.fontSize = Mathf.Max(label.fontSizeMin, label.fontSizeMax * available / width);
+            }
         }
 
         public void SetTop(float y) => root.anchoredPosition = new Vector2(0, y);
@@ -280,6 +295,7 @@ namespace PokerDefense.UI
             label.fontSharedMaterial = template.fontSharedMaterial;
             label.color = color ?? template.color;
             label.alignment = alignment;
+            label.fontSize = size;
             label.enableAutoSizing = true;
             label.fontSizeMin = 20;
             label.fontSizeMax = size;
