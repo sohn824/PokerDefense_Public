@@ -468,13 +468,15 @@ namespace PokerDefense.UI
 
             if (secondsSinceShot >= 0f && attacksPerSecond > 0f)
             {
-                float duration = Mathf.Min(current.Definition.StraightPierce ? 0.16f : RecoilMaxSeconds, RecoilIntervalRatio / attacksPerSecond);
+                // 체크레이즈는 저격총 한 발이 무겁게 보이도록 반동을 더 크고 길게 줌
+                bool sniper = current.Definition.Id == ShotEffects.CheckRaiseId;
+                float duration = Mathf.Min(sniper ? 0.24f : current.Definition.StraightPierce ? 0.16f : RecoilMaxSeconds, RecoilIntervalRatio / attacksPerSecond);
 
                 if (secondsSinceShot < duration)
                 {
                     // 쏘는 순간 커졌다가 원래 크기로 되돌아옴
                     float remain = 1f - (secondsSinceShot / duration);
-                    punch = (current.Definition.StraightPierce ? 0.10f : RecoilAmount) * remain * remain;
+                    punch = (sniper ? 0.14f : current.Definition.StraightPierce ? 0.10f : RecoilAmount) * remain * remain;
                 }
             }
 
