@@ -16,6 +16,7 @@ namespace PokerDefense.UI
      * "조합" 버튼은 전투 중에는 숨김 (트랙 모서리를 가리고, 전투 중에는 조합할 수 없음)
      * 족보표 - 줄마다 유닛 초상화(소환 원화의 얼굴), 족보 조건, 공격 방식과 ★1 수치
      * 조합표 - 줄마다 결과 유닛 초상화, 재료 두 기(보드에 재료로 쓸 수 있는 유닛이 있으면 초록색), 고정 수치
+     * 결과 유닛이 이미 보드에 있으면 이름 옆에 "보유"(여러 기면 "보유 N")를 붙임
      * 열려 있는 동안 게임 입력을 끄고 GameSession.SetPaused(true)로 게임을 멈춤
      * 마우스 휠은 포인터 위치와 상관없이 창이 열려 있으면 한 칸에 한 줄씩 목록을 움직임
      */
@@ -76,6 +77,8 @@ namespace PokerDefense.UI
 
         // 고른 탭·고르지 않은 탭 글자색, 보드에 있는 재료 색
         const string ReadyColor = "#7BD88F";
+        // 조합 결과 유닛이 이미 보드에 있을 때 표시하는 색
+        const string OwnedColor = "#8FC7FF";
         static readonly Color TabOn = UiStyle.TitleGold;
         static readonly Color TabOff = UiStyle.TextMuted;
 
@@ -371,7 +374,9 @@ namespace PokerDefense.UI
         {
             UnitDefinition unit = recipe.result;
             string unitName = ShowPortrait(index, unit);
-            titles[index].text = $"<color=#EBC787>{(placement != null && placement.Goal == recipe ? "목표" : "조합")}</color>  {NameText(unit, unitName)}";
+            int owned = CountOnBoard(unit);
+            string ownedText = owned > 1 ? $"  <color={OwnedColor}>· 보유 {owned}</color>" : owned == 1 ? $"  <color={OwnedColor}>· 보유</color>" : "";
+            titles[index].text = $"<color=#EBC787>{(placement != null && placement.Goal == recipe ? "목표" : "조합")}</color>  {NameText(unit, unitName)}{ownedText}";
 
             bool firstReady = HasMaterialOnBoard(recipe.first);
             bool secondReady = HasMaterialOnBoard(recipe.second);
@@ -443,6 +448,26 @@ namespace PokerDefense.UI
             }
 
             return false;
+        }
+
+        // 보드에 있는 unit 수 (조합표에서 이미 가진 결과 유닛 표시용)
+        int CountOnBoard(UnitDefinition unit)
+        {
+            if (placement == null)
+            {
+                return 0;
+            }
+
+            int count = 0;
+            for (int i = 0; i < GridBoard.SlotCount; i++)
+            {
+                if (placement.Board[i] != null && placement.Board[i].Definition == unit)
+                {
+                    count++;
+                }
+            }
+
+            return count;
         }
     }
 }

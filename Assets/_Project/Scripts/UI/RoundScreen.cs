@@ -489,8 +489,9 @@ namespace PokerDefense.UI
                     card.SetState(CardView.CardState.Normal);
                 }
 
-                // 조커를 넣을 자리는 고르기 전까지 깜빡임 (카드는 크기를 직접 다루므로 테두리만)
-                GuidePulse.Set(card, jokerSlots.Contains(i) && card.Selected == false, false);
+                // 교체를 다 쓴 뒤에만 조커를 넣을 자리를 고르기 전까지 깜빡임 (카드는 크기를 직접 다루므로 테두리만)
+                // 교체가 남았으면 교체를 먼저 해 볼 수 있도록 깜빡이지 않음
+                GuidePulse.Set(card, jokerSlots.Contains(i) && card.Selected == false && controller.ExchangeableCount == 0, false);
             }
 
             SyncFoil();
@@ -527,19 +528,19 @@ namespace PokerDefense.UI
         }
 
         // 다음에 누를 버튼을 깜빡임
-        // 교체·확정은 처음 몇 Run에만, 조커는 스트레이트 이상이 되거나 교체를 다 쓴 뒤 족보가 오를 때 항상
+        // 교체·확정은 처음 몇 Run에만 깜빡임
+        // 조커는 아껴 두는 것도 전략이므로 버튼을 깜빡이지 않고 안내 문구로만 알림
         void RefreshPulses(bool exchanging, int picked)
         {
             // 튜토리얼에서는 누를 버튼을 튜토리얼이 정하므로 교체·확정·조커를 깜빡이지 않음
             bool learning = exchanging && GuideProgress.IsLearning && GameSession.IsTutorial == false;
-            // 조커를 넣을 자리를 골랐으면 교체 대신 조커만 깜빡임
+            // 조커를 넣을 자리를 골랐으면 교체를 깜빡이지 않음
             bool jokerPicked = picked == 1 && jokerSlots.Contains(SelectedIndices()[0]);
             GuidePulse.Set(exchangeButton, learning && exchangeButton.interactable && jokerPicked == false);
-            // 조커로 족보를 올릴 수 있으면 조커만 깜빡임 (확정과 함께 깜빡이면 무엇을 누를지 모호함)
-            // 스트레이트 이상이 되면 교체가 남아 있어도 깜빡임
+            // 조커로 족보를 올릴 수 있으면 확정도 깜빡이지 않음 (조커를 쓸지는 플레이어가 정함)
             bool jokerHint = exchanging && (jokerSlots.Count > 0 || (controller.ExchangeableCount == 0 && JokerRaisesHand()));
             GuidePulse.Set(confirmButton, learning && picked == 0 && controller.ExchangeableCount == 0 && jokerHint == false);
-            GuidePulse.Set(jokerButton, jokerHint && GameSession.IsTutorial == false);
+            GuidePulse.Set(jokerButton, false);
         }
 
         // 조커를 넣어 스트레이트 이상(지금보다 희귀한 족보)이 되는 자리를 찾음
@@ -647,8 +648,10 @@ namespace PokerDefense.UI
             // 교체할 수 있는 카드만 골랐을 때 그 교체의 확률을 보여줌 (고르기 전에 족보를 추천하지는 않음)
             bool showOdds = picked > 0 && picked <= HandOdds.MaxSlots && lockedPicked == 0;
             // 카드를 고르지 않았으면 확률 대신 조커 안내나 보드 기준 다음 조합 목표를 보여 줌
+            // 조커 안내는 할 수 있다는 것만 알리고, 교체가 남았으면 교체를 먼저 권함
             string jokerGuide = picked == 0 && jokerSlots.Count > 0
-                ? $"<color=#6FD08C>조커를 넣으면 {HandCategoryNames.Of(jokerCategory)}</color>\n깜빡이는 카드를 고른 뒤 조커를 누르세요"
+                ? $"<color=#6FD08C>조커를 넣으면 {HandCategoryNames.Of(jokerCategory)}</color> · 보유 {stage.Stage.Jokers}장\n"
+                    + (controller.ExchangeableCount > 0 ? "남은 교체를 먼저 써 보고 넣어도 됩니다" : "테두리가 빛나는 카드에 넣을 수 있습니다")
                 : null;
             string goal = picked == 0 && jokerGuide == null ? HandAdvice.NextGoal(placement.Board, unitTable, placement.Goal) : null;
             showingGoal = goal != null;
