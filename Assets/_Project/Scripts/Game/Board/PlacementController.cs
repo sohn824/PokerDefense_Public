@@ -85,16 +85,22 @@ namespace PokerDefense.Game
             GoalChanged?.Invoke();
         }
 
-        public void RestoreGoal(string id)
+        // 결과 id와 첫 재료 id로 목표 레시피를 찾음 (첫 재료가 비었거나 맞는 레시피가 없으면 결과가 같은 첫 레시피)
+        public void RestoreGoal(string id, string firstId = null)
         {
+            HandUnitTable.Combination fallback = null;
             if (!string.IsNullOrEmpty(id))
                 foreach (var recipe in unitTable.Combinations)
                     if (recipe.result != null && recipe.result.Id == id)
                     {
-                        SetGoal(recipe);
-                        return;
+                        if (recipe.first != null && recipe.first.Id == firstId)
+                        {
+                            SetGoal(recipe);
+                            return;
+                        }
+                        fallback ??= recipe;
                     }
-            SetGoal(null);
+            SetGoal(fallback);
         }
 
         void RecordAcquisition(UnitInstance unit)

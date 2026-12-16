@@ -52,6 +52,8 @@ namespace PokerDefense.Game
         // 결과 기록 - 최고 족보가 없으면 -1, 최고 유닛이 없으면 빈 문자열과 성급 0
         public int summons;
         public string goalResultId;
+        // 같은 결과로 가는 레시피가 여럿일 때 목표 레시피의 첫 재료 (이전 저장에는 없어 빈 값이면 첫 레시피)
+        public string goalFirstId;
         public int firstMythicWave;
         public RunStats.DamageTotal[] damageTotals;
         // 이 값이 없던 저장은 0으로 읽힘 (형식 버전은 그대로 둠)

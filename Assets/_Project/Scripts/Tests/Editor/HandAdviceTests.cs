@@ -219,5 +219,18 @@ namespace PokerDefense.Tests
             Assert.AreEqual($"{HandCategoryNames.Of(a)}+{HandCategoryNames.Of(b)}", HandCategoryNames.SourceOf(table, first.result));
             Assert.AreEqual(HandCategoryNames.Of(a), HandCategoryNames.SourceOf(table, first.first));
         }
+
+        [Test]
+        public void 레시피가_둘인_조합_유닛의_출처는_둘_다_보인다()
+        {
+            UnitDefinition allIn = table.FindById("all_in");
+            var recipes = new System.Collections.Generic.List<HandUnitTable.Combination>();
+            foreach (HandUnitTable.Combination recipe in table.Combinations)
+                if (recipe.result == allIn) recipes.Add(recipe);
+            Assert.AreEqual(2, recipes.Count);
+            string expected = string.Join("/", recipes.ConvertAll(r =>
+                $"{HandCategoryNames.BriefOf(table, r.first)}+{HandCategoryNames.BriefOf(table, r.second)}"));
+            Assert.AreEqual(expected, HandCategoryNames.SourceOf(table, allIn));
+        }
     }
 }

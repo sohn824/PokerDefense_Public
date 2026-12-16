@@ -59,6 +59,11 @@ namespace PokerDefense.UI
             string displayName = ShortNameOf(definition);
             // 이름 앞에 나오는 족보(조합 유닛은 재료 족보)를 금색으로 붙임
             string source = units != null ? HandCategoryNames.SourceOf(units, definition) : null;
+            // 레시피가 여럿이면 한 줄에 다 들어가지 않으므로 개수만 붙임 (재료는 조합표에서 봄)
+            if (source != null && source.Contains("/"))
+            {
+                source = $"{source.Split('/').Length}가지 조합";
+            }
             string prefix = source != null ? $"<color=#EBC787>{source}</color> " : "";
             // 이름 ★ 뒤에 공격 방식을 작게 붙임 (특수 수치가 있는 방식은 수치까지)
             string kind = PatternText(definition) + (definition.TargetHighestHp ? " · 체력 높은 적 우선" : "");

@@ -187,6 +187,7 @@ namespace PokerDefense.Game
                 roundSeed = round.LastSeed,
                 summons = stats.Summons,
                 goalResultId = placement.Goal?.result.Id,
+                goalFirstId = placement.Goal?.first.Id,
                 firstMythicWave = stats.FirstMythicWave,
                 damageTotals = stats.CaptureDamage(),
                 combinations = stats.Combinations,
@@ -329,7 +330,7 @@ namespace PokerDefense.Game
             stage.Restore(data.life, data.jokers, data.waveIndex, data.summons, bestHand, bestUnit, data.combinations, data.retirePoints);
             placement.Restore(slots, pending);
             stage.Stats.RestoreHighlights(data.firstMythicWave, data.damageTotals);
-            placement.RestoreGoal(data.goalResultId);
+            placement.RestoreGoal(data.goalResultId, data.goalFirstId);
             round.Restore(data.roundSeed, actions);
             flow.RestoreProgress(data.roundNumber, data.elapsedSeconds, data.usedDevSkip);
 

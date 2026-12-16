@@ -70,7 +70,8 @@ namespace PokerDefense.UI
         };
 
         // 유닛이 나오는 족보 이름 (조합으로만 나오는 유닛은 두 재료를 +로 이음, 둘 다 아니면 null)
-        // 예) 건슬링어 -> 원페어, 키커 -> 하이카드+원페어, 올인 -> 키커+투페어
+        // 예) 건슬링어 -> 원페어, 키커 -> 하이카드+원페어, 올인 -> 키커+투페어/백스트레이트+원페어
+        // 같은 결과로 가는 레시피가 여럿이면 /로 이음
         public static string SourceOf(HandUnitTable table, UnitDefinition unit)
         {
             if (table.TryGetCategory(unit, out HandCategory category))
@@ -78,15 +79,17 @@ namespace PokerDefense.UI
                 return Of(category);
             }
 
+            string result = null;
             foreach (HandUnitTable.Combination recipe in table.Combinations)
             {
                 if (recipe != null && recipe.result == unit)
                 {
-                    return $"{BriefOf(table, recipe.first)}+{BriefOf(table, recipe.second)}";
+                    string pair = $"{BriefOf(table, recipe.first)}+{BriefOf(table, recipe.second)}";
+                    result = result == null ? pair : result + "/" + pair;
                 }
             }
 
-            return null;
+            return result;
         }
 
         // 조합 재료 이름 (성급 있는 재료는 ★3, 조합 유닛은 괄호 안에 재료 족보)
