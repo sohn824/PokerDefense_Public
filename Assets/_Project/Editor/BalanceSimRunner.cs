@@ -531,12 +531,19 @@ namespace PokerDefense.EditorTools
             if (legendary + mythic > 0 && firstLegendaryWave == 0) firstLegendaryWave = stage.WaveIndex;
             if (mythic > 0 && firstMythicWave == 0) firstMythicWave = stage.WaveIndex;
 
-            // 이번 전투에서 피해를 가장 많이 넣은 유닛 묶음과 그 비율
-            List<CombatContext.UnitDamage> damage = combat.LatestCombatContext.CollectDamage();
+            // 이번 전투에서 피해를 가장 많이 넣은 유닛 한 기와 그 비율
+            // 같은 유닛을 여러 기 두어도 묶지 않고 한 기씩 셈
+            List<(UnitInstance Unit, float Amount)> damage = new List<(UnitInstance Unit, float Amount)>();
+            for (int i = 0; i < GridBoard.SlotCount; i++)
+            {
+                UnitInstance u = board[i];
+                if (u == null) continue;
+                damage.Add((u, combat.LatestCombatContext.DamageOf(u)));
+            }
+            damage = damage.OrderByDescending(d => d.Amount).ToList();
             float totalDamage = damage.Sum(d => d.Amount);
-            CombatContext.UnitDamage top = damage.OrderByDescending(d => d.Amount).FirstOrDefault();
-            string topUnit = top.Unit != null ? UnitLabel(top.Unit) : "";
-            float topShare = totalDamage > 0f ? top.Amount / totalDamage : 0f;
+            string topUnit = damage.Count > 0 ? UnitLabel(damage[0].Unit) : "";
+            float topShare = damage.Count > 0 && totalDamage > 0f ? damage[0].Amount / totalDamage : 0f;
 
             // 값 순서가 EnsureHeader의 열 이름 순서와 같아야 하므로 열을 바꾸면 FinalizeRun까지 세 곳을 함께 고침
             string row = string.Join(",", new[]
@@ -551,7 +558,7 @@ namespace PokerDefense.EditorTools
                 topUnit, topShare.ToString("F2", CultureInfo.InvariantCulture),
                 bossLaps.ToString("F2", CultureInfo.InvariantCulture),
                 string.Join(";", roster.OrderBy(r => r)),
-                // 유닛 묶음별 피해 (예: one_pair*3:1200;kicker:850)
+                // 유닛 한 기마다 피해, 큰 순서 (예: one_pair*3:1200;kicker:850;kicker:700)
                 string.Join(";", damage.Select(d => UnitLabel(d.Unit) + ":" + d.Amount.ToString("F0", CultureInfo.InvariantCulture))),
             });
 
