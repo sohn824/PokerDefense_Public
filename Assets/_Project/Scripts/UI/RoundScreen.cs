@@ -489,9 +489,9 @@ namespace PokerDefense.UI
                     card.SetState(CardView.CardState.Normal);
                 }
 
-                // 교체를 다 쓴 뒤에만 조커를 넣을 자리를 고르기 전까지 깜빡임 (카드는 크기를 직접 다루므로 테두리만)
-                // 교체가 남았으면 교체를 먼저 해 볼 수 있도록 깜빡이지 않음
-                GuidePulse.Set(card, jokerSlots.Contains(i) && card.Selected == false && controller.ExchangeableCount == 0, false);
+                // 남은 교체로는 조커 족보를 만들 수 없을 때만 조커를 넣을 자리를 고르기 전까지 깜빡임 (카드는 크기를 직접 다루므로 테두리만)
+                // 교체로도 만들 수 있으면 교체를 먼저 해 볼 수 있도록 깜빡이지 않음
+                GuidePulse.Set(card, jokerSlots.Contains(i) && card.Selected == false && JokerOnly(), false);
             }
 
             SyncFoil();
@@ -576,6 +576,13 @@ namespace PokerDefense.UI
             }
         }
 
+        // 남은 교체로는 조커 족보를 만들 수 없는지
+        // 교체를 다 썼거나, 조커를 넣을 자리가 모두 이미 교체한 카드라 다시 바꿀 수 없을 때
+        bool JokerOnly()
+        {
+            return jokerSlots.Count > 0 && (controller.ExchangeableCount == 0 || jokerSlots.TrueForAll(controller.IsLocked));
+        }
+
         // 조커가 있고 아직 안 넣었을 때, 어느 자리에 넣어도 지금보다 희귀한 족보가 되는지
         bool JokerRaisesHand()
         {
@@ -642,16 +649,17 @@ namespace PokerDefense.UI
                 : lockedPicked > 0 ? "이미 바꾼 카드는 조커로만 바꿀 수 있습니다"
                 : picked > 0 ? BoardTarget() ?? $"고른 {picked}장을 새 카드로 바꿉니다"
                 : GuideProgress.IsLearning == false ? $"지금 확정하면 {summon} · 남은 교체 {controller.ExchangeableCount}장"
+                : JokerOnly() ? $"조커를 넣을 카드를 고르세요 · 지금 확정하면 {summon}"
                 : controller.ExchangeableCount > 0 ? $"바꿀 카드를 고르고 교체를 누르세요 · 지금 확정하면 {summon}"
                 : $"교체를 다 썼습니다 · 손패 확정을 누르면 {summon}";
 
             // 교체할 수 있는 카드만 골랐을 때 그 교체의 확률을 보여줌 (고르기 전에 족보를 추천하지는 않음)
             bool showOdds = picked > 0 && picked <= HandOdds.MaxSlots && lockedPicked == 0;
             // 카드를 고르지 않았으면 확률 대신 조커 안내나 보드 기준 다음 조합 목표를 보여 줌
-            // 조커 안내는 할 수 있다는 것만 알리고, 교체가 남았으면 교체를 먼저 권함
+            // 조커 안내는 할 수 있다는 것만 알리고, 교체로도 그 족보를 만들 수 있으면 교체를 먼저 권함
             string jokerGuide = picked == 0 && jokerSlots.Count > 0
                 ? $"<color=#6FD08C>조커를 넣으면 {HandCategoryNames.Of(jokerCategory)}</color> · 보유 {stage.Stage.Jokers}장\n"
-                    + (controller.ExchangeableCount > 0 ? "남은 교체를 먼저 써 보고 넣어도 됩니다" : "테두리가 빛나는 카드에 넣을 수 있습니다")
+                    + (JokerOnly() ? "테두리가 빛나는 카드에 넣을 수 있습니다" : "남은 교체를 먼저 써 보고 넣어도 됩니다")
                 : null;
             string goal = picked == 0 && jokerGuide == null ? HandAdvice.NextGoal(placement.Board, unitTable, placement.Goal) : null;
             showingGoal = goal != null;
