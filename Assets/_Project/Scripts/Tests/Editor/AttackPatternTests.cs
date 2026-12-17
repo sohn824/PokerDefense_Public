@@ -68,9 +68,9 @@ namespace PokerDefense.Tests
             var triple = UnitInstance.Restore(table.GetDefinition(PokerDefense.Poker.HandCategory.ThreeOfAKind), 3);
             Assert.AreSame(unit, table.FindCombination(quad, triple).result);
             var full = new UnitInstance(table.GetDefinition(PokerDefense.Poker.HandCategory.FullHouse));
-            var sidePot = new UnitInstance(table.FindById("side_pot"));
+            var splitPot = new UnitInstance(table.FindById("split_pot"));
             var king = new UnitInstance(table.GetDefinition(PokerDefense.Poker.HandCategory.Mountain));
-            Assert.AreSame(table.FindById("jackpot"), table.FindCombination(sidePot, king).result);
+            Assert.AreSame(table.FindById("jackpot"), table.FindCombination(splitPot, king).result);
             Assert.IsNull(table.FindCombination(full, triple));
 
             var combat = new CombatContext(BoardWith(unit), MakeWave(MakeEnemy(100f, 0f), 6, 0f, 100f));
