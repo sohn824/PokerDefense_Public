@@ -229,13 +229,6 @@ namespace PokerDefense.EditorTools
         // 지금 상태에서 한 프레임에 플레이어가 할 일 하나를 함
         static void Drive()
         {
-            // 본편을 깨면 계속 도전으로 이어 가 도전 웨이브까지 잼
-            if (flow.CanContinueChallenge)
-            {
-                flow.ContinueChallenge();
-                return;
-            }
-
             if (flow.IsFinished)
             {
                 FinalizeRun();

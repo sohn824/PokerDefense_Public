@@ -505,6 +505,18 @@ namespace PokerDefense.UI
             }
 
             bossWarned = false;
+
+            // 계속 도전 첫 웨이브는 보스 등장과 같은 경고 연출로 난이도 급상승을 알림
+            if (combat.Wave.WaveNumber == controller.Stage.MainWaves + 1)
+            {
+                AudioManager.Instance?.Play(AudioManager.Sfx.BossAppear);
+                shake.Add(ShakeBossAppear, ShakeBossAppearSeconds);
+
+                if (bossWarning != null)
+                {
+                    RestartCoroutine(ref bossWarningRoutine, PlayBossWarning());
+                }
+            }
         }
 
         // 보스 등장 Warning 연출용 코루틴

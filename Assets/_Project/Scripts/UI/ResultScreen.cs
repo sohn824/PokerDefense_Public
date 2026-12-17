@@ -34,15 +34,10 @@ namespace PokerDefense.UI
         float titleY;
         DamageMeterView meter;
 
-        // 계속 도전 버튼을 보일 때 두 버튼을 좌우로 벌리는 거리
-        const float ButtonSpread = 215f;
-        Button continueButton;
-
         void Awake()
         {
             titleY = titleLabel.rectTransform.anchoredPosition.y;
             meter = new DamageMeterView(bodyLabel, 52f);
-            BuildContinueButton();
             restartButton.onClick.AddListener(Restart);
             flow.FlowChanged += Refresh;
             if (reporter != null)
@@ -51,16 +46,6 @@ namespace PokerDefense.UI
             }
 
             panel.SetActive(false);
-        }
-
-        // 재시작 버튼을 복제해 계속 도전 버튼을 만듦 (모양·크기를 그대로 씀)
-        void BuildContinueButton()
-        {
-            continueButton = Instantiate(restartButton, restartButton.transform.parent);
-            continueButton.name = "Continue";
-            continueButton.GetComponentInChildren<TMP_Text>().text = "계속 도전";
-            continueButton.onClick.AddListener(flow.ContinueChallenge);
-            continueButton.gameObject.SetActive(false);
         }
 
         int? priorBest;
@@ -101,13 +86,7 @@ namespace PokerDefense.UI
             StageContext context = stage.Stage;
             RunStats stats = stage.Stats;
             bool cleared = context.IsCleared;
-            bool canContinue = flow.CanContinueChallenge;
             bool challenge = context.WaveIndex > context.MainWaves;
-
-            // 계속 도전을 고를 수 있으면 두 버튼을 좌우로 나란히 둠
-            continueButton.gameObject.SetActive(canContinue);
-            PlaceButton(restartButton, canContinue ? -ButtonSpread : 0f);
-            PlaceButton(continueButton, ButtonSpread);
 
             titleLabel.text = challenge ? (context.IsAllWavesCleared && context.IsGameOver == false ? "도전 완료" : "도전 종료")
                 : cleared ? "스테이지 클리어" : "게임 오버";
@@ -148,11 +127,6 @@ namespace PokerDefense.UI
             {
                 body.AppendLine();
                 body.Append($"클리어 시간   {Duration(flow.ElapsedSeconds)}");
-                if (canContinue)
-                {
-                    body.AppendLine();
-                    body.Append($"<color=#EBC787>계속 도전하면 {context.MainWaves + 1}~{context.TotalWaves}웨이브에 도전합니다</color>");
-                }
             }
             else if (flow.LastRound.HasValue)
             {
@@ -246,12 +220,6 @@ namespace PokerDefense.UI
         {
             int total = Mathf.RoundToInt(seconds);
             return $"{total / 60}분 {total % 60}초";
-        }
-
-        static void PlaceButton(Button button, float x)
-        {
-            RectTransform rect = (RectTransform)button.transform;
-            rect.anchoredPosition = new Vector2(x, rect.anchoredPosition.y);
         }
 
         static void Restart()

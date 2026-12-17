@@ -10,7 +10,7 @@ namespace PokerDefense.Game
      *
      * 라운드 루프 제어
      * 손패 교체 -> 유닛 배치 -> 전투 -> 라운드 결과 화면 -> 다음 라운드 (게임 오버나 마지막 웨이브 클리어면 Run 종료)
-     * 본편 마지막 웨이브를 깨도 Run을 끝내고, 결과 화면에서 계속 도전을 고르면(ContinueChallenge) 다음 웨이브부터 이어 감
+     * 본편 마지막 웨이브를 깨면 MainStageCleared를 알리고 멈추지 않고 계속 도전 웨이브로 이어 감
      *
      * 이 클래스는 단계 사이를 잇기만 함
      * - 라운드 시작 (RoundController.StartRound 호출)
@@ -23,9 +23,10 @@ namespace PokerDefense.Game
         // 전투 한 판을 마친 직후의 요약 (라운드 결과 화면이 사용)
         public readonly struct RoundSummary
         {
-            public RoundSummary(int wave, int lifeLost, int nextAct, CombatContext combat)
+            public RoundSummary(int wave, int lifeLost, int nextAct, CombatContext combat, bool opensChallenge = false)
             {
                 Wave = wave;
+                OpensChallenge = opensChallenge;
                 Cleared = combat.Outcome == CombatOutcome.Cleared;
                 EnemiesLeft = combat.UnresolvedEnemies;
                 LifeLost = lifeLost;
@@ -81,6 +82,9 @@ namespace PokerDefense.Game
             // (Act = 50웨이브를 10웨이브씩 나눈 구간, 각 Act는 보스 웨이브로 끝남)
             public int NextAct { get; }
 
+            // 본편 마지막 웨이브를 깨서 다음 라운드부터 계속 도전 구간인지
+            public bool OpensChallenge { get; }
+
             // 이번 웨이브에서 처리하지 못한 보스 수 (아직 나오지 않은 보스 포함)
             public int BossLeft { get; }
 
@@ -101,6 +105,9 @@ namespace PokerDefense.Game
         // 라운드가 새로 열리거나 루프가 멈췄을 때 발생하는 이벤트
         public event Action FlowChanged;
 
+        // 실제 전투로 본편 마지막 웨이브를 깬 순간 한 번 발생 (랭킹 전송용, 이어하기 복원 때는 다시 발생하지 않음)
+        public event Action MainStageCleared;
+
         // 전투 한 판을 마쳐 라운드 결과 화면을 띄워야 할 때 발생 (DismissBreak 전까지 다음 단계로 안 넘어감)
         public event Action<RoundSummary> RoundSettled;
 
@@ -108,13 +115,8 @@ namespace PokerDefense.Game
         // StageContext.WaveIndex(0부터)와 따로 세지만 라운드 진행 중에는 항상 WaveIndex + 1과 같음
         public int RoundNumber { get; private set; }
 
-        // 게임 오버나 본편·마지막 웨이브 클리어로 루프가 멈췄는지
+        // 게임 오버나 마지막 웨이브 클리어로 루프가 멈췄는지
         public bool IsFinished { get; private set; }
-
-        // 본편을 깨고 멈춘 상태라 계속 도전으로 이어 갈 수 있는지
-        public bool CanContinueChallenge => IsFinished && stage.Stage.IsGameOver == false
-                                            && stage.Stage.WaveIndex == stage.Stage.MainWaves
-                                            && stage.Stage.IsAllWavesCleared == false;
 
         // 직전 전투의 요약 스냅샷 (라운드 결과 화면·직전 전투 회고(RoundRecap)·최종 결과 화면이 공유)
         // 다음 전투가 끝날 때 교체됨, 첫 전투 전에는 null
@@ -212,6 +214,11 @@ namespace PokerDefense.Game
             LastRound = summary;
             combat.LatestCombatContext.RecordRunDamage(stage.Stats);
 
+            if (stage.Stage.IsGameOver == false && stage.Stage.WaveIndex == stage.Stage.MainWaves)
+            {
+                MainStageCleared?.Invoke();
+            }
+
             // 게임이 끝났으면 라운드 결과 화면 없이 최종 결과 화면으로 바로 넘김
             if (ShouldStop())
             {
@@ -231,7 +238,8 @@ namespace PokerDefense.Game
             int next = RoundNumber + 1;
             int nextAct = next == 11 || next == 21 || next == 31 || next == 41 ? next / 10 + 1 : 0;
 
-            return new RoundSummary(RoundNumber, stage.Stage.LastLifeLost, nextAct, combat.LatestCombatContext);
+            bool opensChallenge = stage.Stage.WaveIndex == stage.Stage.MainWaves && stage.Stage.IsAllWavesCleared == false;
+            return new RoundSummary(RoundNumber, stage.Stage.LastLifeLost, nextAct, combat.LatestCombatContext, opensChallenge);
         }
 
         // DismissBreak - 라운드 결과 화면이 닫혔다는 신호, 대기를 풀고 다음 라운드로 넘김
@@ -255,7 +263,7 @@ namespace PokerDefense.Game
          */
         void AdvanceRound()
         {
-            // 게임 오버나 본편·마지막 웨이브 클리어 시 라운드 루프를 멈춤
+            // 게임 오버나 마지막 웨이브 클리어 시 라운드 루프를 멈춤
             if (ShouldStop())
             {
                 IsFinished = true;
@@ -267,25 +275,12 @@ namespace PokerDefense.Game
             StartNextRound();
         }
 
-        // 게임 오버, 마지막 웨이브 클리어, 본편 마지막 웨이브를 막 깬 경우 루프를 멈춤
-        // 계속 도전 중에는 WaveIndex가 MainWaves를 넘었으므로 다시 멈추지 않음
+        // 게임 오버나 마지막 웨이브 클리어면 루프를 멈춤
+        // 본편 마지막 웨이브를 깨도 멈추지 않고 계속 도전으로 이어 감
         bool ShouldStop()
         {
             StageContext context = stage.Stage;
-            return context.IsGameOver || context.IsAllWavesCleared || context.WaveIndex == context.MainWaves;
-        }
-
-        // 계속 도전 - 본편 클리어로 멈춘 루프를 다음 웨이브부터 다시 돌림 (결과 화면의 계속 도전 버튼)
-        // 걸린 시간은 이어서 셈 (다시 멈추면 ElapsedSeconds가 전체 시간으로 바뀜)
-        public void ContinueChallenge()
-        {
-            if (CanContinueChallenge == false)
-            {
-                return;
-            }
-
-            IsFinished = false;
-            StartNextRound();
+            return context.IsGameOver || context.IsAllWavesCleared;
         }
 
         void StartNextRound()

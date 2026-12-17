@@ -109,7 +109,8 @@ namespace PokerDefense.UI
 
         void Show(GameFlowController.RoundSummary s, int meterRows, string hint)
         {
-            titleLabel.text = s.Cleared ? $"웨이브 {s.Wave} 클리어" : $"웨이브 {s.Wave} 시간 초과";
+            titleLabel.text = s.OpensChallenge ? "본편 클리어!"
+                : s.Cleared ? $"웨이브 {s.Wave} 클리어" : $"웨이브 {s.Wave} 시간 초과";
             bodyLabel.text = BodyText(s);
             meter.Show(s, meterRows);
             hintLabel.text = hint;
@@ -133,7 +134,7 @@ namespace PokerDefense.UI
             hintLabel.rectTransform.anchoredPosition = new Vector2(hintLabel.rectTransform.anchoredPosition.x, hintY - extra * 0.5f);
         }
 
-        // 라운드 결과 화면의 본문 문구를 만듦 (전투 결과 요약, 다음 Act 예고)
+        // 라운드 결과 화면의 본문 문구를 만듦 (전투 결과 요약, 다음 Act 예고, 계속 도전 경고)
         static string BodyText(GameFlowController.RoundSummary s)
         {
             string line;
@@ -159,6 +160,11 @@ namespace PokerDefense.UI
             if (s.NextAct > 0)
             {
                 line += $"\n<size=80%>다음 · ACT {s.NextAct} · {ActSubtitle(s.NextAct)}</size>";
+            }
+
+            if (s.OpensChallenge)
+            {
+                line += $"\n<color=#FF6B5A><b>경고 · {s.Wave + 1}라운드부터 도전 구간</b>\n<size=85%>적 체력이 크게 오릅니다 · 100라운드까지 버텨 보세요</size></color>";
             }
 
             return line;

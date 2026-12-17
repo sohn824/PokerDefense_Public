@@ -74,6 +74,7 @@ namespace PokerDefense.Game
             submitter = new RunSubmitter(host, port, TimeSpan.FromSeconds(timeoutSeconds));
             cancellation = new CancellationTokenSource();
             flow.FlowChanged += OnFlowChanged;
+            flow.MainStageCleared += Report;
         }
 
         // Start - 지난 실행에서 못 보낸 기록부터 보냄
@@ -85,10 +86,20 @@ namespace PokerDefense.Game
             }
         }
 
-        // OnFlowChanged - 게임 종료 시 한 번만 결과를 저장하고 전송 시작
+        // OnFlowChanged - 본편에서 게임이 끝나면 결과를 보냄
+        // 계속 도전 구간의 종료는 보내지 않음 (본편 클리어 때 이미 보냈고, 이어하기로 들어온 판은 보낼 기록이 없음)
         void OnFlowChanged()
         {
-            if (flow.IsFinished == false || reported)
+            if (flow.IsFinished && stage.Stage.WaveIndex <= stage.Stage.MainWaves)
+            {
+                Report();
+            }
+        }
+
+        // Report - 본편 결과를 한 번만 저장하고 전송 시작 (본편 클리어 또는 본편 게임 오버)
+        void Report()
+        {
+            if (reported)
             {
                 return;
             }
@@ -134,7 +145,7 @@ namespace PokerDefense.Game
             RunStats stats = stage.Stats;
             return new RunResult(Guid.NewGuid(), RunResult.CurrentRuleset, Mathf.Min(context.WaveIndex, context.MainWaves), context.MainWaves,
                 context.IsCleared, context.Life, stats.Summons, stats.BestHand,
-                Mathf.RoundToInt(flow.ElapsedSeconds * 1000f));
+                Mathf.RoundToInt(flow.CurrentElapsedSeconds * 1000f));
         }
 
         // StartSending - 남은 기록을 백그라운드에서 전송
@@ -264,6 +275,7 @@ namespace PokerDefense.Game
         {
             // Awake에서 등록한 게임 종료 이벤트 구독을 풂
             flow.FlowChanged -= OnFlowChanged;
+            flow.MainStageCleared -= Report;
 
             // 진행 중인 전송에 취소 신호만 주고, 끝나기를 기다리지 않음
             // (못 보낸 기록은 파일로 남아 다음 판 종료나 다음 실행 때 다시 보냄)
