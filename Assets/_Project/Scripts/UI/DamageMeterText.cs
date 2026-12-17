@@ -13,7 +13,7 @@ namespace PokerDefense.UI
             if (round.Cleared)
             {
                 float spare = Mathf.Max(0f, round.TimeLimit - round.Elapsed);
-                return $"전투 {round.Elapsed:0.0}초 / {round.TimeLimit:0.#}초   ·   남은 시간 {spare:0.0}초";
+                return Loc.F("meter.cleared_time", round.Elapsed, round.TimeLimit, spare);
             }
 
             if (round.RemainingMaxHp <= 0f)
@@ -23,14 +23,14 @@ namespace PokerDefense.UI
 
             float percent = round.RemainingHp / round.RemainingMaxHp * 100f;
             string ratio = Share(percent);
-            return $"남은 적 체력   {Mathf.CeilToInt(round.RemainingHp):N0} / {Mathf.CeilToInt(round.RemainingMaxHp):N0}   ({ratio})";
+            return Loc.F("meter.remaining_hp", Mathf.CeilToInt(round.RemainingHp), Mathf.CeilToInt(round.RemainingMaxHp), ratio);
         }
 
         public static string Share(float percent)
         {
             if (percent > 0f && percent < 1f)
             {
-                return "1% 미만";
+                return Loc.T("meter.under_one");
             }
             return $"{percent:0.#}%";
         }
@@ -107,10 +107,10 @@ namespace PokerDefense.UI
             if (recentTab == null)
             {
                 placement = Object.FindAnyObjectByType<PlacementController>(FindObjectsInactive.Include);
-                recentTab = ButtonAt("직전 전투", -216, -34, 420, 68, () => SelectTab(false));
-                totalTab = ButtonAt("이번 판 누적", 216, -34, 420, 68, () => SelectTab(true));
-                previous = ButtonAt("이전", -372, -107, 130, 56, () => ChangePage(-1));
-                next = ButtonAt("다음", 372, -107, 130, 56, () => ChangePage(1));
+                recentTab = ButtonAt(Loc.T("meter.tab_recent"), -216, -34, 420, 68, () => SelectTab(false));
+                totalTab = ButtonAt(Loc.T("meter.tab_total"), 216, -34, 420, 68, () => SelectTab(true));
+                previous = ButtonAt(Loc.T("meter.prev"), -372, -107, 130, 56, () => ChangePage(-1));
+                next = ButtonAt(Loc.T("meter.next"), 372, -107, 130, 56, () => ChangePage(1));
             }
             if (!preserve)
             {
@@ -181,11 +181,11 @@ namespace PokerDefense.UI
 
             header.rectTransform.anchoredPosition = new Vector2(0, -inset - HeaderHeight / 2);
             header.rectTransform.sizeDelta = new Vector2(history && pages > 1 ? 598 : 880, 44);
-            string title = cumulative ? "성급 합산" : "유닛별 피해";
+            string title = cumulative ? Loc.T("meter.title_total") : Loc.T("meter.title_recent");
             string suffix = history && pages > 1 ? $"   ·   {page + 1} / {pages}" : "";
             if (!history && count < length)
             {
-                suffix = $"   ·   상위 {count}";
+                suffix = Loc.F("meter.top", count);
             }
             if (!cumulative && damage != null)
             {
@@ -196,11 +196,11 @@ namespace PokerDefense.UI
                 }
                 if (total - onBoard > System.Math.Max(0.01, total * 0.00001))
                 {
-                    title = "퇴장 전 피해 포함";
+                    title = Loc.T("meter.title_retired");
                 }
             }
-            header.text = length == 0 && total == 0 ? "기록된 피해가 없습니다"
-                : $"<color=#EBC787>{title}</color>   ·   총 피해 {total:N0}{suffix}";
+            header.text = length == 0 && total == 0 ? Loc.T("meter.empty")
+                : Loc.F("meter.header", title, total, suffix);
             while (rows.Count < count)
             {
                 rows.Add(CreateRow(rows.Count));
@@ -241,7 +241,7 @@ namespace PokerDefense.UI
                 row.Portrait.texture = visual.portrait.texture;
                 row.Portrait.uvRect = visual.FaceUv();
             }
-            string name = visual != null && !string.IsNullOrEmpty(visual.displayName) ? visual.displayName : fallback;
+            string name = visual != null && !string.IsNullOrEmpty(visual.DisplayName) ? visual.DisplayName : fallback;
             SetCell(row.Name, name + suffix);
             SetCell(row.Amount, $"{amount:N0}");
             float share = total > 0 ? Mathf.Clamp01((float)(amount / total)) : 0f;

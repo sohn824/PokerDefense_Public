@@ -41,28 +41,28 @@ namespace PokerDefense.UI
 
             if (breaks && draw != null)
             {
-                return $"<color={Red}>{WithObject(name)} 버리고</color> <color={Green}>{HandCategoryNames.Of(target)}에 도전</color>"
-                    + Chance(" · 성공 ", odds, draw);
+                return Loc.F("advice.discard_try", Red, WithObject(name), Green, HandCategoryNames.Of(target))
+                    + Chance(Loc.T("advice.success"), odds, draw);
             }
             HandCategory? higher = breaks && odds != null ? LikeliestHigher(odds, current.Category) : null;
             if (higher.HasValue)
             {
                 string goal = HandCategoryNames.Of(higher.Value);
-                return $"<color={Red}>{WithObject(name)} 버리고</color> <color={Green}>{goal}에 도전</color>"
-                    + $" · {goal} 이상 {AtLeast(odds, higher.Value)}";
+                return Loc.F("advice.discard_try", Red, WithObject(name), Green, goal)
+                    + Loc.F("advice.at_least", goal, AtLeast(odds, higher.Value));
             }
             if (breaks)
             {
-                return $"<color={Red}>지금 {WithSubject(name)} 깨집니다</color>"
-                    + (odds == null ? "" : $" · 다시 {name} 이상 {AtLeast(odds, current.Category)}");
+                return Loc.F("advice.breaks", Red, WithSubject(name))
+                    + (odds == null ? "" : Loc.F("advice.again_at_least", name, AtLeast(odds, current.Category)));
             }
             if (draw != null)
             {
-                return $"<color={Green}>{picked.Count}장만 더 맞으면 {HandCategoryNames.Of(target)}</color>" + Chance(" · 성공 ", odds, draw);
+                return Loc.F("advice.draw", Green, picked.Count, HandCategoryNames.Of(target)) + Chance(Loc.T("advice.success"), odds, draw);
             }
             if (current.Category != HandCategory.HighCard)
             {
-                return $"{WithTopic(name)} 그대로 남습니다 · 족보가 내려가지 않습니다";
+                return Loc.F("advice.keeps", WithTopic(name));
             }
             return null;
         }
@@ -153,13 +153,13 @@ namespace PokerDefense.UI
                 }
                 if (ready)
                 {
-                    return $"{recipe.result.DisplayName} 조합 가능";
+                    return Loc.F("advice.can_combine", recipe.result.DisplayName);
                 }
                 material ??= recipe;
             }
 
-            string grade = merged && ready ? "★3 완성" : merged ? $"합치면 ★{star}" : null;
-            string use = material == null ? null : $"{material.result.DisplayName} 재료";
+            string grade = merged && ready ? Loc.T("advice.star3_done") : merged ? Loc.F("advice.merge_to", star) : null;
+            string use = material == null ? null : Loc.F("advice.material_of", material.result.DisplayName);
             return grade != null && use != null ? grade + " · " + use : grade ?? use;
         }
 
@@ -174,9 +174,9 @@ namespace PokerDefense.UI
             }
 
             if (pinned != null && Ready(board, pinned))
-                return $"<color={Green}>{WithObject(pinned.result.DisplayName)} 만들 수 있습니다</color> · 손패 확정 뒤 ◆ 유닛 두 기를 차례로 누르세요";
+                return Loc.F("advice.can_make", Green, WithObject(pinned.result.DisplayName));
             if (pinned != null)
-                return $"<color=#EBC787>목표 {pinned.result.DisplayName}</color> · {RecipeProgress(board, table, pinned)}";
+                return Loc.F("advice.goal", pinned.result.DisplayName, RecipeProgress(board, table, pinned));
 
             HandUnitTable.Combination best = null;
             int bestNeed = int.MaxValue;
@@ -200,9 +200,9 @@ namespace PokerDefense.UI
             }
             if (Ready(board, best))
             {
-                return $"<color={Green}>{WithObject(best.result.DisplayName)} 만들 수 있습니다</color> · 손패 확정 뒤 ◆ 유닛 두 기를 차례로 누르세요";
+                return Loc.F("advice.can_make", Green, WithObject(best.result.DisplayName));
             }
-            return $"다음 목표 {best.result.DisplayName} · {RecipeProgress(board, table, best)}";
+            return Loc.F("advice.next_goal", best.result.DisplayName, RecipeProgress(board, table, best));
         }
 
         // 같은 유닛 두 기를 쓰는 레시피면 그 재료가 두 기 필요함
@@ -262,21 +262,29 @@ namespace PokerDefense.UI
         static string Progress(GridBoard board, HandUnitTable table, UnitDefinition material, int copies = 1)
         {
             string name = HandCategoryNames.BriefOf(table, material);
-            string count = copies > 1 ? " 두 기" : "";
+            string count = copies > 1 ? Loc.T("advice.two_units") : "";
             if (ReadyCount(board, material) >= copies)
             {
-                return $"<color={Green}>{name}{(material.HasStars ? " ★3" : "")}{count} 준비됨</color>";
+                return Loc.F("advice.ready", Green, name, material.HasStars ? " ★3" : "", count);
             }
             int need = Need(board, material, copies);
             if (need < 0)
-                return $"{name} 필요";
-            return need == 0 ? $"{name} 합치면 ★3 완성" : $"{name} {need}번 더 필요";
+                return Loc.F("advice.needed", name);
+            return need == 0 ? Loc.F("advice.merge_done", name) : Loc.F("advice.need_more", name, need);
         }
 
         // 꼬리표의 우선순위 (조합 가능 > ★3 완성 > 그 밖, 비교용)
         public static int TagWeight(string tag)
         {
-            return tag == null ? 0 : tag.EndsWith("조합 가능") ? 3 : tag.StartsWith("★3") ? 2 : 1;
+            return tag == null ? 0 : IsCombinable(tag) ? 3 : tag.StartsWith("★3") ? 2 : 1;
+        }
+
+        // "{0} 조합 가능" 꼴의 꼬리표인지 (이름 앞뒤 문구가 언어마다 달라 서식의 앞뒤로 비교함)
+        static bool IsCombinable(string tag)
+        {
+            string format = Loc.T("advice.can_combine");
+            int slot = format.IndexOf("{0}");
+            return tag.StartsWith(format.Substring(0, slot)) && tag.EndsWith(format.Substring(slot + 3));
         }
 
         static bool Has(GridBoard board, UnitDefinition unit, int star)

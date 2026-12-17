@@ -178,7 +178,7 @@ namespace PokerDefense.Game
 
         // 성급(★1~★3)과 성급 배수를 쓰는 유닛인지 (조합 전용·특수는 false)
         public bool HasStars => combinationOnly == false && special == false;
-        public string DisplayName => displayName;
+        public string DisplayName => Loc.Or($"unit.{id}.name", displayName);
         public float AttackPower => attackPower;
         public float AttacksPerSecond => attacksPerSecond;
         public float Range => range;

@@ -271,7 +271,7 @@ namespace PokerDefense.UI
                     }
                     else if (old != null)
                     {
-                        decision.Open($"{old.DisplayLabel} 퇴장\n↓\n{next.DisplayLabel} 배치\n\n기존 유닛은 사라집니다.\n{RetireRewardText(old)}", () =>
+                        decision.Open(Loc.F("board.replace_confirm", old.DisplayLabel, next.DisplayLabel, RetireRewardText(old)), () =>
                         {
                             if (placement.Pending == next) placement.TryReplacePending(index, old);
                         });
@@ -375,8 +375,8 @@ namespace PokerDefense.UI
             UnitInstance b = placement.Board[to];
             string warning = placement.Goal != null && placement.Goal.result != recipe.result
                 && (placement.IsGoalMaterial(a.Definition) || placement.IsGoalMaterial(b.Definition))
-                ? $"<color=#FFD277>{placement.Goal.result.DisplayName} 목표 재료를 사용합니다.</color>\n" : "";
-            decision.Open($"{warning}{a.DisplayLabel} + {b.DisplayLabel}\n↓\n{recipe.result.DisplayName} · {(recipe.result.CombinationOnly ? "조합 전용" : "특수")}\n\n재료 유닛 두 기가 사라집니다.\n새 유닛은 누른 칸에 놓이고, 먼저 고른 칸은 비워집니다.",
+                ? Loc.F("board.goal_material_warning", placement.Goal.result.DisplayName) : "";
+            decision.Open(Loc.F("board.combine_confirm", warning, a.DisplayLabel, b.DisplayLabel, recipe.result.DisplayName, recipe.result.CombinationOnly ? Loc.T("unit.grade_combination_only") : Loc.T("unit.grade_special")),
                 () => placement.TryCombineSlots(from, to, a, b));
         }
 
@@ -386,7 +386,7 @@ namespace PokerDefense.UI
             UnitInstance pending = placement.Pending;
             if (pending != null)
             {
-                decision.Open($"{pending.DisplayLabel} 소환을 포기할까요?\n이번 라운드에는 다시 소환되지 않습니다.\n\n{RetireRewardText(pending)}", () =>
+                decision.Open(Loc.F("board.discard_confirm", pending.DisplayLabel, RetireRewardText(pending)), () =>
                 {
                     if (placement.Pending == pending) placement.TryDiscardPending();
                 });
@@ -400,7 +400,7 @@ namespace PokerDefense.UI
             {
                 int index = selected;
                 UnitInstance unit = placement.Board[index];
-                decision.Open($"{unit.DisplayLabel}\n이 유닛을 퇴장시킬까요?\n퇴장한 유닛은 돌아오지 않습니다.\n\n{RetireRewardText(unit)}", () =>
+                decision.Open(Loc.F("board.retire_confirm", unit.DisplayLabel, RetireRewardText(unit)), () =>
                 {
                     if (placement.Board[index] == unit) placement.TryRetireSlot(index);
                 });
@@ -414,12 +414,12 @@ namespace PokerDefense.UI
             int next = now + unit.RetirePoints;
             int goal = StageContext.RetirePointsPerJoker;
             string warning = placement.IsGoalMaterial(unit.Definition)
-                ? $"<color=#FFD277>{placement.Goal.result.DisplayName} 목표 재료입니다.</color>\n"
+                ? Loc.F("board.goal_material", placement.Goal.result.DisplayName)
                 : unit.Definition.Rarity == UnitRarity.Mythic || unit.Definition.Special
-                    ? "<color=#FFD277>희귀한 유닛입니다.</color>\n" : "";
+                    ? Loc.T("board.rare_unit") : "";
             return warning + (next >= goal
-                ? $"<color=#C9A3FF>퇴장 점수 +{unit.RetirePoints} · 조커 1장 획득!</color>"
-                : $"<color=#C9A3FF>퇴장 점수 +{unit.RetirePoints} ({now} → {next} / {goal})</color>\n<size=80%>{goal}점을 모으면 조커 1장을 받습니다.</size>");
+                ? Loc.F("board.retire_joker", unit.RetirePoints)
+                : Loc.F("board.retire_points", unit.RetirePoints, now, next, goal));
         }
 
         // 퇴장 점수로 조커를 받으면 효과음을 냄
@@ -467,9 +467,9 @@ namespace PokerDefense.UI
                         : learning ? UnitSlotView.Pulse.Place : UnitSlotView.Pulse.None;
                     slots[i].SetHighlight(placeable || recipe != null || i == inspected, i == inspected, pulse);
                     slots[i].SetInteractable(true);
-                    slots[i].SetActionHint(recipe != null ? $"조합 · {unitCard.ShortNameOf(recipe.result)}"
-                        : board[i] == null ? "배치" : placeable ? "합치기" : hasEmpty ? string.Empty
-                        : i != inspected ? "교체 비교" : "유닛 교체");
+                    slots[i].SetActionHint(recipe != null ? Loc.F("board.hint_combine", unitCard.ShortNameOf(recipe.result))
+                        : board[i] == null ? Loc.T("board.hint_place") : placeable ? Loc.T("board.hint_merge") : hasEmpty ? string.Empty
+                        : i != inspected ? Loc.T("board.hint_compare") : Loc.T("board.hint_replace"));
                 }
                 else if (selected == NoSelection)
                 {
@@ -480,7 +480,7 @@ namespace PokerDefense.UI
                     bool combine = hasUnit && merge == false && ready.Exists(recipe => recipe.Uses(board[i]));
                     slots[i].SetHighlight(merge || combine, false, merge ? UnitSlotView.Pulse.Merge : UnitSlotView.Pulse.Combine);
                     slots[i].SetInteractable(hasUnit);
-                    slots[i].SetActionHint(learning == false ? string.Empty : merge ? "합치기" : combine ? "조합" : string.Empty);
+                    slots[i].SetActionHint(learning == false ? string.Empty : merge ? Loc.T("board.hint_merge") : combine ? Loc.T("board.hint_combo") : string.Empty);
                 }
                 else
                 {
@@ -597,21 +597,21 @@ namespace PokerDefense.UI
         {
             if (i == selected)
             {
-                return "선택";
+                return Loc.T("board.hint_selected");
             }
 
             if (board[i] == null)
             {
-                return "이동";
+                return Loc.T("board.hint_move");
             }
 
             if (board.CanMergeSlots(selected, i))
             {
-                return $"합치기 ★{board[selected].Star + 1}";
+                return Loc.F("board.hint_merge_to", board[selected].Star + 1);
             }
 
             HandUnitTable.Combination recipe = placement.CombinationFor(selected, i);
-            return recipe != null ? $"조합 · {unitCard.ShortNameOf(recipe.result)}" : "교환";
+            return recipe != null ? Loc.F("board.hint_combine", unitCard.ShortNameOf(recipe.result)) : Loc.T("board.hint_swap");
         }
 
         // 버튼 interactable·라벨 문구·안내 문구 갱신
@@ -619,7 +619,7 @@ namespace PokerDefense.UI
         {
             if (pending != null)
             {
-                sellLabel.text = "이번 소환 포기";
+                sellLabel.text = Loc.T("board.discard");
 
                 if (inspected != NoSelection && placement.Board[inspected] != null)
                 {
@@ -630,26 +630,26 @@ namespace PokerDefense.UI
                             placement.IsGoalMaterial(old.Definition), IsCombineMaterial(inspected));
                         return;
                     }
-                    string note = IsCombineMaterial(inspected) == false ? "배치 대기 중 · 빈 칸을 누르면 새 유닛을 놓습니다"
-                        : "새 유닛 대기 중 · 보라색으로 깜빡이는 유닛을 누르면 조합합니다";
+                    string note = IsCombineMaterial(inspected) == false ? Loc.T("board.note_place")
+                        : Loc.T("board.note_combine");
                     unitCard.Show(placement.Board[inspected], note);
                     return;
                 }
 
                 unitCard.Show(pending, pending.HasStars == false
                     ? placement.CombinationHint(pending)
-                    : $"같은 유닛·성급 칸에 놓으면 ★{pending.Star + 1}로 합쳐집니다");
+                    : Loc.F("board.merge_place", pending.Star + 1));
                 return;
             }
 
             if (selected != NoSelection)
             {
-                sellLabel.text = "길게 눌러\n퇴장";
+                sellLabel.text = Loc.T("board.retire_hold");
                 unitCard.Show(placement.Board[selected], MergeHintFor(selected));
                 return;
             }
 
-            pendingLabel.text = "확정하면 유닛이 소환됩니다";
+            pendingLabel.text = Loc.T("board.pending");
         }
 
         // 고른 유닛이 지금 머지할 수 있는지 한 줄로 안내
@@ -663,15 +663,15 @@ namespace PokerDefense.UI
 
             if (unit.CanPromote == false)
             {
-                return "최대 성급입니다";
+                return Loc.T("board.max_star");
             }
 
             if (placement.Board.HasMergePartner(index))
             {
-                return $"★{unit.Star + 1}로 합칠 상대가 있습니다";
+                return Loc.F("board.merge_partner", unit.Star + 1);
             }
 
-            return $"같은 유닛 ★{unit.Star} 두 기를 합치면 ★{unit.Star + 1}";
+            return Loc.F("board.merge_rule", unit.Star, unit.Star + 1);
         }
     }
 }

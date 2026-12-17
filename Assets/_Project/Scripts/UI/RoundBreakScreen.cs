@@ -62,7 +62,7 @@ namespace PokerDefense.UI
         void OnRoundSettled(GameFlowController.RoundSummary s)
         {
             reviewing = false;
-            Show(s, MeterRows, "탭하여 계속");
+            Show(s, MeterRows, Loc.T("break.tap_continue"));
         }
 
         // 교체·배치 단계에서 직전 전투 결과를 다시 띄움 (딜미터는 보드 유닛 전부)
@@ -81,10 +81,10 @@ namespace PokerDefense.UI
                 return;
             }
 
-            titleLabel.text = "피해 기록";
-            bodyLabel.text = s.HasValue ? $"웨이브 {s.Value.Wave} · {BodyText(s.Value)}" : "이어서 진행 중인 판의 누적 기록입니다";
+            titleLabel.text = Loc.T("break.review_title");
+            bodyLabel.text = s.HasValue ? Loc.F("break.review_body", s.Value.Wave, BodyText(s.Value)) : Loc.T("break.review_resumed");
             meter.ShowHistory(s, totals, 10);
-            hintLabel.text = "탭하여 닫기";
+            hintLabel.text = Loc.T("break.tap_close");
             FitBody();
             panel.SetActive(true);
         }
@@ -99,9 +99,9 @@ namespace PokerDefense.UI
 
             reviewing = true;
             meter.Show(null, 0);
-            titleLabel.text = "전투 기록 없음";
-            bodyLabel.text = "첫 전투가 끝나면 유닛별 피해가 표시됩니다";
-            hintLabel.text = "탭하여 닫기";
+            titleLabel.text = Loc.T("break.no_record_title");
+            bodyLabel.text = Loc.T("break.no_record_body");
+            hintLabel.text = Loc.T("break.tap_close");
             FitBody();
 
             panel.SetActive(true);
@@ -109,8 +109,8 @@ namespace PokerDefense.UI
 
         void Show(GameFlowController.RoundSummary s, int meterRows, string hint)
         {
-            titleLabel.text = s.OpensChallenge ? "본편 클리어!"
-                : s.Cleared ? $"웨이브 {s.Wave} 클리어" : $"웨이브 {s.Wave} 시간 초과";
+            titleLabel.text = s.OpensChallenge ? Loc.T("break.main_clear")
+                : s.Cleared ? Loc.F("break.wave_clear", s.Wave) : Loc.F("break.wave_timeout", s.Wave);
             bodyLabel.text = BodyText(s);
             meter.Show(s, meterRows);
             hintLabel.text = hint;
@@ -141,17 +141,17 @@ namespace PokerDefense.UI
 
             if (s.Cleared)
             {
-                line = s.JokerGained > 0 ? $"적 전멸 · 조커 +{s.JokerGained}" : "적 전멸";
+                line = s.JokerGained > 0 ? Loc.F("break.wiped_joker", s.JokerGained) : Loc.T("break.wiped");
             }
             else
             {
-                line = $"라이프 -{s.LifeLost}";
+                line = Loc.F("break.life_lost", s.LifeLost);
 
                 string left = EnemyTypeNames.Unresolved(s.Unresolved);
 
                 if (string.IsNullOrEmpty(left) == false)
                 {
-                    line += $"\n<size=80%>남은 적: {left}</size>";
+                    line += Loc.F("break.left", left);
                 }
             }
 
@@ -159,12 +159,12 @@ namespace PokerDefense.UI
 
             if (s.NextAct > 0)
             {
-                line += $"\n<size=80%>다음 · ACT {s.NextAct} · {ActSubtitle(s.NextAct)}</size>";
+                line += Loc.F("break.next_act", s.NextAct, ActSubtitle(s.NextAct));
             }
 
             if (s.OpensChallenge)
             {
-                line += $"\n<color=#FF6B5A><b>경고 · {s.Wave + 1}라운드부터 도전 구간</b>\n<size=85%>적 체력이 크게 오릅니다 · 100라운드까지 버텨 보세요</size></color>";
+                line += Loc.F("break.challenge_warning", s.Wave + 1);
             }
 
             return line;
@@ -176,13 +176,13 @@ namespace PokerDefense.UI
             switch (act)
             {
                 case 2:
-                    return "여러 종류의 적 출현";
+                    return Loc.T("break.act2");
                 case 3:
-                    return "체력이 높은 적 출현";
+                    return Loc.T("break.act3");
                 case 4:
-                    return "다수의 적 출현";
+                    return Loc.T("break.act4");
                 case 5:
-                    return "총력전 예고";
+                    return Loc.T("break.act5");
                 default:
                     return string.Empty;
             }

@@ -68,7 +68,7 @@ namespace PokerDefense.Game
         public bool CanPromote => HasStars && Star < UnitDefinition.MaxStar;
 
         // 화면·로그용 등급 (조합 전용·특수는 별 대신 전용 표기를 씀)
-        public string GradeLabel => Definition.CombinationOnly ? "조합 전용" : Definition.Special ? "특수" : new string('★', Star);
+        public string GradeLabel => Definition.CombinationOnly ? Loc.T("unit.grade_combination_only") : Definition.Special ? Loc.T("unit.grade_special") : new string('★', Star);
         public string DisplayLabel => Definition.DisplayName + " " + GradeLabel;
 
         // 공격력과 초당 공격 횟수에 둘 다 성급 배수를 곱하므로 DPS는 배수의 제곱만큼 오름

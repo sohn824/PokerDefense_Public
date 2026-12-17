@@ -31,6 +31,10 @@ namespace PokerDefense.UI
             [Tooltip("정보 카드 초상화로 자를 정사각형의 폭 (원화 폭 기준 비율)")]
             [Range(0.05f, 1f)] public float faceSize = 0.34f;
 
+            // 화면에 쓸 짧은 이름과 컷인 문구 (문자열 표에 있으면 표 값을 씀)
+            public string DisplayName => unit == null ? displayName : Loc.Or($"unit.{unit.Id}.short", displayName);
+            public string Subtitle => unit == null ? subtitle : Loc.Or($"unit.{unit.Id}.cutin", subtitle);
+
             [Tooltip("컷인에서 하나를 골라 재생할 등장 대사 (없으면 대사 없음)")]
             public AudioClip[] voices = Array.Empty<AudioClip>();
 

@@ -13,12 +13,12 @@ namespace PokerDefense.UI
     {
         public static string Of(UnitRarity rarity) => rarity switch
         {
-            UnitRarity.Common => "일반",
-            UnitRarity.Uncommon => "고급",
-            UnitRarity.Rare => "희귀",
-            UnitRarity.Epic => "영웅",
-            UnitRarity.Legendary => "전설",
-            UnitRarity.Mythic => "신화",
+            UnitRarity.Common => Loc.T("rarity.common"),
+            UnitRarity.Uncommon => Loc.T("rarity.uncommon"),
+            UnitRarity.Rare => Loc.T("rarity.rare"),
+            UnitRarity.Epic => Loc.T("rarity.epic"),
+            UnitRarity.Legendary => Loc.T("rarity.legendary"),
+            UnitRarity.Mythic => Loc.T("rarity.mythic"),
             _ => rarity.ToString(),
         };
 

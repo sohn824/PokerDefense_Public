@@ -80,7 +80,7 @@ namespace PokerDefense.UI
 
             shakeToggle = Instantiate(mute, mute.transform.parent);
             shakeToggle.name = "ScreenShake";
-            shakeToggle.GetComponentInChildren<TMP_Text>(true).text = "화면 흔들림";
+            shakeToggle.GetComponentInChildren<TMP_Text>(true).text = Loc.T("menu.screen_shake");
             float offset = DisplayPreferences.IsSupported ? 265f : 155f;
             LayoutToggle(mute, -offset);
             LayoutToggle(shakeToggle, DisplayPreferences.IsSupported ? 0f : offset);
@@ -101,7 +101,7 @@ namespace PokerDefense.UI
 
         void RefreshOpacityLabel()
         {
-            opacityLabel.text = $"이펙트 불투명도  {DisplayPreferences.EffectOpacity}%";
+            opacityLabel.text = Loc.F("menu.effect_opacity", DisplayPreferences.EffectOpacity);
         }
 
         static void LayoutToggle(Toggle toggle, float x)
@@ -131,7 +131,7 @@ namespace PokerDefense.UI
                 continueButton.interactable = hasSave;
                 continueButton.onClick.AddListener(GameSession.LoadContinue);
                 // 이어하기와 나란히 있을 때는 무엇이 다른지 드러나게 "새 게임"으로 부름
-                startButton.GetComponentInChildren<TMP_Text>().text = hasSave ? "새 게임" : "게임 시작";
+                startButton.GetComponentInChildren<TMP_Text>().text = hasSave ? Loc.T("menu.new_game") : Loc.T("menu.start_game");
                 BuildTutorialButton();
             }
             if (newGameConfirmButton != null)
@@ -253,7 +253,7 @@ namespace PokerDefense.UI
             // 복제하면 씬에 저장된 클릭 연결까지 따라오므로 새로 만듦
             tutorial.onClick = new Button.ButtonClickedEvent();
             tutorial.onClick.AddListener(GameSession.LoadTutorial);
-            tutorial.GetComponentInChildren<TMP_Text>().text = "튜토리얼";
+            tutorial.GetComponentInChildren<TMP_Text>().text = Loc.T("menu.tutorial");
             ((RectTransform)tutorial.transform).anchoredPosition = continueRect.anchoredPosition - new Vector2(0f, gap);
             tutorial.transform.SetSiblingIndex(continueButton.transform.GetSiblingIndex() + 1);
 
@@ -391,7 +391,7 @@ namespace PokerDefense.UI
 
         void RefreshVolumeLabel()
         {
-            volumeLabel.text = $"전체 {master.value:P0}   BGM {music.value:P0}   효과음 {effects.value:P0}";
+            volumeLabel.text = Loc.F("menu.volume_summary", master.value, music.value, effects.value);
         }
     }
 }

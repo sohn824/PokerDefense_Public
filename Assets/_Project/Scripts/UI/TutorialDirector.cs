@@ -345,7 +345,7 @@ namespace PokerDefense.UI
                 if (allPicked)
                 {
                     AllowRect(roundScreen.ExchangeButton.transform);
-                    return "좋습니다. 이제 <b>교체</b>를 누르세요.\n한 번 바꾼 자리는 이번 손패에서 다시 바꿀 수 없습니다.";
+                    return Loc.T("tutorial.press_exchange");
                 }
 
                 return ExchangeText(index, hand);
@@ -359,21 +359,21 @@ namespace PokerDefense.UI
                 if (card.Selected)
                 {
                     AllowRect(roundScreen.JokerButton.transform);
-                    return "<b>조커 넣기</b>를 누르세요.\n조커는 족보를 가장 높게 만드는 카드가 됩니다.";
+                    return Loc.T("tutorial.press_joker");
                 }
 
                 arrowRect = (RectTransform)card.transform;
-                return $"아쉽게도 {CardText.Of(hand[lesson.JokerSlot])} 카드가 나왔습니다.\n이럴 때는 <b>조커</b>를 쓰세요. 이미 바꾼 자리에도 넣을 수 있습니다.\n방금 받은 {CardText.Of(hand[lesson.JokerSlot])} 카드를 고르세요.";
+                return Loc.F("tutorial.joker_missed", CardText.Of(hand[lesson.JokerSlot]));
             }
 
             AllowRect(roundScreen.ConfirmButton.transform);
             string category = HandCategoryNames.Of(round.PreviewHand().Category);
             return index switch
             {
-                0 => $"손패 5장으로 포커 족보를 만들면 그 족보의 유닛이 소환됩니다.\n지금은 7이 두 장이라 <b>{category}</b>입니다. <b>손패 확정</b>을 누르세요.",
-                3 => $"이번에도 <b>{category}</b>입니다.\n확정하면 1웨이브에 배치한 {UnitName(HandCategory.OnePair)}와 같은 유닛이 나옵니다.",
-                GiftLesson => $"선물로 <b>★3 {UnitName(HandCategory.HighCard)}</b>와 <b>★3 {UnitName(HandCategory.OnePair)}</b>를 보드에 놓아 드렸습니다.\n조합은 잠시 뒤에 해 보고, 먼저 <b>{category}</b>를 확정하세요.",
-                _ => $"<b>{category}</b> 완성! <b>손패 확정</b>을 누르세요.",
+                0 => Loc.F("tutorial.confirm_0", category),
+                3 => Loc.F("tutorial.confirm_3", category, UnitName(HandCategory.OnePair)),
+                GiftLesson => Loc.F("tutorial.confirm_gift", UnitName(HandCategory.HighCard), UnitName(HandCategory.OnePair), category),
+                _ => Loc.F("tutorial.confirm", category),
             };
         }
 
@@ -382,9 +382,9 @@ namespace PokerDefense.UI
         {
             return index switch
             {
-                1 => $"카드를 골라 <b>교체</b>하면 덱에서 새 카드를 받습니다.\n♥가 4장이니 1장만 더 오면 <b>플러시</b>입니다. {CardText.Of(hand[4])} 카드를 고르세요.",
-                2 => "7 <b>원페어</b>가 있습니다. 페어는 남기고 나머지를 바꾸면\n족보가 내려가지 않으면서 트리플을 노릴 수 있습니다. 7이 아닌 카드 3장을 고르세요.",
-                _ => $"8·9·10·J가 모였습니다. 7이나 Q가 오면 <b>스트레이트</b>입니다.\n{CardText.Of(hand[4])} 카드를 고르세요.",
+                1 => Loc.F("tutorial.exchange_1", CardText.Of(hand[4])),
+                2 => Loc.T("tutorial.exchange_2"),
+                _ => Loc.F("tutorial.exchange", CardText.Of(hand[4])),
             };
         }
 
@@ -394,9 +394,9 @@ namespace PokerDefense.UI
             UnitInstance pending = placement.Pending;
             return index switch
             {
-                0 => $"<b>{pending.DisplayLabel}</b> 소환! 유닛은 보드에 놓아야 싸웁니다.\n화살표가 가리키는 칸을 누르세요.",
-                3 when merge => $"같은 유닛을 같은 ★끼리 겹쳐 놓으면 ★가 하나 오릅니다.\n{UnitName(HandCategory.OnePair)}가 있는 칸을 눌러 <b>★2</b>로 합치세요.",
-                _ => $"<b>{pending.DisplayLabel}</b> 소환! 화살표가 가리키는 칸을 누르세요.",
+                0 => Loc.F("tutorial.place_0", pending.DisplayLabel),
+                3 when merge => Loc.F("tutorial.place_merge", UnitName(HandCategory.OnePair)),
+                _ => Loc.F("tutorial.place", pending.DisplayLabel),
             };
         }
 
@@ -450,17 +450,17 @@ namespace PokerDefense.UI
         // 5단계 - 하이카드 ★3을 고른 뒤 원페어 ★3을 눌러 조합 확인 창을 엶
         string DecideCombine()
         {
-            string kicker = placement.UnitTable.FindCombination(placement.Board[giftFirst], placement.Board[giftSecond])?.result.DisplayName ?? "조합 유닛";
+            string kicker = placement.UnitTable.FindCombination(placement.Board[giftFirst], placement.Board[giftSecond])?.result.DisplayName ?? Loc.T("tutorial.combination_unit");
             AllowSlot(giftFirst);
 
             if (boardScreen.HasSelection == false)
             {
-                return $"서로 다른 <b>★3 유닛 두 기</b>를 합치면 더 강한 <b>조합 유닛</b>이 됩니다.\n보라색으로 깜빡이는 {UnitName(HandCategory.HighCard)}를 누르세요.";
+                return Loc.F("tutorial.combine_first", UnitName(HandCategory.HighCard));
             }
 
             AllowSlot(giftSecond);
             arrowSlot = giftSecond;
-            return $"이제 {UnitName(HandCategory.OnePair)}를 누르고 확인을 누르면 <b>{kicker}</b> 완성입니다.\n어떤 ★3끼리 조합되는지는 왼쪽 위 <b>조합</b> 버튼에서 볼 수 있습니다.";
+            return Loc.F("tutorial.combine_second", UnitName(HandCategory.OnePair), kicker);
         }
 
         // 선물 두 기 중 하나가 칸에서 사라졌으면 조합한 것 (다른 조작은 막혀 있음)
@@ -473,10 +473,10 @@ namespace PokerDefense.UI
         {
             return index switch
             {
-                0 => "<b>전투 시작</b>을 누르면 적이 길을 따라 들어옵니다.\n유닛은 사거리 안의 적을 알아서 공격합니다.",
-                3 => "<b>★2</b>가 되었습니다. ★1 두 기를 합치면 ★2, ★2 두 기를 합치면 ★3이 됩니다.\n<b>전투 시작</b>을 누르세요.",
-                GiftLesson => "조합 완성! 조합 유닛은 재료 두 기를 합친 것보다 훨씬 강합니다.\n<b>전투 시작</b>을 누르세요.",
-                _ => "<b>전투 시작</b>을 누르세요.",
+                0 => Loc.T("tutorial.start_0"),
+                3 => Loc.T("tutorial.start_3"),
+                GiftLesson => Loc.T("tutorial.start_gift"),
+                _ => Loc.T("tutorial.start"),
             };
         }
 
@@ -484,12 +484,12 @@ namespace PokerDefense.UI
         {
             return index switch
             {
-                0 => "제한 시간 안에 적을 모두 처치하면 웨이브 클리어입니다.\n놓친 적 수만큼 라이프가 줄어듭니다.",
-                1 => "족보가 높을수록 강한 유닛이 나옵니다.\n교체로 더 높은 족보를 노리는 것이 이 게임의 핵심입니다.",
-                2 => "교체할 카드를 고르면 손패 아래에\n족보가 오를 확률과 내려갈 확률이 나옵니다.",
-                3 => "보드 칸은 15개뿐입니다. 같은 유닛은 합쳐서 칸을 아끼세요.\n필요 없는 유닛은 골라서 퇴장 버튼을 길게 누르면 내보낼 수 있습니다.",
-                GiftLesson => "이 웨이브를 깨면 조커 1장을 받습니다.\n조커는 웨이브 보상이나 퇴장 점수로 얻을 수 있습니다.",
-                _ => "튜토리얼 마지막 웨이브입니다.",
+                0 => Loc.T("tutorial.combat_0"),
+                1 => Loc.T("tutorial.combat_1"),
+                2 => Loc.T("tutorial.combat_2"),
+                3 => Loc.T("tutorial.combat_3"),
+                GiftLesson => Loc.T("tutorial.combat_gift"),
+                _ => Loc.T("tutorial.combat"),
             };
         }
 
@@ -597,14 +597,14 @@ namespace PokerDefense.UI
             TextMeshProUGUI title = TutorialUi.Label(box, "Title", font, 60f, 40f);
             title.alignment = TextAlignmentOptions.Top;
             title.color = TutorialUi.GoldText;
-            title.text = "튜토리얼 완료!";
+            title.text = Loc.T("tutorial.finish_title");
 
             TextMeshProUGUI body = TutorialUi.Label(box, "Body", font, 38f, 60f);
             body.rectTransform.offsetMax = new Vector2(-60f, -150f);
             body.rectTransform.offsetMin = new Vector2(60f, 170f);
-            body.text = "교체, 합치기, 조합, 조커까지 모두 해 보았습니다.\n이제 타이틀에서 본편 50웨이브에 도전해 보세요.";
+            body.text = Loc.T("tutorial.finish_body");
 
-            TutorialUi.Button(box, "Title", new Vector2(0f, -230f), new Vector2(420f, 120f), font, "타이틀로", true,
+            TutorialUi.Button(box, "Title", new Vector2(0f, -230f), new Vector2(420f, 120f), font, Loc.T("tutorial.to_title"), true,
                 () => GameSession.Load(GameSession.TitleScene));
         }
 
@@ -629,7 +629,7 @@ namespace PokerDefense.UI
             bubbleLabel = TutorialUi.Label(bubble.transform, "Text", font, 31f, 22f);
             bubbleLabel.rectTransform.offsetMin = new Vector2(22f, 76f);
 
-            Button skip = TutorialUi.Button(bubble.transform, "Skip", Vector2.zero, new Vector2(190f, 60f), font, "건너뛰기", false, () =>
+            Button skip = TutorialUi.Button(bubble.transform, "Skip", Vector2.zero, new Vector2(190f, 60f), font, Loc.T("tutorial.skip"), false, () =>
             {
                 TutorialOffer.MarkAnswered();
                 GameSession.Load(GameSession.TitleScene);

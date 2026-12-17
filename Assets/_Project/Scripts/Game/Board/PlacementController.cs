@@ -237,9 +237,9 @@ namespace PokerDefense.Game
         // 둘 다 없는 유닛이면 null
         public string CombinationHint(UnitInstance unit)
         {
-            string hint = unit.Definition.CombinationOnly ? "조합 전용 · 성급 없음 · 승급 불가"
-                : unit.Definition.Special ? "특수 족보 · 성급 없음 · 승급 불가" : null;
-            string self = unit.HasStars ? "★3" : "이 유닛";
+            string hint = unit.Definition.CombinationOnly ? Loc.T("unit.hint_combination_only")
+                : unit.Definition.Special ? Loc.T("unit.hint_special") : null;
+            string self = unit.HasStars ? "★3" : Loc.T("unit.this_unit");
             foreach (HandUnitTable.Combination recipe in unitTable.Combinations)
             {
                 UnitDefinition other = recipe.first == unit.Definition ? recipe.second

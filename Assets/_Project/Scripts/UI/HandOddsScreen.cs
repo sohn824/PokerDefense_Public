@@ -54,9 +54,9 @@ namespace PokerDefense.UI
             List<HandOddsEntry> entries = new List<HandOddsEntry>(round.Odds);
             entries.Sort((left, right) => HandRarity.RankOf(right.Category).CompareTo(HandRarity.RankOf(left.Category)));
             heading.text = context;
-            description.text = "현재: " + HandCategoryNames.Of(current) + "\n"
+            description.text = Loc.F("odds.current", HandCategoryNames.Of(current)) + "\n"
                 + HandOddsText.Summary(entries, current) + "\n"
-                + "높은 족보일수록 나오기 어렵지만, 늘 더 강한 것은 아닙니다.";
+                + Loc.T("odds.note");
 
             // 희귀도 순으로 한 줄씩 채우고, 남는 행은 숨김
             for (int i = 0; i < rows.Length; i++)
@@ -70,10 +70,9 @@ namespace PokerDefense.UI
                 HandOddsEntry entry = entries[i];
                 string tag = boardTag(entry.Category);
                 rows[i].text = HandCategoryNames.Of(entry.Category)
-                    + (entry.Category == current ? " · 현재" : "") + "   " + HandOddsText.Percent(entry.Count, entry.Total)
+                    + (entry.Category == current ? Loc.T("odds.current_tag") : "") + "   " + HandOddsText.Percent(entry.Count, entry.Total)
                     + "\n<size=26><color=#9AA0B0>"
-                    + entry.Count.ToString("N0", CultureInfo.InvariantCulture) + " / "
-                    + entry.Total.ToString("N0", CultureInfo.InvariantCulture) + "가지</color>"
+                    + Loc.F("odds.count", entry.Count.ToString("N0", CultureInfo.InvariantCulture), entry.Total.ToString("N0", CultureInfo.InvariantCulture)) + "</color>"
                     + (tag == null ? "" : " · <color=#6FD08C>" + tag + "</color>") + "</size>";
                 rows[i].color = entry.Category == current ? UiStyle.Accent : UiStyle.TextPrimary;
                 bars[i].anchorMax = new Vector2(entry.Probability, 1f);

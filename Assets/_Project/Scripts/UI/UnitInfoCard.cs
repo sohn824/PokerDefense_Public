@@ -30,18 +30,18 @@ namespace PokerDefense.UI
         {
             ShowPortrait(VisualOf(incoming.Definition));
             string Name(UnitInstance u) => $"<color={UnitRarityNames.HexOf(u.Definition.Rarity)}>{ShortNameOf(u.Definition)}{(u.HasStars ? u.GradeLabel : "")}</color>";
-            string Stats(UnitInstance u) => $"{UnitRarityNames.Tag(u.Definition.Rarity)} · {AttackPatternNames.Of(u.Definition.Pattern)} · 공격 {u.AttackPower:0.#} × 초당 {u.AttacksPerSecond:0.##}{(u.Definition.Pattern == AttackPattern.RoyalSalvo ? "세트(5연격)" : "회")} · 사거리 {u.Range:0.#}";
-            nameLabel.text = $"<size=85%>교체 비교   {Name(current)} → {Name(incoming)}</size>";
-            string shareText = share.HasValue ? $"직전 피해 {share.Value * 100:0.#}%" : "직전 기록 없음";
+            string Stats(UnitInstance u) => Loc.F("info.compare_stats", UnitRarityNames.Tag(u.Definition.Rarity), AttackPatternNames.Of(u.Definition.Pattern), u.AttackPower, u.AttacksPerSecond, u.Definition.Pattern == AttackPattern.RoyalSalvo ? Loc.T("info.per_set") : Loc.T("info.per_shot"), u.Range);
+            nameLabel.text = Loc.F("info.compare_title", Name(current), Name(incoming));
+            string shareText = share.HasValue ? Loc.F("info.last_share", share.Value * 100) : Loc.T("info.no_last");
             var paths = new System.Collections.Generic.List<string>();
             if (units != null)
                 foreach (var recipe in units.Combinations)
                     if (recipe.first == current.Definition || recipe.second == current.Definition)
                         paths.Add(ShortNameOf(recipe.result));
-            string note = paths.Count == 0 ? "" : " · " + string.Join("/", paths) + " 재료";
-            if (goal) note = " · <color=#FFD277>목표 재료</color>" + note;
-            string hint = combine ? "다시 누르면 교체 확인 · 보라색 칸은 조합" : "같은 칸을 다시 누르면 교체 확인";
-            bodyLabel.text = $"현재   {Stats(current)}\n대기   {Stats(incoming)}\n{shareText}{note}\n<color=#EBC787>{hint}</color>";
+            string note = paths.Count == 0 ? "" : Loc.F("info.material_of", string.Join("/", paths));
+            if (goal) note = Loc.T("info.goal_material") + note;
+            string hint = combine ? Loc.T("info.hint_compare_combine") : Loc.T("info.hint_compare");
+            bodyLabel.text = Loc.F("info.compare_body", Stats(current), Stats(incoming), shareText, note, hint);
             FitHeight();
         }
 
@@ -62,23 +62,23 @@ namespace PokerDefense.UI
             // 레시피가 여럿이면 한 줄에 다 들어가지 않으므로 개수만 붙임 (재료는 조합표에서 봄)
             if (source != null && source.Contains("/"))
             {
-                source = $"{source.Split('/').Length}가지 조합";
+                source = Loc.F("info.recipe_count", source.Split('/').Length);
             }
             string prefix = source != null ? $"<color=#EBC787>{source}</color> " : "";
             // 이름 ★ 뒤에 공격 방식을 작게 붙임 (특수 수치가 있는 방식은 수치까지)
-            string kind = PatternText(definition) + (definition.TargetHighestHp ? " · 체력 높은 적 우선" : "");
+            string kind = PatternText(definition) + (definition.TargetHighestHp ? Loc.T("info.highest_hp") : "");
             // 이름은 희귀도 색으로 칠하고 공격 방식 앞에 희귀도를 붙임
             string rarity = UnitRarityNames.HexOf(definition.Rarity);
             nameLabel.text = $"{prefix}<b><color={rarity}>{displayName}</color></b> <color=#FFD76B>{unit.GradeLabel}</color>  <size=70%>{UnitRarityNames.Tag(definition.Rarity)} <color=#9AA0B0>· {kind}</color></size>";
 
             float power = unit.AttackPower;
-            string body = $"공격력 {power:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · DPS {power * unit.AttacksPerSecond:0} · 사거리 {unit.Range:0.#}";
+            string body = Loc.F("info.body", power, unit.AttacksPerSecond, power * unit.AttacksPerSecond, unit.Range);
 
             if (definition.Pattern == AttackPattern.RoyalSalvo)
-                body = $"발당 {power:0.#} × 5 · 초당 {unit.AttacksPerSecond:0.#}세트 · DPS {power * CombatContext.SalvoSize * unit.AttacksPerSecond:0} · 사거리 {unit.Range:0.#}";
+                body = Loc.F("info.body_salvo", power, unit.AttacksPerSecond, power * CombatContext.SalvoSize * unit.AttacksPerSecond, unit.Range);
 
             if (definition.Pattern == AttackPattern.Shotgun)
-                body = $"발당 {power:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · 한 대상 최대 DPS {power * definition.MaxPelletsPerTarget * unit.AttacksPerSecond:0} · 사거리 {unit.Range:0.#}";
+                body = Loc.F("info.body_shotgun", power, unit.AttacksPerSecond, power * definition.MaxPelletsPerTarget * unit.AttacksPerSecond, unit.Range);
 
             if (string.IsNullOrEmpty(hint) == false)
             {
@@ -126,8 +126,8 @@ namespace PokerDefense.UI
         public string ShortNameOf(UnitDefinition definition)
         {
             return visuals != null && visuals.TryGet(definition, out SummonVisualTable.Entry visual)
-                && string.IsNullOrEmpty(visual.displayName) == false
-                ? visual.displayName
+                && string.IsNullOrEmpty(visual.DisplayName) == false
+                ? visual.DisplayName
                 : definition.DisplayName;
         }
 
@@ -152,15 +152,15 @@ namespace PokerDefense.UI
             switch (definition.Pattern)
             {
                 case AttackPattern.Shotgun:
-                    return $"{name} {definition.PelletCount}발 · {definition.ConeAngle:0}° · 대상당 최대 {definition.MaxPelletsPerTarget}발";
+                    return Loc.F("info.pattern_shotgun", name, definition.PelletCount, definition.ConeAngle, definition.MaxPelletsPerTarget);
                 case AttackPattern.RoyalSalvo:
-                    return $"{name} · 5발 순차 분배";
+                    return Loc.F("info.pattern_salvo", name);
                 case AttackPattern.Multi:
-                    return $"{name} 최대 {definition.MultiTargets}마리";
+                    return Loc.F("info.pattern_multi", name, definition.MultiTargets);
                 case AttackPattern.Splash:
-                    return $"{name} 반경 {definition.SplashRadius:0.#}";
+                    return Loc.F("info.pattern_splash", name, definition.SplashRadius);
                 case AttackPattern.Pierce:
-                    return $"{(definition.StraightPierce ? "직선 관통" : name)} 길이 {definition.PierceLength:0.#}";
+                    return Loc.F("info.pattern_pierce", definition.StraightPierce ? Loc.T("info.straight_pierce") : name, definition.PierceLength);
                 default:
                     return name;
             }

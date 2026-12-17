@@ -13,21 +13,21 @@ namespace PokerDefense.UI
     {
         public static string Of(EnemyType type) => type switch
         {
-            EnemyType.Swarm => "스웜",
-            EnemyType.Runner => "러너",
-            EnemyType.Tank => "탱커",
-            EnemyType.Boss => "보스",
-            _ => "일반",
+            EnemyType.Swarm => Loc.T("enemy.swarm"),
+            EnemyType.Runner => Loc.T("enemy.runner"),
+            EnemyType.Tank => Loc.T("enemy.tank"),
+            EnemyType.Boss => Loc.T("enemy.boss"),
+            _ => Loc.T("enemy.normal"),
         };
 
         // 종류별 특성 한 줄
         public static string TraitOf(EnemyType type) => type switch
         {
-            EnemyType.Swarm => "다수 · 체력 낮음",
-            EnemyType.Runner => "빠름 · 체력 낮음",
-            EnemyType.Tank => "느림 · 체력 높음",
-            EnemyType.Boss => "체력 매우 높음 · 못 잡으면 패배",
-            _ => "보통 속도 · 보통 체력",
+            EnemyType.Swarm => Loc.T("enemy_trait.swarm"),
+            EnemyType.Runner => Loc.T("enemy_trait.runner"),
+            EnemyType.Tank => Loc.T("enemy_trait.tank"),
+            EnemyType.Boss => Loc.T("enemy_trait.boss"),
+            _ => Loc.T("enemy_trait.normal"),
         };
 
         // 처리하지 못한 적을 표현하는 한 줄의 문자열을 만듦 (없으면 빈 문자열)
@@ -61,7 +61,7 @@ namespace PokerDefense.UI
 
             if (pending > 0)
             {
-                sb.Append(" (대기 ").Append(pending).Append(')');
+                sb.Append(" (").Append(Loc.F("enemy.pending", pending)).Append(')');
             }
 
             return sb.ToString();

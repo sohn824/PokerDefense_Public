@@ -87,8 +87,8 @@ namespace PokerDefense.UI
             shownPoints = points;
 
             card.alpha = jokers > 0 ? 1f : EmptyAlpha;
-            jokerLabel.text = $"<color=#D9BBFF>조커</color> {jokers}";
-            retireLabel.text = $"퇴장 {points}/{cells.Length}";
+            jokerLabel.text = Loc.F("hud.joker", jokers);
+            retireLabel.text = Loc.F("hud.retire", points, cells.Length);
 
             for (int i = 0; i < cells.Length; i++)
             {

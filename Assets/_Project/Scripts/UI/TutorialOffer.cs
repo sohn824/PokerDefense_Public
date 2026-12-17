@@ -62,20 +62,20 @@ namespace PokerDefense.UI
             TextMeshProUGUI title = TutorialUi.Label(box, "Title", font, 56f, 40f);
             title.alignment = TextAlignmentOptions.Top;
             title.color = TutorialUi.GoldText;
-            title.text = "튜토리얼을 해 볼까요?";
+            title.text = Loc.T("tutorial.offer_title");
 
             TextMeshProUGUI body = TutorialUi.Label(box, "Body", font, 38f, 60f);
             body.rectTransform.offsetMax = new Vector2(-60f, -140f);
             body.rectTransform.offsetMin = new Vector2(60f, 170f);
-            body.text = "정해진 손패로 6웨이브를 진행하며\n족보·교체·배치·합치기·조합·조커를\n차례로 배웁니다.\n<size=30><color=#9AA4B0>진행 중인 저장 데이터와 기록에는 영향이 없습니다.</color></size>";
+            body.text = Loc.T("tutorial.offer_body");
 
             GameObject root = canvas.gameObject;
-            TutorialUi.Button(box, "Start", new Vector2(-200f, -220f), new Vector2(360f, 120f), font, "튜토리얼 시작", true, () =>
+            TutorialUi.Button(box, "Start", new Vector2(-200f, -220f), new Vector2(360f, 120f), font, Loc.T("tutorial.offer_start"), true, () =>
             {
                 Object.Destroy(root);
                 GameSession.LoadTutorial();
             });
-            TutorialUi.Button(box, "Skip", new Vector2(200f, -220f), new Vector2(360f, 120f), font, "건너뛰기", false, () =>
+            TutorialUi.Button(box, "Skip", new Vector2(200f, -220f), new Vector2(360f, 120f), font, Loc.T("tutorial.skip"), false, () =>
             {
                 MarkAnswered();
                 Object.Destroy(root);

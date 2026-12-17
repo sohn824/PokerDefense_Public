@@ -168,11 +168,11 @@ namespace PokerDefense.UI
             combinationTabMark.SetActive(hands == false);
             handTab.GetComponentInChildren<TMP_Text>().color = hands ? TabOn : TabOff;
             combinationTab.GetComponentInChildren<TMP_Text>().color = hands ? TabOff : TabOn;
-            title.text = hands ? "족보표" : "조합표";
+            title.text = hands ? Loc.T("guide.hands_title") : Loc.T("guide.combos_title");
             description.text = hands
-                ? "족보마다 소환되는 유닛 · 수치는 ★1 기준"
-                : GameSession.IsTutorial ? "보드에 준비된 재료는 초록색으로 표시"
-                : "초록색은 준비된 재료 · 행을 눌러 목표 지정 또는 해제";
+                ? Loc.T("guide.hands_desc")
+                : GameSession.IsTutorial ? Loc.T("guide.combos_desc_tutorial")
+                : Loc.T("guide.combos_desc");
 
 
             var recipes = units == null || hands ? null : units.CombinationsByRarity();
@@ -348,7 +348,7 @@ namespace PokerDefense.UI
                 StatsText(unit);
             if (unit.Special)
             {
-                details[index].text += "\n<size=70%>특수 족보 · 성급 없음 · 승급 불가</size>";
+                details[index].text += $"\n<size=70%>{Loc.T("unit.hint_special")}</size>";
             }
             details[index].text += RecipeLines(unit);
         }
@@ -357,7 +357,7 @@ namespace PokerDefense.UI
         string RecipeLines(UnitDefinition unit)
         {
             string lines = "";
-            string self = unit.HasStars ? "★3" : "이 유닛";
+            string self = unit.HasStars ? "★3" : Loc.T("unit.this_unit");
             foreach (HandUnitTable.Combination recipe in units.Combinations)
             {
                 UnitDefinition other = recipe.first == unit ? recipe.second : recipe.second == unit ? recipe.first : null;
@@ -375,8 +375,8 @@ namespace PokerDefense.UI
             UnitDefinition unit = recipe.result;
             string unitName = ShowPortrait(index, unit);
             int owned = CountOnBoard(unit);
-            string ownedText = owned > 1 ? $"  <color={OwnedColor}>· 보유 {owned}</color>" : owned == 1 ? $"  <color={OwnedColor}>· 보유</color>" : "";
-            titles[index].text = $"<color=#EBC787>{(placement != null && placement.Goal == recipe ? "목표" : "조합")}</color>  {NameText(unit, unitName)}{ownedText}";
+            string ownedText = owned > 1 ? Loc.F("guide.owned_count", OwnedColor, owned) : owned == 1 ? Loc.F("guide.owned", OwnedColor) : "";
+            titles[index].text = $"<color=#EBC787>{(placement != null && placement.Goal == recipe ? Loc.T("guide.goal") : Loc.T("guide.combo"))}</color>  {NameText(unit, unitName)}{ownedText}";
 
             // 같은 유닛 두 기를 쓰는 레시피면 두 번째 재료는 두 기째가 있어야 준비됨
             bool firstReady = ReadyOnBoard(recipe.first) >= 1;
@@ -384,10 +384,10 @@ namespace PokerDefense.UI
             string materials = $"{MaterialText(recipe.first, firstReady)} + {MaterialText(recipe.second, secondReady)}";
             if (firstReady && secondReady)
             {
-                materials += $"  <color={ReadyColor}>· 지금 조합 가능</color>";
+                materials += Loc.F("guide.ready_now", ReadyColor);
             }
 
-            details[index].text = materials + "\n" + StatsText(unit) + $"\n<size=70%>{(unit.CombinationOnly ? "조합 전용" : "특수 족보")} · 성급 없음 · 승급 불가</size>"
+            details[index].text = materials + "\n" + StatsText(unit) + $"\n<size=70%>{(unit.CombinationOnly ? Loc.T("unit.hint_combination_only") : Loc.T("unit.hint_special"))}</size>"
                 + RecipeLines(unit);
         }
 
@@ -408,8 +408,8 @@ namespace PokerDefense.UI
                 portrait.uvRect = visual.FaceUv();
             }
 
-            return visual != null && string.IsNullOrEmpty(visual.displayName) == false
-                ? visual.displayName
+            return visual != null && string.IsNullOrEmpty(visual.DisplayName) == false
+                ? visual.DisplayName
                 : unit.DisplayName;
         }
 
@@ -422,8 +422,8 @@ namespace PokerDefense.UI
         static string StatsText(UnitDefinition unit)
         {
             if (unit.Pattern == AttackPattern.RoyalSalvo)
-                return $"{AttackPatternNames.Of(unit.Pattern)} · {unit.AttackPower:0.#} × 5발 분배 · 초당 {unit.AttacksPerSecond:0.#}세트 · 사거리 {unit.Range:0.#}";
-            return $"{AttackPatternNames.Of(unit.Pattern)} · 공격력 {unit.AttackPower:0.#} · 초당 {unit.AttacksPerSecond:0.#}회 · 사거리 {unit.Range:0.#}";
+                return Loc.F("guide.stats_salvo", AttackPatternNames.Of(unit.Pattern), unit.AttackPower, unit.AttacksPerSecond, unit.Range);
+            return Loc.F("guide.stats", AttackPatternNames.Of(unit.Pattern), unit.AttackPower, unit.AttacksPerSecond, unit.Range);
         }
 
         string MaterialText(UnitDefinition material, bool ready)

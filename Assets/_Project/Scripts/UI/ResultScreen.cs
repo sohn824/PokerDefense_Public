@@ -54,10 +54,10 @@ namespace PokerDefense.UI
         {
 #if UNITY_EDITOR
             if (flow.UsedDevSkip)
-                return "연습 기록";
+                return Loc.T("result.practice");
 #endif
             if (GameSession.IsTutorial)
-                return "연습 기록";
+                return Loc.T("result.practice");
             const string key = "challenge.best." + RunResult.CurrentRuleset;
             if (!priorBest.HasValue)
             {
@@ -69,9 +69,9 @@ namespace PokerDefense.UI
                 }
             }
             if (priorBest == 0)
-                return "첫 도전 기록";
+                return Loc.T("result.first_record");
             int delta = wave - priorBest.Value;
-            return delta > 0 ? $"기기 신기록 +{delta}" : delta == 0 ? "기기 최고 기록과 동률" : $"기기 최고 {priorBest}W ({delta})";
+            return delta > 0 ? Loc.F("result.new_best", delta) : delta == 0 ? Loc.T("result.tie_best") : Loc.F("result.below_best", priorBest, delta);
         }
 
         void Refresh()
@@ -88,45 +88,45 @@ namespace PokerDefense.UI
             bool cleared = context.IsCleared;
             bool challenge = context.WaveIndex > context.MainWaves;
 
-            titleLabel.text = challenge ? (context.IsAllWavesCleared && context.IsGameOver == false ? "도전 완료" : "도전 종료")
-                : cleared ? "스테이지 클리어" : "게임 오버";
+            titleLabel.text = challenge ? (context.IsAllWavesCleared && context.IsGameOver == false ? Loc.T("result.challenge_done") : Loc.T("result.challenge_end"))
+                : cleared ? Loc.T("result.stage_clear") : Loc.T("result.game_over");
 
             StringBuilder body = new StringBuilder();
             if (challenge)
             {
-                body.AppendLine($"<color=#EBC787>도전 {context.WaveIndex} / {context.TotalWaves}W · {ChallengeRecord(context.WaveIndex)}</color>");
+                body.AppendLine(Loc.F("result.challenge_line", context.WaveIndex, context.TotalWaves, ChallengeRecord(context.WaveIndex)));
                 if (context.IsGameOver && flow.LastRound.HasValue)
                 {
                     var last = flow.LastRound.Value;
                     string left = EnemyTypeNames.Unresolved(last.Unresolved);
-                    body.Append($"<color=#FFAC99>{(last.BossLeft > 0 ? "보스 생존" : "라이프 소진")} · 남은 적 {last.EnemiesLeft}기");
+                    body.Append(Loc.F("result.fail_line", last.BossLeft > 0 ? Loc.T("result.boss_alive") : Loc.T("result.life_out"), last.EnemiesLeft));
                     if (flow.RemainingBossRatio.HasValue)
-                        body.Append($" · 보스 체력 {Mathf.CeilToInt(flow.RemainingBossRatio.Value * 100)}%");
+                        body.Append(Loc.F("result.boss_hp", Mathf.CeilToInt(flow.RemainingBossRatio.Value * 100)));
                     body.AppendLine("</color>");
                     if (!string.IsNullOrEmpty(left)) body.AppendLine($"<size=80%>{left}</size>");
                 }
                 var mvp = stats.Mvp;
-                if (mvp.amount > 0) body.AppendLine($"누적 피해 1위   {mvp.name} · {mvp.amount:N0}");
-                string first = stats.FirstMythicWave > 0 ? $"{stats.FirstMythicWave}W" : "기록 없음";
-                body.AppendLine($"본편 {context.MainWaves}W 클리어 · 첫 신화 {first}");
+                if (mvp.amount > 0) body.AppendLine(Loc.F("result.mvp", mvp.name, mvp.amount));
+                string first = stats.FirstMythicWave > 0 ? Loc.F("result.wave_short", stats.FirstMythicWave) : Loc.T("result.no_record");
+                body.AppendLine(Loc.F("result.main_clear", context.MainWaves, first));
             }
             else
             {
-                body.AppendLine($"도달 웨이브   {context.WaveIndex} / {context.MainWaves}");
+                body.AppendLine(Loc.F("result.reached", context.WaveIndex, context.MainWaves));
             }
-            body.AppendLine($"직접 만든 최고 족보   {BestHand(stats)}");
-            body.AppendLine($"최고 유닛   {BestUnit(stats)}");
-            body.AppendLine($"총 소환   {stats.Summons}회 · 조합   {stats.Combinations}회");
-            body.Append($"남은 라이프   {context.Life}");
+            body.AppendLine(Loc.F("result.best_hand", BestHand(stats)));
+            body.AppendLine(Loc.F("result.best_unit", BestUnit(stats)));
+            body.AppendLine(Loc.F("result.summons", stats.Summons, stats.Combinations));
+            body.Append(Loc.F("result.life", context.Life));
 
             if (challenge)
             {
-                body.Append($" · 플레이 {Duration(flow.ElapsedSeconds)}");
+                body.Append(Loc.F("result.play_time", Duration(flow.ElapsedSeconds)));
             }
             else if (cleared)
             {
                 body.AppendLine();
-                body.Append($"클리어 시간   {Duration(flow.ElapsedSeconds)}");
+                body.Append(Loc.F("result.clear_time", Duration(flow.ElapsedSeconds)));
             }
             else if (flow.LastRound.HasValue)
             {
@@ -135,7 +135,7 @@ namespace PokerDefense.UI
                 if (string.IsNullOrEmpty(left) == false)
                 {
                     body.AppendLine();
-                    body.Append($"마지막 웨이브   남은 적 {left}");
+                    body.Append(Loc.F("result.last_wave_left", left));
                 }
             }
 
@@ -187,13 +187,13 @@ namespace PokerDefense.UI
             switch (reporter.Status)
             {
                 case RunReportStatus.Sending:
-                    return "랭킹   기록 전송 중...";
+                    return Loc.T("result.rank_sending");
                 case RunReportStatus.Sent:
-                    return $"랭킹   기록 {reporter.Total}개 중 {reporter.Rank}위";
+                    return Loc.F("result.rank_sent", reporter.Total, reporter.Rank);
                 case RunReportStatus.Offline:
-                    return "랭킹   서버 연결 실패 · 다음에 다시 전송";
+                    return Loc.T("result.rank_offline");
                 case RunReportStatus.Rejected:
-                    return "랭킹   서버가 기록을 받지 않음";
+                    return Loc.T("result.rank_rejected");
                 default:
                     return null;
             }
@@ -219,7 +219,7 @@ namespace PokerDefense.UI
         static string Duration(float seconds)
         {
             int total = Mathf.RoundToInt(seconds);
-            return $"{total / 60}분 {total % 60}초";
+            return Loc.F("result.duration", total / 60, total % 60);
         }
 
         static void Restart()

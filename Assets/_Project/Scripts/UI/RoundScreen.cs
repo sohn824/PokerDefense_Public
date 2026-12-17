@@ -381,7 +381,7 @@ namespace PokerDefense.UI
         {
             categoryLabel.text = HandCategoryNames.Of(result.Category);
 
-            System.Text.StringBuilder keyCards = new System.Text.StringBuilder("키카드");
+            System.Text.StringBuilder keyCards = new System.Text.StringBuilder(Loc.T("round.key_cards"));
 
             for (int i = 0; i < result.KeyCards.Count; i++)
             {
@@ -428,15 +428,14 @@ namespace PokerDefense.UI
             Card replaced = controller.Hand[index];
             HandResult preview = controller.PreviewJoker(index);
             UnitDefinition unit = unitTable.GetDefinition(preview.Category);
-            decision.Open($"{CardText.Of(replaced)} 자리에 조커를 넣을까요?\n↓\n{unit.DisplayName} 소환"
-                + $"\n\n조커 1장을 쓰며 되돌릴 수 없습니다.\n{CardText.Of(replaced)} 카드는 버려집니다.", () =>
+            decision.Open(Loc.F("round.joker_confirm", CardText.Of(replaced), unit.DisplayName), () =>
             {
                 // 창이 열린 사이 손패가 바뀌었으면 넣지 않음
                 if (controller.Phase == RoundPhase.Exchange && controller.Hand[index] == replaced && controller.PlaceJoker(index))
                 {
                     AudioManager.Instance?.Play(AudioManager.Sfx.JokerPromote);
                 }
-            }, "조커 넣기 확인");
+            }, Loc.T("round.joker_confirm_title"));
         }
 
         // 카드 상태, 조작 가능 여부, 버튼 상태, 안내 문구를 현재 상태에 맞춤
@@ -499,17 +498,17 @@ namespace PokerDefense.UI
             confirmButton.interactable = exchanging;
 
             exchangeButton.interactable = exchanging && picked > 0 && lockedPicked == 0;
-            exchangeLabel.text = lockedPicked > 0 ? "교체\n<size=30>이미 바꾼 카드 포함</size>"
-                : picked > 0 ? $"교체\n<size=30>고른 {picked}장 바꾸기</size>"
-                : controller.ExchangeableCount == 0 ? "교체\n<size=30>교체할 카드 없음</size>"
-                : "교체\n<size=30>손패에서 카드 선택</size>";
+            exchangeLabel.text = lockedPicked > 0 ? Loc.T("round.exchange_locked")
+                : picked > 0 ? Loc.F("round.exchange_picked", picked)
+                : controller.ExchangeableCount == 0 ? Loc.T("round.exchange_none")
+                : Loc.T("round.exchange_pick");
             RefreshJoker(exchanging, picked);
             RefreshPulses(exchanging, picked);
 
             if (exchanging == false)
             {
                 controller.CancelOdds();
-                confirmLabel.text = "손패 확정";
+                confirmLabel.text = Loc.T("round.confirm");
                 return;
             }
 
@@ -522,9 +521,9 @@ namespace PokerDefense.UI
             int held = stage.Stage.Jokers;
             bool ready = exchanging && picked == 1 && controller.CanPlaceJoker(SelectedIndices()[0]);
             jokerButton.interactable = ready;
-            jokerLabel.text = controller.HasJoker ? "조커\n<size=30>이번 손패에 넣음</size>"
-                : ready ? $"조커 넣기\n<size=30>보유 {held}장</size>"
-                : $"조커\n<size=30><nobr>카드 1장 선택</nobr> · <nobr>보유 {held}장</nobr></size>";
+            jokerLabel.text = controller.HasJoker ? Loc.T("round.joker_used")
+                : ready ? Loc.F("round.joker_ready", held)
+                : Loc.F("round.joker_idle", held);
         }
 
         // 다음에 누를 버튼을 깜빡임
@@ -641,25 +640,25 @@ namespace PokerDefense.UI
             HandResult preview = controller.PreviewHand();
             UnitDefinition unit = unitTable.GetDefinition(preview.Category);
             categoryLabel.text = HandCategoryNames.Of(preview.Category);
-            confirmLabel.text = "손패 확정\n<size=30>유닛 소환</size>";
-            string summon = unit.DisplayName + " 소환" + TagSuffix(BoardTag(preview.Category));
+            confirmLabel.text = Loc.T("round.confirm_summon");
+            string summon = Loc.F("round.summon", unit.DisplayName, TagSuffix(BoardTag(preview.Category)));
             List<int> selected = SelectedIndices();
             bool jokerPicked = picked == 1 && jokerSlots.Contains(selected[0]);
-            statusLabel.text = jokerPicked ? $"<color=#6FD08C>조커 넣기를 누르면 {HandCategoryNames.Of(jokerCategory)}</color>"
-                : lockedPicked > 0 ? "이미 바꾼 카드는 조커로만 바꿀 수 있습니다"
-                : picked > 0 ? BoardTarget() ?? $"고른 {picked}장을 새 카드로 바꿉니다"
-                : GuideProgress.IsLearning == false ? $"지금 확정하면 {summon} · 남은 교체 {controller.ExchangeableCount}장"
-                : JokerOnly() ? $"조커를 넣을 카드를 고르세요 · 지금 확정하면 {summon}"
-                : controller.ExchangeableCount > 0 ? $"바꿀 카드를 고르고 교체를 누르세요 · 지금 확정하면 {summon}"
-                : $"교체를 다 썼습니다 · 손패 확정을 누르면 {summon}";
+            statusLabel.text = jokerPicked ? Loc.F("round.joker_press", HandCategoryNames.Of(jokerCategory))
+                : lockedPicked > 0 ? Loc.T("round.locked_joker_only")
+                : picked > 0 ? BoardTarget() ?? Loc.F("round.picked_exchange", picked)
+                : GuideProgress.IsLearning == false ? Loc.F("round.status_free", summon, controller.ExchangeableCount)
+                : JokerOnly() ? Loc.F("round.status_joker", summon)
+                : controller.ExchangeableCount > 0 ? Loc.F("round.status_exchange", summon)
+                : Loc.F("round.status_done", summon);
 
             // 교체할 수 있는 카드만 골랐을 때 그 교체의 확률을 보여줌 (고르기 전에 족보를 추천하지는 않음)
             bool showOdds = picked > 0 && picked <= HandOdds.MaxSlots && lockedPicked == 0;
             // 카드를 고르지 않았으면 확률 대신 조커 안내나 보드 기준 다음 조합 목표를 보여 줌
             // 조커 안내는 할 수 있다는 것만 알리고, 교체로도 그 족보를 만들 수 있으면 교체를 먼저 권함
             string jokerGuide = picked == 0 && jokerSlots.Count > 0
-                ? $"<color=#6FD08C>조커를 넣으면 {HandCategoryNames.Of(jokerCategory)}</color> · 보유 {stage.Stage.Jokers}장\n"
-                    + (JokerOnly() ? "테두리가 빛나는 카드에 넣을 수 있습니다" : "남은 교체를 먼저 써 보고 넣어도 됩니다")
+                ? Loc.F("round.joker_guide", HandCategoryNames.Of(jokerCategory), stage.Stage.Jokers)
+                    + (JokerOnly() ? Loc.T("round.joker_guide_only") : Loc.T("round.joker_guide_later"))
                 : null;
             string goal = picked == 0 && jokerGuide == null ? HandAdvice.NextGoal(placement.Board, unitTable, placement.Goal) : null;
             showingGoal = goal != null;
@@ -671,9 +670,9 @@ namespace PokerDefense.UI
                 bool ready = controller.OddsState == HandOddsState.Ready;
                 oddsButton.interactable = ready;
                 string advice = HandAdvice.Exchange(controller.Hand, selected, ready ? controller.Odds : null);
-                goalLabel.text = (advice ?? $"고른 {picked}장을 바꾸면") + "\n" + (ready ? HandOddsText.Summary(controller.Odds, preview.Category)
-                    : controller.OddsState == HandOddsState.Failed ? "확률을 계산하지 못했지만 교체는 할 수 있습니다."
-                    : "교체 확률 계산 중...");
+                goalLabel.text = (advice ?? Loc.F("round.if_exchange", picked)) + "\n" + (ready ? HandOddsText.Summary(controller.Odds, preview.Category)
+                    : controller.OddsState == HandOddsState.Failed ? Loc.T("round.odds_failed")
+                    : Loc.T("round.odds_loading"));
             }
             else
             {
@@ -715,13 +714,13 @@ namespace PokerDefense.UI
                 return;
             }
 
-            decision.Open($"남은 교체 {controller.ExchangeableCount}장으로 더 높은 족보를 노릴 수 있습니다.",
-                controller.ConfirmHand, "교체하지 않고 확정할까요?");
+            decision.Open(Loc.F("round.skip_exchange_body", controller.ExchangeableCount),
+                controller.ConfirmHand, Loc.T("round.skip_exchange_title"));
         }
 
         void OpenOdds()
         {
-            oddsScreen.Open($"고른 {SelectedIndices().Count}장을 바꾸면", BoardTag);
+            oddsScreen.Open(Loc.F("round.if_exchange", SelectedIndices().Count), BoardTag);
         }
 
         // category 유닛을 지금 소환하면 보드와 어떻게 이어지는지 (해당 없으면 null)
@@ -729,7 +728,7 @@ namespace PokerDefense.UI
         {
             var definition = unitTable.GetDefinition(category);
             string tag = HandAdvice.BoardTag(definition, placement.Board, unitTable);
-            return placement.IsGoalMaterial(definition) ? ("목표 재료 " + tag).TrimEnd() : tag;
+            return placement.IsGoalMaterial(definition) ? Loc.F("round.goal_material", tag).TrimEnd() : tag;
         }
 
         static string TagSuffix(string tag)
@@ -761,7 +760,7 @@ namespace PokerDefense.UI
             }
 
             return bestTag == null ? null
-                : $"{HandAdvice.WithSubject(HandCategoryNames.Of(best.Category))} 나오면({HandOddsText.Percent(best.Count, best.Total)}) <color=#6FD08C>{bestTag}</color>";
+                : Loc.F("round.board_target", HandAdvice.WithSubject(HandCategoryNames.Of(best.Category)), HandOddsText.Percent(best.Count, best.Total), bestTag);
         }
 
         List<int> SelectedIndices()

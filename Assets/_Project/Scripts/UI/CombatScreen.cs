@@ -548,15 +548,15 @@ namespace PokerDefense.UI
             if (outcome == CombatOutcome.Cleared)
             {
                 lastOutcome = controller.LatestCombatContext.Wave.JokerReward > 0
-                    ? "웨이브 클리어 - 조커 카드 획득"
-                    : "웨이브 클리어";
+                    ? Loc.T("combat.cleared_joker")
+                    : Loc.T("combat.cleared");
             }
             else
             {
                 int damage = controller.Stage.LastLifeLost;
                 lastOutcome = controller.LatestCombatContext.UnresolvedBosses > 0
-                    ? "시간 초과 - 보스를 처치하지 못해 패배"
-                    : $"시간 초과 - {unresolved}마리 남음, 라이프 -{damage}";
+                    ? Loc.T("combat.timeout_boss")
+                    : Loc.F("combat.timeout", unresolved, damage);
 
                 if (damage > 0)
                 {
@@ -1364,29 +1364,29 @@ namespace PokerDefense.UI
 
             if (stage.IsGameOver)
             {
-                waveLabel.text = "게임 오버";
+                waveLabel.text = Loc.T("combat.game_over");
             }
             else if (stage.IsAllWavesCleared)
             {
-                waveLabel.text = "스테이지 클리어";
+                waveLabel.text = Loc.T("combat.stage_clear");
             }
             else if (stage.CurrentWave.WaveNumber > stage.MainWaves)
             {
-                waveLabel.text = $"도전 {stage.CurrentWave.WaveNumber}/{stage.TotalWaves}";
+                waveLabel.text = Loc.F("combat.challenge_wave", stage.CurrentWave.WaveNumber, stage.TotalWaves);
             }
             else
             {
-                waveLabel.text = $"라운드 {stage.CurrentWave.WaveNumber}/{stage.MainWaves}";
+                waveLabel.text = Loc.F("combat.round", stage.CurrentWave.WaveNumber, stage.MainWaves);
             }
 
             startButton.interactable = controller.CanStart;
-            startLabel.text = controller.IsFighting ? "전투 중..." : "전투 시작";
+            startLabel.text = controller.IsFighting ? Loc.T("combat.fighting") : Loc.T("combat.start");
 
             if (controller.IsFighting)
             {
                 CombatContext combat = controller.LatestCombatContext;
                 float left = Mathf.Max(0f, combat.Wave.TimeLimit - combat.ElapsedTime);
-                combatLabel.text = $"{left:0.0}초  |  {DescribeEnemies(combat)}";
+                combatLabel.text = Loc.F("combat.time_left", left, DescribeEnemies(combat));
                 return;
             }
 
@@ -1401,15 +1401,15 @@ namespace PokerDefense.UI
 
             if (pending <= 0)
             {
-                return $"적 {alive}";
+                return Loc.F("combat.enemies", alive);
             }
 
             if (alive == 0)
             {
-                return $"다음 적까지 {combat.SecondsToNextSpawn:0.0}초  남은 적 {pending}";
+                return Loc.F("combat.next_spawn", combat.SecondsToNextSpawn, pending);
             }
 
-            return $"적 {alive}  남은 적 {pending}";
+            return Loc.F("combat.enemies_pending", alive, pending);
         }
     }
 }

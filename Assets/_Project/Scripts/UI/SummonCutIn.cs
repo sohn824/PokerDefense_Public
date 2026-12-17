@@ -92,7 +92,7 @@ namespace PokerDefense.UI
             if (result == PlacementResult.Combined)
             {
                 AudioManager.Instance?.Play(AudioManager.Sfx.UnitSummon);
-                ShowUnit(placement.Board[index].Definition, "조합 소환");
+                ShowUnit(placement.Board[index].Definition, Loc.T("cutin.combination"));
             }
         }
 
@@ -100,7 +100,7 @@ namespace PokerDefense.UI
         // DevMode 조합 유닛 소환 - 손패 확정으로 뜬 족보 컷인을 조합 컷인으로 바꿈
         void OnDevSummoned(UnitDefinition unit)
         {
-            ShowUnit(unit, "조합 소환");
+            ShowUnit(unit, Loc.T("cutin.combination"));
         }
 #endif
 
@@ -117,8 +117,8 @@ namespace PokerDefense.UI
             // 족보 이름 앞에 희귀도를 등급색으로 붙임 (족보 이름은 유닛 강조색)
             categoryLabel.text = $"{UnitRarityNames.Tag(unit.Rarity)} · {category}";
             categoryLabel.color = current.accent;
-            nameLabel.text = string.IsNullOrWhiteSpace(current.displayName) ? unit.DisplayName : current.displayName;
-            subtitleLabel.text = current.subtitle;
+            nameLabel.text = string.IsNullOrWhiteSpace(current.DisplayName) ? unit.DisplayName : current.DisplayName;
+            subtitleLabel.text = current.Subtitle;
             nameplate.Configure(new Color(0.025f, 0.02f, 0.02f, 0.97f), current.accent, true);
             burst.color = current.accent;
             elapsed = 0f;

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using PokerDefense.Game;
 using PokerDefense.Poker;
 
 namespace PokerDefense.UI
@@ -29,7 +30,7 @@ namespace PokerDefense.UI
         {
             if (odds == null || odds.Count == 0)
             {
-                return "남은 덱으로는 계산할 수 없습니다";
+                return Loc.T("odds.no_deck");
             }
             int higher = 0;
             int same = 0;
@@ -46,9 +47,7 @@ namespace PokerDefense.UI
                 }
             }
             int total = odds[0].Total;
-            return "<color=#6FD08C>오를 확률 " + Percent(higher, total) + "</color>"
-                + " · 그대로 " + Percent(same, total)
-                + " · <color=#FF6B6E>내려갈 확률 " + Percent(total - higher - same, total) + "</color>";
+            return Loc.F("odds.summary", Percent(higher, total), Percent(same, total), Percent(total - higher - same, total));
         }
     }
 }

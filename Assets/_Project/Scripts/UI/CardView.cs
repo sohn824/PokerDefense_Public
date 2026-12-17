@@ -345,9 +345,9 @@ namespace PokerDefense.UI
         {
             switch (s)
             {
-                case CardState.Pick: return "교체";
-                case CardState.Locked: return "교체 완료";
-                case CardState.JokerPick: return "조커 자리";
+                case CardState.Pick: return Loc.T("card.state_pick");
+                case CardState.Locked: return Loc.T("card.state_locked");
+                case CardState.JokerPick: return Loc.T("card.state_joker_pick");
                 default: return string.Empty;
             }
         }

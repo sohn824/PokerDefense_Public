@@ -248,7 +248,7 @@ namespace PokerDefense.UI
                 goalMark.transform.localScale = Vector3.one;
                 goalMark.enableVertexGradient = false;
                 goalMark.color = new Color32(255, 213, 116, 255);
-                goalMark.text = "목표";
+                goalMark.text = Loc.T("slot.goal");
                 goalMark.sortingOrder = 7;
             }
             if (goalMark != null) goalMark.gameObject.SetActive(visible);
@@ -548,7 +548,7 @@ namespace PokerDefense.UI
             bool max = unit.Star >= UnitDefinition.MaxStar;
             promoteColor = max ? PromoteMaxColor : PromoteColor;
             promoteSize = max ? PromoteMaxSize : 1f;
-            promoteText.text = $"{unit.GradeLabel} 승급!";
+            promoteText.text = Loc.F("slot.promote", unit.GradeLabel);
             promoteText.gameObject.SetActive(true);
             promoteRing.enabled = true;
             promoteStartedAt = Time.time;

@@ -11,13 +11,13 @@ namespace PokerDefense.UI
     {
         public static string Of(AttackPattern pattern) => pattern switch
         {
-            AttackPattern.RoyalSalvo => "5연격",
-            AttackPattern.Rapid => "연사",
-            AttackPattern.Heavy => "강타",
-            AttackPattern.Multi => "다중",
-            AttackPattern.Splash => "범위",
-            AttackPattern.Pierce => "관통",
-            AttackPattern.Shotgun => "산탄",
+            AttackPattern.RoyalSalvo => Loc.T("pattern.royal_salvo"),
+            AttackPattern.Rapid => Loc.T("pattern.rapid"),
+            AttackPattern.Heavy => Loc.T("pattern.heavy"),
+            AttackPattern.Multi => Loc.T("pattern.multi"),
+            AttackPattern.Splash => Loc.T("pattern.splash"),
+            AttackPattern.Pierce => Loc.T("pattern.pierce"),
+            AttackPattern.Shotgun => Loc.T("pattern.shotgun"),
             _ => pattern.ToString(),
         };
     }

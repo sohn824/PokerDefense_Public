@@ -131,7 +131,7 @@ namespace PokerDefense.UI
 
                 if (type == EnemyType.Boss)
                 {
-                    counts[i].text = n > 1 ? $"<color=#E8894F>보스 {n}</color>" : "<color=#E8894F>보스</color>";
+                    counts[i].text = n > 1 ? Loc.F("threat.boss_count", n) : Loc.T("threat.boss");
                 }
                 else
                 {
