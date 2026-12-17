@@ -221,16 +221,16 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 레시피가_둘인_조합_유닛의_출처는_둘_다_보인다()
+        public void 조합_결과마다_레시피는_하나다()
         {
-            UnitDefinition allIn = table.FindById("all_in");
-            var recipes = new System.Collections.Generic.List<HandUnitTable.Combination>();
             foreach (HandUnitTable.Combination recipe in table.Combinations)
-                if (recipe.result == allIn) recipes.Add(recipe);
-            Assert.AreEqual(2, recipes.Count);
-            string expected = string.Join("/", recipes.ConvertAll(r =>
-                $"{HandCategoryNames.BriefOf(table, r.first)}+{HandCategoryNames.BriefOf(table, r.second)}"));
-            Assert.AreEqual(expected, HandCategoryNames.SourceOf(table, allIn));
+            {
+                Assert.AreEqual(1, table.Combinations.Count(r => r.result == recipe.result), recipe.result.Id);
+                // 족보로도 나오는 결과(레일거너 등)는 출처에 족보 이름을 보여 주므로 조합 전용만 봄
+                if (recipe.result.CombinationOnly)
+                    Assert.AreEqual($"{HandCategoryNames.BriefOf(table, recipe.first)}+{HandCategoryNames.BriefOf(table, recipe.second)}",
+                        HandCategoryNames.SourceOf(table, recipe.result));
+            }
         }
 
         [Test]
