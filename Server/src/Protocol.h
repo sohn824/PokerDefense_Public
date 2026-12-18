@@ -73,7 +73,7 @@ namespace rank
         RunId runId{};
         std::string ruleset;       // 규칙 버전 Key
         uint16_t wave = 0;         // 마지막으로 치른 웨이브 번호 (1부터, 게임 오버를 낸 웨이브 포함)
-        uint16_t totalWaves = 0;   // 전체 웨이브 수 (hand-loop-v5는 본편 50)
+        uint16_t totalWaves = 0;   // 전체 웨이브 수 (hand-loop-v6은 본편 50)
         bool cleared = false;      // 모든 웨이브를 치르고 라이프가 남았는지
         uint16_t life = 0;         // 남은 라이프 (게임 오버면 0)
         uint16_t summons = 0;      // 총 소환 수 (손패 유닛을 배치할 때만 셈, 놓은 뒤 퇴장해도 포함하며 조합은 제외)

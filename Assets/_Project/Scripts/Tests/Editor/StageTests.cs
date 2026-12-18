@@ -53,7 +53,7 @@ namespace PokerDefense.Tests
         // ---------- 라이프 피해와 클리어 ----------
 
         [Test]
-        public void 시간_초과하면_남은_적_수만큼_상한_없이_깎이고_클리어하면_그대로다()
+        public void 시간_초과하면_라이프_피해만큼_상한_없이_깎이고_클리어하면_그대로다()
         {
             foreach (var (unresolved, expectedLife) in new[] { (3, 12), (12, 3), (20, 0) })
             {
@@ -61,7 +61,7 @@ namespace PokerDefense.Tests
 
                 stage.ApplyResult(CombatOutcome.TimedOut, unresolved, 0);
 
-                Assert.AreEqual(expectedLife, stage.Life, $"남은 적 {unresolved}");
+                Assert.AreEqual(expectedLife, stage.Life, $"라이프 피해 {unresolved}");
                 Assert.AreEqual(15 - expectedLife, stage.LastLifeLost, "실제로 깎인 라이프만 기록한다");
             }
 

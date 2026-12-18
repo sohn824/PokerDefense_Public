@@ -49,20 +49,20 @@ namespace PokerDefense.Game
         public WaveDefinition CurrentWave => IsAllWavesCleared ? null : definition.Waves[WaveIndex];
 
         // 시간 초과면 라이프를 깎고, 클리어면 조커 보상을 줌 (어느 쪽이든 다음 웨이브로 넘어감)
-        // 깎는 라이프 - 처치하지 못한 적 수만큼 (상한 없음), 보스가 하나라도 남으면 남은 라이프 전부 (패배)
-        public void ApplyResult(CombatOutcome outcome, int unresolvedEnemies, int unresolvedBosses)
+        // 깎는 라이프 - lifeDamage(CombatContext.LifeDamage)만큼 (상한 없음), 보스가 하나라도 남으면 남은 라이프 전부 (패배)
+        public void ApplyResult(CombatOutcome outcome, int lifeDamage, int unresolvedBosses)
         {
             if (outcome == CombatOutcome.InProgress || IsGameOver || IsAllWavesCleared)
             {
                 throw new InvalidOperationException("종료된 전투의 결과만 한 번 적용할 수 있습니다");
             }
-            if (unresolvedEnemies < 0 || unresolvedBosses < 0)
+            if (lifeDamage < 0 || unresolvedBosses < 0)
             {
-                throw new ArgumentOutOfRangeException(nameof(unresolvedEnemies));
+                throw new ArgumentOutOfRangeException(nameof(lifeDamage));
             }
             if (outcome == CombatOutcome.TimedOut)
             {
-                LastLifeLost = unresolvedBosses > 0 ? Life : Math.Min(unresolvedEnemies, Life);
+                LastLifeLost = unresolvedBosses > 0 ? Life : Math.Min(lifeDamage, Life);
                 Life -= LastLifeLost;
             }
             else

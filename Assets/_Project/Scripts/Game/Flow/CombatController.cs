@@ -114,7 +114,7 @@ namespace PokerDefense.Game
         void Finish()
         {
             int unresolved = LatestCombatContext.UnresolvedEnemies;
-            stageController.ApplyCombatResult(LatestCombatContext.Outcome, unresolved, LatestCombatContext.UnresolvedBosses);
+            stageController.ApplyCombatResult(LatestCombatContext.Outcome, LatestCombatContext.LifeDamage, LatestCombatContext.UnresolvedBosses);
             CombatFinished?.Invoke(LatestCombatContext.Outcome, unresolved);
         }
     }

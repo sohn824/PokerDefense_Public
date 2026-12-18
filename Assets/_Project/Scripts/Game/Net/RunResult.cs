@@ -19,7 +19,7 @@ namespace PokerDefense.Game
         // v2 - 라이프 피해 상한 제거, 보스를 놓치면 패배, 클리어는 라이프가 남아야 함 (v1 기록은 서버가 받지 않음)
         // v3 - 키커 조합 추가 (소환 수는 손패 배치만 집계)
         // v4 - 선택 교체 삭제, 승급권 대신 조커 카드 (5웨이브마다 1장)
-        public const string CurrentRuleset = "hand-loop-v5";
+        public const string CurrentRuleset = "hand-loop-v6";
 
         public RunResult(Guid runId, string ruleset, int wave, int totalWaves, bool cleared, int life, int summons,
             HandCategory? bestHand, int elapsedMs)
@@ -39,9 +39,9 @@ namespace PokerDefense.Game
         // 서버 응답(ACK)을 못 받아 같은 결과를 다시 보내도, 서버가 이 ID로 알아보고 한 번만 저장함
         public Guid RunId { get; }
 
-        public string Ruleset { get; }   // 규칙 버전 (지금은 hand-loop-v5)
+        public string Ruleset { get; }   // 규칙 버전 (지금은 hand-loop-v6)
         public int Wave { get; }          // 마지막으로 치른 웨이브 번호 (1부터, 게임 오버를 낸 웨이브 포함)
-        public int TotalWaves { get; }    // 전체 웨이브 수 (hand-loop-v5는 본편 50)
+        public int TotalWaves { get; }    // 전체 웨이브 수 (hand-loop-v6은 본편 50)
         public bool Cleared { get; }      // 모든 웨이브를 치르고 라이프가 남았는지 (마지막 웨이브에서 라이프가 0이 되면 false)
         public int Life { get; }          // 남은 라이프 (게임 오버면 0)
         public int Summons { get; }       // 총 소환 수 (라운드당 최대 1, 보드에 놓은 유닛만 셈, 놓은 뒤 퇴장해도 포함)

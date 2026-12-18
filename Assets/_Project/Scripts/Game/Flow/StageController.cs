@@ -85,9 +85,9 @@ namespace PokerDefense.Game
             Changed?.Invoke();
         }
 
-        public void ApplyCombatResult(CombatOutcome outcome, int unresolvedEnemies, int unresolvedBosses)
+        public void ApplyCombatResult(CombatOutcome outcome, int lifeDamage, int unresolvedBosses)
         {
-            Stage.ApplyResult(outcome, unresolvedEnemies, unresolvedBosses);
+            Stage.ApplyResult(outcome, lifeDamage, unresolvedBosses);
             Changed?.Invoke();
         }
     }

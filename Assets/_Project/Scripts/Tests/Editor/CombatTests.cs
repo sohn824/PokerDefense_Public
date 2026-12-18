@@ -141,6 +141,35 @@ namespace PokerDefense.Tests
         }
 
         [Test]
+        public void 라이프_피해는_남은_적의_체력_비율을_더해_올린다()
+        {
+            // 첫 무리 3마리, 10초 뒤 둘째 무리 3마리 (둘째 무리는 등장 전에 시간 초과)
+            var wave = assets.Wave(assets.Enemy(100f, 0f), 6, interval: 10f, timeLimit: 2f);
+            var so = new SerializedObject(wave);
+            so.FindProperty("entries").GetArrayElementAtIndex(0).FindPropertyRelative("packSize").intValue = 3;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var combat = new CombatContext(new GridBoard(), wave);
+            Run(combat, 1f);
+            Assert.AreEqual(3, combat.RemainingEnemies, "첫 무리 3마리는 1초 안에 나온다");
+
+            foreach (var enemy in combat.Enemies)
+            {
+                enemy.TakeDamage(80f);
+            }
+            Run(combat, 2f);
+
+            Assert.AreEqual(CombatOutcome.TimedOut, combat.Outcome);
+            Assert.AreEqual(6, combat.UnresolvedEnemies);
+            Assert.AreEqual(4, combat.LifeDamage, "0.2 × 3 + 등장 전 3 = 3.6 → 4");
+
+            var almostDead = new CombatContext(new GridBoard(), assets.Wave(assets.Enemy(100f, 0f), 1, timeLimit: 0.5f));
+            almostDead.Tick(0.1f);
+            almostDead.Enemies[0].TakeDamage(99.99f);
+            Run(almostDead, 1f);
+            Assert.AreEqual(1, almostDead.LifeDamage, "처치하지 못한 적이 있으면 최소 1");
+        }
+
+        [Test]
         public void 다음_웨이브는_유닛별로_마지막_방향만_이어받는다()
         {
             var definition = assets.Unit(100f, range: 100f);

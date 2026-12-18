@@ -254,8 +254,31 @@ namespace PokerDefense.Game
         // 트랙에 살아 있는 적 수 (아직 안 나온 적 제외)
         public int RemainingEnemies => enemies.Count;
 
-        // 처치하지 못한 적 수 (살아 있는 적 + 아직 안 나온 적, 시간 초과 시 라이프 피해 계산에 씀)
+        // 처치하지 못한 적 수 (살아 있는 적 + 아직 안 나온 적)
         public int UnresolvedEnemies => enemies.Count + (waveSchedule.Count - nextSpawnIndex);
+
+        // 시간 초과 시 깎을 라이프 (남은 적마다 남은 체력 비율을 더해 올림, 아직 안 나온 적은 1)
+        // 처치하지 못한 적이 있으면 최소 1
+        public int LifeDamage
+        {
+            get
+            {
+                if (UnresolvedEnemies == 0)
+                {
+                    return 0;
+                }
+
+                float ratio = waveSchedule.Count - nextSpawnIndex;
+
+                for (int i = 0; i < enemies.Count; i++)
+                {
+                    ratio += enemies[i].Hp / enemies[i].MaxHp;
+                }
+
+                // 부동소수 오차로 3.0001이 4가 되지 않게 소수 셋째 자리에서 반올림
+                return Mathf.Max(1, Mathf.CeilToInt((float)Math.Round(ratio, 3)));
+            }
+        }
 
         // 다음 적이 나오기까지 남은 시간 (더 나올 적이 없으면 -1)
         public float SecondsToNextSpawn
