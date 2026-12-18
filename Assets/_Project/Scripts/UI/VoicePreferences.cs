@@ -17,8 +17,8 @@ namespace PokerDefense.UI
         const string Key = "PokerDefense.Voice";
         const int Off = -1;
 
-        // 녹음된 음성 언어 (지금 대사 파일은 한국어 한 벌)
-        static readonly Loc.Language[] available = { Loc.Language.Ko };
+        // 녹음된 음성 언어 (일본어는 녹음 중이라 없는 대사는 한국어로 나옴)
+        static readonly Loc.Language[] available = { Loc.Language.Ko, Loc.Language.Ja };
 
         public static IReadOnlyList<Loc.Language> Available => available;
 

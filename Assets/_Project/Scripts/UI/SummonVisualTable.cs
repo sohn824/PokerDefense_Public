@@ -10,10 +10,22 @@ namespace PokerDefense.UI
      * 유닛별 소환 원화와 표시 설정을 모아 둔 표
      * 원화가 준비된 유닛부터 등록하고, 등록하지 않은 유닛은 컷인을 건너뜀
      * 유닛 이름은 UnitDefinition에서 읽고, 다른 이름을 보여줄 때만 displayName을 채움
+     * 대사 배열(voices 등)은 한국어이고, 다른 언어 대사는 localizedVoices에 언어별로 둠
+     * localizedVoices는 Tools 메뉴의 Link Localized Voices가 Voices/언어/유닛 폴더에서 같은 이름의 파일을 찾아 채움
      */
     [CreateAssetMenu(menuName = "PokerDefense/Summon Visual Table", fileName = "SummonVisualTable")]
     public sealed class SummonVisualTable : ScriptableObject
     {
+        // 한 언어의 대사 묶음 (배열 순서와 뜻은 Entry의 한국어 대사와 같음)
+        [Serializable]
+        public sealed class VoiceSet
+        {
+            public Loc.Language language;
+            public AudioClip[] voices = Array.Empty<AudioClip>();
+            public AudioClip[] clickVoices = Array.Empty<AudioClip>();
+            public AudioClip[] promoteVoices = Array.Empty<AudioClip>();
+        }
+
         [Serializable]
         public sealed class Entry
         {
@@ -43,6 +55,33 @@ namespace PokerDefense.UI
 
             [Tooltip("승급 대사 (첫 번째가 ★2, 두 번째가 ★3, 없으면 대사 없음)")]
             public AudioClip[] promoteVoices = Array.Empty<AudioClip>();
+
+            [Tooltip("한국어 외 언어의 대사 (Tools/Poker Defense/Link Localized Voices가 채움)")]
+            public VoiceSet[] localizedVoices = Array.Empty<VoiceSet>();
+
+            // 옵션에서 고른 음성 언어의 대사
+            // 그 언어로 녹음한 대사가 하나도 없으면 한국어 대사를 씀
+            public AudioClip[] Voices => Pick(voices, set => set.voices);
+            public AudioClip[] ClickVoices => Pick(clickVoices, set => set.clickVoices);
+            public AudioClip[] PromoteVoices => Pick(promoteVoices, set => set.promoteVoices);
+
+            AudioClip[] Pick(AudioClip[] korean, Func<VoiceSet, AudioClip[]> lines)
+            {
+                Loc.Language? language = VoicePreferences.Current;
+                if (language.HasValue == false || language.Value == Loc.Language.Ko)
+                {
+                    return korean;
+                }
+                foreach (VoiceSet set in localizedVoices)
+                {
+                    AudioClip[] found = set != null && set.language == language.Value ? lines(set) : null;
+                    if (found != null && Array.Exists(found, clip => clip != null))
+                    {
+                        return found;
+                    }
+                }
+                return korean;
+            }
 
             // 원화 텍스처에서 얼굴 중심(faceCenter) 둘레의 정사각형(폭 faceSize)을 가리키는 UV (RawImage.uvRect용)
             public Rect FaceUv()

@@ -206,7 +206,7 @@ namespace PokerDefense.UI
                 if (merged != null)
                 {
                     slots[index].PlayPromote(merged);
-                    AudioManager.Instance?.PlayPromoteVoice(unitCard.VisualOf(merged.Definition)?.promoteVoices, merged.Star);
+                    AudioManager.Instance?.PlayPromoteVoice(unitCard.VisualOf(merged.Definition)?.PromoteVoices, merged.Star);
                 }
             }
 
@@ -297,7 +297,7 @@ namespace PokerDefense.UI
 
                 if (picked != null)
                 {
-                    AudioManager.Instance?.PlayClickVoice(unitCard.VisualOf(picked.Definition)?.clickVoices);
+                    AudioManager.Instance?.PlayClickVoice(unitCard.VisualOf(picked.Definition)?.ClickVoices);
                 }
 
                 Refresh();
@@ -335,7 +335,7 @@ namespace PokerDefense.UI
 
             if (inspected != NoSelection)
             {
-                AudioManager.Instance?.PlayClickVoice(unitCard.VisualOf(placement.Board[index].Definition)?.clickVoices);
+                AudioManager.Instance?.PlayClickVoice(unitCard.VisualOf(placement.Board[index].Definition)?.ClickVoices);
             }
 
             Refresh();
