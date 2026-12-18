@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using PokerDefense.Game;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
@@ -17,6 +18,8 @@ namespace PokerDefense.Editor
      * 게임에 나오는 글자를 모아 Maplestory Light·Bold 폰트 에셋에 미리 굽는 클래스
      * 구운 에셋은 정적이라 실행 중에 아틀라스가 늘거나 파일이 바뀌지 않음
      * 목록에 없는 글자는 동적 폴백 에셋(... SDF Dynamic)이 그때그때 채움
+     * 일본어는 문자열 표의 ja 칸 글자를 MPLUSRounded1c 정적 에셋에 따로 굽고 동적 폴백보다 앞에 붙임
+     * Maplestory 파일에도 가나 일부가 있어 동적 폴백이 먼저면 가나·한자 글꼴이 섞임
      * 문구를 추가했으면 다시 실행함
      */
     public static class FontBakeSetup
@@ -29,6 +32,13 @@ namespace PokerDefense.Editor
         const int Padding = 8;
 
         static readonly string[] Styles = { "Light", "Bold" };
+
+        // 일본어 글꼴 파일 이름 앞부분 (MPLUSRounded1c-Light.ttf, MPLUSRounded1c-Bold.ttf)
+        const string JapaneseFamily = "MPLUSRounded1c";
+
+        // 화면 문구 표 (ko·en 칸은 Maplestory, ja 칸은 일본어 글꼴에 구움)
+        const string StringTable = "Assets/_Project/Resources/" + Loc.TablePath + ".csv";
+        const int JaColumn = 1 + (int)Loc.Language.Ja;
 
         // 화면에 나오는 문구가 들어 있는 폴더
         static readonly string[] SourceFolders = {
@@ -49,11 +59,19 @@ namespace PokerDefense.Editor
             }
 
             string characters = CollectCharacters();
-            var report = new StringBuilder($"Baked {characters.Length} characters");
+            string japanese = CollectJapanese();
+            var report = new StringBuilder($"Baked {characters.Length} characters, Japanese {japanese.Length}");
             foreach (string style in Styles)
             {
+                TMP_FontAsset japaneseFont = BakeJapanese(style, japanese, out string japaneseMissing);
+                report.Append($"\n{japaneseFont.name}: {japaneseFont.atlasTextures.Length} atlas");
+                if (japaneseMissing.Length > 0)
+                {
+                    report.Append($", missing in font file: {japaneseMissing}");
+                }
+
                 TMP_FontAsset fallback = LoadOrCreateDynamic(style);
-                TMP_FontAsset font = BakeStatic(style, characters, fallback, out string missing);
+                TMP_FontAsset font = BakeStatic(style, characters, fallback, japaneseFont, out string missing);
                 report.Append($"\n{font.name}: {font.atlasTextures.Length} atlas");
                 if (missing.Length > 0)
                 {
@@ -105,7 +123,77 @@ namespace PokerDefense.Editor
                     }
                 }
             }
+
+            // 문자열 표의 ja 칸을 뺀 나머지 (키·한국어·영어)
+            foreach (List<string> row in Loc.ParseCsv(File.ReadAllText(StringTable)))
+            {
+                for (int i = 0; i < row.Count; i++)
+                {
+                    if (i != JaColumn)
+                    {
+                        AddNonAscii(set, row[i]);
+                    }
+                }
+            }
             return new string(set.ToArray());
+        }
+
+        // 문자열 표 ja 칸의 ASCII 밖 글자
+        static string CollectJapanese()
+        {
+            var set = new SortedSet<char>();
+            foreach (List<string> row in Loc.ParseCsv(File.ReadAllText(StringTable)))
+            {
+                if (row.Count > JaColumn)
+                {
+                    AddNonAscii(set, row[JaColumn]);
+                }
+            }
+            // 언어 버튼의 일본어 이름은 ja 칸이 아니라 ko 칸에 있음
+            foreach (char c in "日本語")
+            {
+                set.Add(c);
+            }
+            return new string(set.ToArray());
+        }
+
+        // 일본어 정적 에셋을 만들거나 다시 구움 (Maplestory와 같은 크기·여백·렌더 모드)
+        static TMP_FontAsset BakeJapanese(string style, string characters, out string missing)
+        {
+            string path = Folder + $"{JapaneseFamily} {style} SDF.asset";
+            TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+            if (font == null)
+            {
+                var source = AssetDatabase.LoadAssetAtPath<Font>(Folder + $"{JapaneseFamily}-{style}.ttf");
+                font = TMP_FontAsset.CreateFontAsset(source, SamplingSize, Padding, GlyphRenderMode.SDFAA,
+                    AtlasSize, AtlasSize, AtlasPopulationMode.Dynamic, true);
+                font.name = Path.GetFileNameWithoutExtension(path);
+                AssetDatabase.CreateAsset(font, path);
+                font.material.name = font.name + " Material";
+                AssetDatabase.AddObjectToAsset(font.material, font);
+                font.atlasTextures[0].name = font.name + " Atlas";
+                AssetDatabase.AddObjectToAsset(font.atlasTextures[0], font);
+            }
+
+            font.atlasPopulationMode = AtlasPopulationMode.Dynamic;
+            font.ClearFontAssetData();
+            font.TryAddCharacters(characters, out missing);
+            font.atlasPopulationMode = AtlasPopulationMode.Static;
+
+            // 아틀라스가 늘었으면 새 텍스처도 에셋 안에 넣음
+            foreach (Texture2D texture in font.atlasTextures)
+            {
+                if (EditorUtility.IsPersistent(texture) == false)
+                {
+                    texture.name = font.name + " Atlas";
+                    AssetDatabase.AddObjectToAsset(texture, font);
+                }
+                EditorUtility.SetDirty(texture);
+            }
+            RemoveUnusedTextures(font);
+            EditorUtility.SetDirty(font);
+            EditorUtility.SetDirty(font.material);
+            return font;
         }
 
         static void AddNonAscii(SortedSet<char> set, string text)
@@ -139,7 +227,7 @@ namespace PokerDefense.Editor
         }
 
         // 기존 에셋을 그대로 고쳐 GUID·머티리얼 참조를 유지함
-        static TMP_FontAsset BakeStatic(string style, string characters, TMP_FontAsset fallback, out string missing)
+        static TMP_FontAsset BakeStatic(string style, string characters, TMP_FontAsset fallback, TMP_FontAsset japanese, out string missing)
         {
             TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(StaticPath(style));
 
@@ -157,7 +245,7 @@ namespace PokerDefense.Editor
             font.ClearFontAssetData();
             font.TryAddCharacters(characters, out missing);
             font.atlasPopulationMode = AtlasPopulationMode.Static;
-            font.fallbackFontAssetTable = new List<TMP_FontAsset> { fallback };
+            font.fallbackFontAssetTable = new List<TMP_FontAsset> { japanese, fallback };
 
             font.material.SetFloat(ShaderUtilities.ID_TextureWidth, AtlasSize);
             font.material.SetFloat(ShaderUtilities.ID_TextureHeight, AtlasSize);

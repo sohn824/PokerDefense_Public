@@ -436,13 +436,23 @@ namespace PokerDefense.UI
         }
 
         // 받침 유무로 목적격 조사를 붙임 (원페어를, 트리플을)
-        static string WithObject(string word) => word + (HasBatchim(word) ? "을" : "를");
+        static string WithObject(string word) => Particle(word, "을", "를");
 
         // 받침 유무로 주격 조사를 붙임 (원페어가, 트리플이)
-        public static string WithSubject(string word) => word + (HasBatchim(word) ? "이" : "가");
+        public static string WithSubject(string word) => Particle(word, "이", "가");
 
         // 받침 유무로 보조사를 붙임 (원페어는, 트리플은)
-        static string WithTopic(string word) => word + (HasBatchim(word) ? "은" : "는");
+        static string WithTopic(string word) => Particle(word, "은", "는");
+
+        // 한국어가 아니면 조사 없이 단어만 돌려줌
+        static string Particle(string word, string withBatchim, string withoutBatchim)
+        {
+            if (Loc.Current != Loc.Language.Ko)
+            {
+                return word;
+            }
+            return word + (HasBatchim(word) ? withBatchim : withoutBatchim);
+        }
 
         static bool HasBatchim(string word)
         {

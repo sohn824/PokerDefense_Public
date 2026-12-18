@@ -837,9 +837,10 @@ namespace PokerDefense.UI
         }
 
         // 재생 중인 대사를 끊고 새 대사를 재생함
+        // 옵션에서 음성을 껐으면 재생하지 않음
         void Speak(AudioClip clip)
         {
-            if (clip == null)
+            if (clip == null || VoicePreferences.Enabled == false)
             {
                 return;
             }
@@ -849,6 +850,12 @@ namespace PokerDefense.UI
             voiceSource.volume = voiceVolume * AudioPreferences.EffectsGain;
             voiceSource.Play();
             duckUntil = Math.Max(duckUntil, AudioSettings.dspTime + clip.length);
+        }
+
+        // 옵션에서 음성을 끄면 말하던 대사도 멈춤
+        public void StopVoice()
+        {
+            voiceSource.Stop();
         }
 
         void OnDisable()

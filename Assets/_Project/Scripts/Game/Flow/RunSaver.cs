@@ -91,6 +91,34 @@ namespace PokerDefense.Game
             GameSession.Load(GameSession.TitleScene);
         }
 
+        // 언어를 바꿀 때 저장하고 이어하기로 다시 열 수 있는지
+        // 전투 중이면 이어하기가 남은 전투를 즉시 계산하므로 막음
+        public bool CanSaveAndReload => IsSimulated == false && tutorial == false && flow.IsFinished == false
+            && combat.IsFighting == false && CanSave();
+
+        // 지금 상태를 저장하고 이어하기로 Game 씬을 다시 엶 (언어를 바꾼 뒤 모든 문구를 다시 그림)
+        // 저장하지 못하면 다시 열지 않고 false를 돌려줌
+        public bool SaveAndReload()
+        {
+            if (CanSaveAndReload == false)
+            {
+                return false;
+            }
+            try
+            {
+                store.Save(Capture());
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Debug.LogWarning("언어 변경 전 저장을 쓰지 못함: " + e.Message, this);
+                return false;
+            }
+            dirty = false;
+            leavingWithSave = true;
+            GameSession.LoadContinue();
+            return true;
+        }
+
         void MarkDirty() => dirty = true;
         void OnHandChanged(IReadOnlyList<Card> hand) => dirty = true;
         void OnPhaseChanged(RoundPhase phase) => dirty = true;

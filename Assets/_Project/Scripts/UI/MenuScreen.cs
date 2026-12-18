@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using PokerDefense.Game;
 using TMPro;
 using UnityEngine;
@@ -13,6 +14,8 @@ namespace PokerDefense.UI
      * 메뉴 화면 - 일시정지, 오디오 옵션, 도움말, 타이틀로 갈 때의 선택(저장하고 나가기·포기), 새 게임 확인
      * 타이틀 - 이어하기 저장이 없으면 이어하기 버튼을 비활성화하고, 저장이 있으면 새 게임은 저장이 사라진다고 확인받은 뒤 시작함
      * 타이틀 - 이어하기 아래에 튜토리얼 버튼을 코드로 만듦 (옵션 버튼을 복제하고 아래 버튼들을 한 칸씩 내린 뒤 판을 반 칸 키움)
+     * 옵션 판을 한 줄 키워 언어·음성 버튼을 코드로 만듦 (누르면 아래로 목록을 펼침, 언어는 고르면 씬을 다시 불러오고 음성은 바로 바뀜)
+     * 게임 씬은 지금 판을 저장하고 이어하기로 다시 엶 (전투 중·튜토리얼에서는 막음)
      */
     public sealed class MenuScreen : MonoBehaviour
     {
@@ -189,6 +192,122 @@ namespace PokerDefense.UI
             mute.onValueChanged.AddListener(_ => ChangeOptions());
             fullscreen.gameObject.SetActive(DisplayPreferences.IsSupported);
             fullscreen.onValueChanged.AddListener(DisplayPreferences.Set);
+            BuildLocaleOptions();
+        }
+
+        Button languageButton;
+        Button voiceButton;
+        OptionDropdown languageList;
+        OptionDropdown voiceList;
+        Vector2 backPosition;
+
+        // 언어·음성 줄을 넣으려고 옵션 판과 돌아가기 버튼을 늘리고 내리는 높이
+        const float LocaleRowHeight = 140f;
+
+        // 옵션 판을 한 줄 키워 기본값 복원 자리에 언어·음성 버튼을 반씩 놓고, 기본값 복원은 새 아래 줄로 내림
+        // 언어는 고르면 씬을 다시 불러오고, 음성은 바로 바뀜
+        void BuildLocaleOptions()
+        {
+            var page = (RectTransform)optionsPage.transform;
+            page.sizeDelta += new Vector2(0f, LocaleRowHeight);
+            foreach (RectTransform child in page)
+            {
+                child.anchoredPosition += new Vector2(0f, LocaleRowHeight * 0.5f);
+            }
+            backPosition = ((RectTransform)backButton.transform).anchoredPosition;
+
+            languageButton = NewHalfButton("Language", -1f);
+            voiceButton = NewHalfButton("Voice", 1f);
+            ((RectTransform)resetButton.transform).anchoredPosition -= new Vector2(0f, LocaleRowHeight);
+
+            languageList = new OptionDropdown("LanguageList", overlay.transform, languageButton, resetButton,
+                index => ChangeLanguage(LanguagePreferences.Available[index]), RefreshLocaleButtons);
+            voiceList = new OptionDropdown("VoiceList", overlay.transform, voiceButton, resetButton, PickVoice, RefreshLocaleButtons);
+            languageButton.onClick.AddListener(ToggleLanguageList);
+            voiceButton.onClick.AddListener(ToggleVoiceList);
+        }
+
+        // 기본값 복원 버튼을 복제해 같은 줄의 왼쪽(side -1)이나 오른쪽(side 1) 반에 놓음
+        Button NewHalfButton(string name, float side)
+        {
+            const float gap = 20f;
+            var resetRect = (RectTransform)resetButton.transform;
+            float half = resetRect.sizeDelta.x * 0.5f;
+
+            Button button = Instantiate(resetButton, resetButton.transform.parent);
+            button.name = name;
+            // 복제하면 씬에 저장된 클릭 연결까지 따라오므로 새로 만듦
+            button.onClick = new Button.ButtonClickedEvent();
+            button.GetComponentInChildren<TMP_Text>().fontSize = 34f;
+            var rect = (RectTransform)button.transform;
+            rect.sizeDelta = new Vector2(half - gap * 0.5f, resetRect.sizeDelta.y);
+            rect.anchoredPosition = resetRect.anchoredPosition + new Vector2(side * (half + gap) * 0.5f, 0f);
+            return button;
+        }
+
+        // 지금 언어는 금색으로 표시함
+        void ToggleLanguageList()
+        {
+            if (languageList.IsOpen)
+            {
+                languageList.Close();
+                return;
+            }
+            voiceList.Close();
+            var labels = new List<string>();
+            foreach (Loc.Language language in LanguagePreferences.Available)
+            {
+                labels.Add(LanguagePreferences.NameOf(language));
+            }
+            languageList.Open(labels, IndexOf(LanguagePreferences.Available, Loc.Current));
+        }
+
+        // 녹음된 음성 언어 뒤에 끄기를 둠
+        void ToggleVoiceList()
+        {
+            if (voiceList.IsOpen)
+            {
+                voiceList.Close();
+                return;
+            }
+            languageList.Close();
+            var labels = new List<string>();
+            foreach (Loc.Language voice in VoicePreferences.Available)
+            {
+                labels.Add(LanguagePreferences.NameOf(voice));
+            }
+            labels.Add(Loc.T("menu.voice_off"));
+            Loc.Language? current = VoicePreferences.Current;
+            voiceList.Open(labels, current.HasValue ? IndexOf(VoicePreferences.Available, current.Value) : VoicePreferences.Available.Count);
+        }
+
+        void PickVoice(int index)
+        {
+            bool off = index >= VoicePreferences.Available.Count;
+            VoicePreferences.Set(off ? (Loc.Language?)null : VoicePreferences.Available[index]);
+            if (off)
+            {
+                AudioManager.Instance?.StopVoice();
+            }
+            RefreshLocaleButtons();
+        }
+
+        static int IndexOf(IReadOnlyList<Loc.Language> list, Loc.Language value)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i] == value)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        void CloseLocaleLists()
+        {
+            languageList?.Close();
+            voiceList?.Close();
         }
 
         void Update()
@@ -303,6 +422,7 @@ namespace PokerDefense.UI
             {
                 return;
             }
+            CloseLocaleLists();
             if (overlay.activeSelf == false)
             {
                 previousPaused = GameSession.IsPaused;
@@ -327,6 +447,9 @@ namespace PokerDefense.UI
                 newGamePage.SetActive(page == newGamePage);
             }
             backButton.gameObject.SetActive(page == optionsPage || page == helpPage);
+            // 옵션 판은 언어·음성 줄만큼 아래로 길어서 돌아가기 버튼을 그 절반만큼 내림
+            ((RectTransform)backButton.transform).anchoredPosition = page == optionsPage
+                ? backPosition - new Vector2(0f, LocaleRowHeight * 0.5f) : backPosition;
             if (home != null)
             {
                 home.SetActive(false);
@@ -350,6 +473,7 @@ namespace PokerDefense.UI
         public void Close()
         {
             AudioPreferences.Save();
+            CloseLocaleLists();
             if (overlay.activeSelf == false)
             {
                 return;
@@ -370,8 +494,56 @@ namespace PokerDefense.UI
             GameSession.SetPaused(previousPaused);
         }
 
+        // 타이틀은 타이틀을 다시 불러오고, 게임 씬은 저장 뒤 이어하기로 다시 엶
+        // 저장하지 못하면 언어를 되돌림
+        void ChangeLanguage(Loc.Language language)
+        {
+            if (language == Loc.Current)
+            {
+                return;
+            }
+            Loc.Language previous = Loc.Current;
+            LanguagePreferences.Set(language);
+            if (titleScene)
+            {
+                GameSession.Load(GameSession.TitleScene);
+                return;
+            }
+            if (saver == null || saver.SaveAndReload() == false)
+            {
+                LanguagePreferences.Set(previous);
+                RefreshLocaleButtons();
+            }
+        }
+
+        // 언어를 바꿀 수 없는 때는 버튼을 끄고 이유를 아래 줄에 적음
+        // 음성은 씬을 다시 불러오지 않아 언제든 바꿀 수 있음
+        void RefreshLocaleButtons()
+        {
+            Loc.Language? voice = VoicePreferences.Current;
+            string voiceName = voice.HasValue ? LanguagePreferences.NameOf(voice.Value) : Loc.T("menu.voice_off");
+            voiceButton.GetComponentInChildren<TMP_Text>().text = Loc.F("menu.voice", voiceName) + Arrow(voiceList);
+
+            bool canChange = titleScene || (saver != null && saver.CanSaveAndReload);
+            languageButton.interactable = canChange;
+            string text = Loc.F("menu.language", LanguagePreferences.NameOf(Loc.Current));
+            if (canChange)
+            {
+                text += Arrow(languageList);
+            }
+            else
+            {
+                string reason = GameSession.IsTutorial ? Loc.T("menu.language_locked_tutorial") : Loc.T("menu.language_locked");
+                text += $"\n<size=24>{reason}</size>";
+            }
+            languageButton.GetComponentInChildren<TMP_Text>().text = text;
+        }
+
+        static string Arrow(OptionDropdown list) => list.IsOpen ? " ▲" : " ▼";
+
         void RefreshOptions()
         {
+            RefreshLocaleButtons();
             master.SetValueWithoutNotify(AudioPreferences.Master);
             music.SetValueWithoutNotify(AudioPreferences.Music);
             effects.SetValueWithoutNotify(AudioPreferences.Effects);

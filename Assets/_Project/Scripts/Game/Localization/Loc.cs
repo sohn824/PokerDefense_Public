@@ -11,6 +11,7 @@ namespace PokerDefense.Game
      * 표는 Resources/Localization/Strings.csv (열 순서: key, ko, en, ja)
      * 번역 칸이 비어 있으면 한국어로 대신함
      * 없는 키는 키 그대로 돌려주고 에디터에서 경고함
+     * 현재 언어는 LanguagePreferences가 게임 시작 때 정함 (테스트에서는 한국어)
      */
     public static class Loc
     {
@@ -18,7 +19,7 @@ namespace PokerDefense.Game
 
         public const string TablePath = "Localization/Strings";
 
-        public static Language Current { get; private set; } = Language.Ko;
+        public static Language Current { get; set; } = Language.Ko;
 
         static Dictionary<string, string[]> table;
 
