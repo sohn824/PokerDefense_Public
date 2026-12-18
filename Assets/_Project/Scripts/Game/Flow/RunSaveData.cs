@@ -10,7 +10,7 @@ namespace PokerDefense.Game
      * JsonUtility가 읽고 쓸 수 있도록 public 필드만 두고, null 대신 빈 문자열·-1·0으로 "없음"을 나타냄
      *
      * 라운드는 손패·덱을 저장하지 않고 시드와 행동 기록만 저장함 (RoundContext.Replay로 재현)
-     * 유닛은 UnitDefinition.Id와 성급으로 저장함
+     * 유닛은 UnitDefinition.Id와 랭크로 저장함
      * 저장 형식을 바꾸면 FormatVersion을 올림 (옛 저장은 변환하지 않고 버림)
      */
     [Serializable]
@@ -40,16 +40,16 @@ namespace PokerDefense.Game
         public int roundSeed;
         public List<RoundActionData> roundActions = new List<RoundActionData>();
 
-        // 보드 - 칸 번호 순서, 빈 칸은 빈 문자열과 성급 0
-        // 성급 없는 유닛(조합 전용·특수)도 성급 0으로 저장함
+        // 보드 - 칸 번호 순서, 빈 칸은 빈 문자열과 랭크 0
+        // 랭크 없는 유닛(조합 전용·특수)도 랭크 0으로 저장함
         public string[] boardUnitIds = NewIds();
         public int[] boardStars = new int[GridBoard.SlotCount];
 
-        // 배치 대기 유닛 - 없으면 빈 문자열과 성급 0
+        // 배치 대기 유닛 - 없으면 빈 문자열과 랭크 0
         public string pendingUnitId = string.Empty;
         public int pendingStar;
 
-        // 결과 기록 - 최고 족보가 없으면 -1, 최고 유닛이 없으면 빈 문자열과 성급 0
+        // 결과 기록 - 최고 족보가 없으면 -1, 최고 유닛이 없으면 빈 문자열과 랭크 0
         public int summons;
         public string goalResultId;
         // 같은 결과로 가는 레시피가 여럿일 때 목표 레시피의 첫 재료 (이전 저장에는 없어 빈 값이면 첫 레시피)

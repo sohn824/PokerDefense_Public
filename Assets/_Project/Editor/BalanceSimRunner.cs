@@ -13,7 +13,7 @@ namespace PokerDefense.EditorTools
     /**
      * BalanceSimRunner
      *
-     * 스테이지를 자동으로 끝까지 플레이해 웨이브별 라이프·성급 변화를 CSV로 남기는 클래스
+     * 스테이지를 자동으로 끝까지 플레이해 웨이브별 라이프·랭크 변화를 CSV로 남기는 클래스
      * Game 씬을 연 상태에서 StartRun으로 시작함
      * 예 - StartRun("greedy", "run1", "Artifacts/Balance/run1.csv", 10f)
      * 여러 판 - StartBatch("greedy,greedy,rapid", "b", "Artifacts/Balance/b.csv", 20f)는 판을 차례로 돌림 (run_id는 b1, b2, b3)
@@ -327,8 +327,8 @@ namespace PokerDefense.EditorTools
             madeTotal[label] = count + 1;
         }
 
-        // 보드에서 합칠 수 있는 두 유닛(같은 종류·같은 성급)을 더 없을 때까지 앞 칸으로 합침
-        // 합쳐서 오른 성급끼리 다시 합칠 수 있으므로 처음부터 다시 찾음
+        // 보드에서 합칠 수 있는 두 유닛(같은 종류·같은 랭크)을 더 없을 때까지 앞 칸으로 합침
+        // 합쳐서 오른 랭크끼리 다시 합칠 수 있으므로 처음부터 다시 찾음
         static void MergeBoardPairs()
         {
             GridBoard board = placement.Board;
@@ -530,7 +530,7 @@ namespace PokerDefense.EditorTools
             int star1 = 0, star2 = 0, star3 = 0, occupied = 0, legendary = 0, mythic = 0;
             List<string> roster = new List<string>();
 
-            // 보드의 유닛 수를 성급별로 셈 (성급 없는 유닛은 occupied에만 셈)
+            // 보드의 유닛 수를 랭크별로 셈 (랭크 없는 유닛은 occupied에만 셈)
             for (int i = 0; i < GridBoard.SlotCount; i++)
             {
                 UnitInstance u = board[i];

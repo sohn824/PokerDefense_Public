@@ -19,7 +19,7 @@ namespace PokerDefense.UI
      * Pending(배치 대기)이 있을 때 - 배치·합치기, 다른 유닛이 있는 칸이면 정보 보기 (빈 칸이 없을 때만 교체 확인 창)
      * 정보를 보던 유닛의 조합 짝을 누르면 조합 확인 창 (꽉 찬 보드에서 칸을 비우는 길)
      * 고른 유닛이 없을 때 - 그 유닛 선택
-     * 고른 유닛이 있을 때 - 빈 칸이면 이동, 조합 가능하면 확인 창, 같은 유닛·성급이면 머지, 그 외엔 자리 교환
+     * 고른 유닛이 있을 때 - 빈 칸이면 이동, 조합 가능하면 확인 창, 같은 유닛·랭크면 머지, 그 외엔 자리 교환
      *
      * 구독 - PlacementController(PendingChanged·Placed·BoardChanged), StageController.Changed, RoundController.PhaseChanged, CombatController.CombatStarted
      */

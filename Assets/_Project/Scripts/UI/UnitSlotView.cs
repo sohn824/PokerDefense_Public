@@ -13,7 +13,7 @@ namespace PokerDefense.UI
      * highlight - 놓을 수 있는 칸·고를 수 있는 칸(흰색), 고른 칸(노랑), 깜빡이는 칸(합치기 금색·조합 보라·배치 안내 흰색)
      * art - 유닛 아트
      * muzzle - 발사 순간의 총구 화염 (총구가 여럿이면 복제해 씀)
-     * starLabel - 성급 별
+     * starLabel - 랭크 별
      * combineMark - 조합할 수 있는 유닛 표시 (같은 조합의 두 재료는 같은 색)
      * actionHint - 이 칸을 누르면 일어날 일 (배치·합치기·유닛 교체·이동·교환 등)
      * hitbox - BoardScreen의 Physics2D 클릭 검사 대상 (누를 수 없는 칸은 꺼 둠)
@@ -100,7 +100,7 @@ namespace PokerDefense.UI
         const float HoloCyclesPerSecond = 0.25f;
         const float HoloSaturation = 0.55f;
 
-        // 최고 성급 Rim 연출용 프로퍼티
+        // 최고 랭크 Rim 연출용 프로퍼티
         static readonly int RimAmountId = Shader.PropertyToID("_RimAmount");
 
         // 배치·교체 Appear 연출용 상수
@@ -436,7 +436,7 @@ namespace PokerDefense.UI
                 Debug.LogWarning($"{unit.Definition.DisplayName}에 4방향 아트가 없음");
             }
 
-            // 성급 없는 유닛(특수·조합 전용)은 성급 대신 홀로그램 별 하나를 보여줌
+            // 랭크 없는 유닛(특수·조합 전용)은 랭크 대신 홀로그램 별 하나를 보여줌
             holoStar = unit.HasStars == false;
             starLabel.text = holoStar ? HoloStar : unit.GradeLabel;
             starLabel.enableVertexGradient = holoStar;
@@ -447,7 +447,7 @@ namespace PokerDefense.UI
             FitArtToCell();
             ApplyArtTransform(0f);
 
-            // ★3 또는 성급 없는 유닛이면 Rim 연출을 켜고 아니면 끔
+            // ★3 또는 랭크 없는 유닛이면 Rim 연출을 켜고 아니면 끔
             SetArtValue(RimAmountId, unit.CanPromote ? 0f : 1f);
         }
 
@@ -541,7 +541,7 @@ namespace PokerDefense.UI
             sweepStartedAt = Time.time;
         }
 
-        // 머지로 성급이 오른 순간 BoardScreen이 호출하여 승급 연출을 시작 (Sweep과 함께 재생)
+        // 머지로 랭크가 오른 순간 BoardScreen이 호출하여 승급 연출을 시작 (Sweep과 함께 재생)
         // 아트가 크게 튀고, 뒤로 빛 고리가 퍼지고, 승급 문구가 떠오르고, 별 표시가 커졌다 돌아옴
         public void PlayPromote(UnitInstance unit)
         {

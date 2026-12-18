@@ -202,7 +202,7 @@ namespace PokerDefense.UI
         static string BestHand(RunStats stats)
             => stats.BestHand.HasValue ? HandCategoryNames.Of(stats.BestHand.Value) : "-";
 
-        // 유닛 이름과 희귀도 (성급이 있는 유닛은 별도 붙임)
+        // 유닛 이름과 희귀도 (랭크가 있는 유닛은 별도 붙임)
         static string BestUnit(RunStats stats)
         {
             UnitInstance unit = stats.BestUnit;

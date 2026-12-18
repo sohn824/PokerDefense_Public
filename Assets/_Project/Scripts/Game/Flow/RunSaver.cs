@@ -373,7 +373,7 @@ namespace PokerDefense.Game
             }
         }
 
-        // id·성급으로 유닛을 다시 만듦 (id가 비어 있으면 null, 없는 id면 예외)
+        // id·랭크로 유닛을 다시 만듦 (id가 비어 있으면 null, 없는 id면 예외)
         UnitInstance FindUnit(string id, int star)
         {
             if (string.IsNullOrEmpty(id))

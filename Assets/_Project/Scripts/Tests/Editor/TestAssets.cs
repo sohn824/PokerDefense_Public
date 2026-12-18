@@ -11,7 +11,7 @@ namespace PokerDefense.Tests
      *
      * 테스트용 ScriptableObject를 메모리에만 만들고 Dispose에서 한꺼번에 지움
      * ScriptableObject는 new로 못 만들어 SerializedObject로 private 필드를 채움
-     * 유닛의 성급 배수는 ★1 / ★2 / ★3 = 1 / 2 / 4
+     * 유닛의 랭크 배수는 ★1 / ★2 / ★3 = 1 / 2 / 4
      */
     public sealed class TestAssets : IDisposable
     {

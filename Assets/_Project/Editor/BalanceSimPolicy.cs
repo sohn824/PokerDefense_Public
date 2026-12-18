@@ -389,7 +389,7 @@ namespace PokerDefense.EditorTools
             return bonus;
         }
 
-        // 재료로 쓸 준비가 된 정도 (★3·성급 없음 1, ★2 0.5, ★1 0.25, 없음 0)
+        // 재료로 쓸 준비가 된 정도 (★3·랭크 없음 1, ★2 0.5, ★1 0.25, 없음 0)
         static float Progress(UnitInstance[] slots, UnitDefinition material)
         {
             float best = 0f;

@@ -324,10 +324,10 @@ namespace PokerDefense.Tests
         // ---------- 딜미터 ----------
 
         [Test]
-        public void 딜미터는_깎은_HP만_세고_같은_유닛_같은_성급을_합쳐_피해_순으로_모은다()
+        public void 딜미터는_깎은_HP만_세고_같은_유닛_같은_랭크를_합쳐_피해_순으로_모은다()
         {
             // 공격력 30 두 기가 HP 50인 적을 같은 Tick에 쏘면 두 번째는 남은 20만 들어감 (합 50)
-            // 사거리 밖 유닛은 못 쐈어도 0으로 나오고, 성급이 다르면 따로 나옴
+            // 사거리 밖 유닛은 못 쐈어도 0으로 나오고, 랭크가 다르면 따로 나옴
             UnitDefinition shooter = assets.Unit(30f, range: 100f);
             UnitDefinition idle = assets.Unit(50f, range: 0.1f, id: "idle");
             var first = new UnitInstance(shooter);

@@ -825,7 +825,7 @@ namespace PokerDefense.UI
             PlayVoice(lines);
         }
 
-        // 승급한 성급에 맞는 대사 (★2는 첫 번째, ★3은 두 번째)
+        // 승급한 랭크에 맞는 대사 (★2는 첫 번째, ★3은 두 번째)
         public void PlayPromoteVoice(AudioClip[] lines, int star)
         {
             int index = star - 2;

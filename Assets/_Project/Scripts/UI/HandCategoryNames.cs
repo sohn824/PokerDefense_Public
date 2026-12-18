@@ -92,7 +92,7 @@ namespace PokerDefense.UI
             return result;
         }
 
-        // 조합 재료 이름 (성급 있는 재료는 ★3, 조합 유닛은 괄호 안에 재료 족보)
+        // 조합 재료 이름 (랭크 있는 재료는 ★3, 조합 유닛은 괄호 안에 재료 족보)
         // 예) 하이카드 스카우트 ★3, 키커(하이카드+원페어)
         public static string MaterialOf(HandUnitTable table, UnitDefinition material)
         {

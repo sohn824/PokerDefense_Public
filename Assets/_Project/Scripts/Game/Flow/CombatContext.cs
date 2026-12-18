@@ -117,8 +117,8 @@ namespace PokerDefense.Game
         }
 
         /**
-         * 같은 유닛·같은 성급인 보드 유닛들이 이번 전투에서 넣은 피해 합 (CollectDamage가 만들고, 딜미터가 보여줌)
-         * Unit - 묶인 유닛 중 가장 앞 칸의 유닛 (이름·성급·희귀도 표시용)
+         * 같은 유닛·같은 랭크인 보드 유닛들이 이번 전투에서 넣은 피해 합 (CollectDamage가 만들고, 딜미터가 보여줌)
+         * Unit - 묶인 유닛 중 가장 앞 칸의 유닛 (이름·랭크·희귀도 표시용)
          * Amount - 실제로 깎은 HP 합 (적의 남은 HP보다 큰 피해는 남은 HP만큼만 셈)
          * Count - 묶인 유닛 수
          */
@@ -344,7 +344,7 @@ namespace PokerDefense.Game
             return result;
         }
 
-        // 지금 보드에 있는 유닛이 이번 전투에서 넣은 피해를 같은 유닛·같은 성급끼리 합쳐 큰 순서로 정렬함 (같으면 칸 번호 순)
+        // 지금 보드에 있는 유닛이 이번 전투에서 넣은 피해를 같은 유닛·같은 랭크끼리 합쳐 큰 순서로 정렬함 (같으면 칸 번호 순)
         // 전투 중 퇴장한 유닛은 빠지고, 한 발도 못 쏜 유닛은 0으로 들어감
         // 전투가 끝난 뒤 GameFlowController가 결과 화면용 기록을 만들 때 사용
         public List<UnitDamage> CollectDamage()

@@ -13,16 +13,16 @@ namespace PokerDefense.Game
         // 빈 칸에 새로 놓음
         Placed,
 
-        // 같은 종류 + 같은 성급 유닛과 합침 (슬롯끼리 머지도 이 값)
+        // 같은 종류 + 같은 랭크 유닛과 합침 (슬롯끼리 머지도 이 값)
         Merged,
 
-        // 놓거나 합칠 수 없음 (그 칸에 다른 종류·다른 성급·★3 유닛이 있음)
+        // 놓거나 합칠 수 없음 (그 칸에 다른 종류·다른 랭크·★3 유닛이 있음)
         Rejected,
 
         // 기존 유닛을 퇴장시키고 새 유닛 배치
         Replaced,
 
-        // 서로 다른 재료 두 기를 소비하고 성급 없는 조합 결과 유닛을 놓음
+        // 서로 다른 재료 두 기를 소비하고 랭크 없는 조합 결과 유닛을 놓음
         Combined,
     }
 
@@ -177,7 +177,7 @@ namespace PokerDefense.Game
             return true;
         }
 
-        // 빈 칸이면 배치(Placed), 합칠 수 있는 유닛(같은 종류·같은 성급)이 있으면 머지(Merged)
+        // 빈 칸이면 배치(Placed), 합칠 수 있는 유닛(같은 종류·같은 랭크)이 있으면 머지(Merged)
         // 그 밖의 유닛이 있으면 Rejected (보드는 그대로)
         public PlacementResult TryPlace(int index, UnitInstance unit)
         {
@@ -207,7 +207,7 @@ namespace PokerDefense.Game
         }
 
         // from 유닛을 to 유닛에 합칠 수 있는지
-        // 같은 슬롯이거나, 빈 칸이 섞였거나, 종류·성급이 다르거나 ★3이면 false
+        // 같은 슬롯이거나, 빈 칸이 섞였거나, 종류·랭크가 다르거나 ★3이면 false
         public bool CanMergeSlots(int from, int to)
         {
             if (from < 0 || from >= SlotCount)
@@ -230,7 +230,7 @@ namespace PokerDefense.Game
             return source != null && target != null && target.CanMergeWith(source);
         }
 
-        // from 유닛을 to 유닛에 합침 -> from은 빈 칸, to는 성급 + 1
+        // from 유닛을 to 유닛에 합침 -> from은 빈 칸, to는 랭크 + 1
         // 합칠 수 없으면 Rejected
         public PlacementResult TryMergeSlots(int from, int to)
         {

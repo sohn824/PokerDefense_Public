@@ -125,7 +125,7 @@ namespace PokerDefense.UI
         }
 
         // 그 족보 유닛(★1로 소환)이 지금 보드와 어떻게 이어지는지 (해당 없으면 null)
-        // 같은 유닛·같은 성급을 차례로 합쳐 오를 수 있는 성급까지 본 뒤
+        // 같은 유닛·같은 랭크를 차례로 합쳐 오를 수 있는 랭크까지 본 뒤
         // 조합 재료가 되면 짝이 보드에 준비됐는지 확인함
         public static string BoardTag(UnitDefinition unit, GridBoard board, HandUnitTable table)
         {
@@ -165,7 +165,7 @@ namespace PokerDefense.UI
 
         // 보드에서 가장 가까운 조합 목표 한 줄 (노릴 수 있는 레시피가 없으면 null)
         // 남은 횟수가 가장 적은 레시피를 고르고, 같으면 조합표에 등록된 순서를 따름
-        // 성급 없는 재료(특수·조합 유닛)가 보드에 없는 레시피는 노리지 않음
+        // 랭크 없는 재료(특수·조합 유닛)가 보드에 없는 레시피는 노리지 않음
         public static string NextGoal(GridBoard board, HandUnitTable table, HandUnitTable.Combination pinned = null)
         {
             if (board == null || table == null)
@@ -215,7 +215,7 @@ namespace PokerDefense.UI
                 : HasReady(board, recipe.first) && HasReady(board, recipe.second);
         }
 
-        // 레시피를 갖추려면 몇 번 더 소환해야 하는지 (성급 없는 재료가 보드에 없으면 -1)
+        // 레시피를 갖추려면 몇 번 더 소환해야 하는지 (랭크 없는 재료가 보드에 없으면 -1)
         static int RecipeNeed(GridBoard board, HandUnitTable.Combination recipe)
         {
             if (Copies(recipe) == 2)
@@ -235,7 +235,7 @@ namespace PokerDefense.UI
         }
 
         // 재료 copies기를 갖추려면 같은 유닛을 몇 번 더 소환해야 하는지 (★3 = ★1 네 기)
-        // 이미 갖췄거나 합치기만 남았으면 0, 성급 없는 재료가 보드에 없으면 -1
+        // 이미 갖췄거나 합치기만 남았으면 0, 랭크 없는 재료가 보드에 없으면 -1
         static int Need(GridBoard board, UnitDefinition material, int copies = 1)
         {
             if (ReadyCount(board, material) >= copies)

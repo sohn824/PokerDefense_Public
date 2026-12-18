@@ -54,12 +54,12 @@ namespace PokerDefense.Game
         // 구독 - BoardScreen, ActionBarController
         public event Action<UnitInstance> PendingChanged;
 
-        // 슬롯에 유닛이 놓이거나 성급이 오를 때 발생 (인자: 바뀐 슬롯 인덱스, 배치 결과)
+        // 슬롯에 유닛이 놓이거나 랭크가 오를 때 발생 (인자: 바뀐 슬롯 인덱스, 배치 결과)
         // 이종 조합은 목적지 인덱스와 Combined를 알림 (출발지는 이때 이미 비어 있음)
         // 구독 - BoardScreen, ActionBarController, RunJournal, RunSaver, SummonCutIn
         public event Action<int, PlacementResult> Placed;
 
-        // 유닛 수나 성급은 그대로이고 자리만 바뀌거나 유닛이 빠질 때 발생 (이동·자리 교환·퇴장)
+        // 유닛 수나 랭크는 그대로이고 자리만 바뀌거나 유닛이 빠질 때 발생 (이동·자리 교환·퇴장)
         // 구독 - BoardScreen, ActionBarController
         public event Action BoardChanged;
 
@@ -157,7 +157,7 @@ namespace PokerDefense.Game
         }
 
         // Pending을 index 슬롯에 배치하거나 머지
-        // Pending이 없거나, 그 칸에 합칠 수 없는 유닛(다른 종류·다른 성급·★3)이 있으면 실패
+        // Pending이 없거나, 그 칸에 합칠 수 없는 유닛(다른 종류·다른 랭크·★3)이 있으면 실패
         public bool TryPlace(int index)
         {
             if (Pending == null)
@@ -180,8 +180,8 @@ namespace PokerDefense.Game
             return true;
         }
 
-        // from 유닛을 to 유닛에 합침 (from은 빈 칸, to는 성급 + 1)
-        // 같은 슬롯이거나, 빈 칸이 섞였거나, 두 유닛의 종류·성급이 다르거나 ★3이면 실패
+        // from 유닛을 to 유닛에 합침 (from은 빈 칸, to는 랭크 + 1)
+        // 같은 슬롯이거나, 빈 칸이 섞였거나, 두 유닛의 종류·랭크가 다르거나 ★3이면 실패
         public bool TryMergeSlots(int from, int to)
         {
             if (board.TryMergeSlots(from, to) == PlacementResult.Rejected)
@@ -233,7 +233,7 @@ namespace PokerDefense.Game
             return ready;
         }
 
-        // 정보 카드용 성급 없음 안내와 재료로 쓰는 레시피 (현재 조합 가능 여부와는 무관함)
+        // 정보 카드용 랭크 없음 안내와 재료로 쓰는 레시피 (현재 조합 가능 여부와는 무관함)
         // 둘 다 없는 유닛이면 null
         public string CombinationHint(UnitInstance unit)
         {

@@ -10,7 +10,7 @@ namespace PokerDefense.Tests
     /**
      * CombinationTests
      *
-     * 조합표의 모든 레시피가 ★3 재료 두 기를 결과 유닛으로 합치고, 성급 없이 저장·복원되는지 검사함
+     * 조합표의 모든 레시피가 ★3 재료 두 기를 결과 유닛으로 합치고, 랭크 없이 저장·복원되는지 검사함
      */
     public class CombinationTests
     {

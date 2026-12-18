@@ -92,7 +92,7 @@ namespace PokerDefense.Game
             // 전투가 끝난 순간에 만든 값이라 이후에 바뀌지 않음
             public IReadOnlyList<CombatContext.UnresolvedCount> Unresolved { get; }
 
-            // 전투가 끝난 순간 보드에 있던 유닛이 넣은 피해 (같은 유닛·성급끼리 합침, 큰 순서, 딜미터용)
+            // 전투가 끝난 순간 보드에 있던 유닛이 넣은 피해 (같은 유닛·랭크끼리 합침, 큰 순서, 딜미터용)
             public IReadOnlyList<CombatContext.UnitDamage> Damage { get; }
         }
 

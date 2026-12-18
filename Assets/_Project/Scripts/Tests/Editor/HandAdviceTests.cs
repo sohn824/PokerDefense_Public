@@ -105,7 +105,7 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 보드의_같은_유닛과_합쳐지는_성급을_알린다()
+        public void 보드의_같은_유닛과_합쳐지는_랭크를_알린다()
         {
             UnitDefinition unit = table.Entries.First(e => e.unit.HasStars).unit;
             var board = new GridBoard();
@@ -144,7 +144,7 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 누적_딜미터는_성급을_합산하고_이어하기_후에도_피해량순으로_정렬한다()
+        public void 누적_딜미터는_랭크를_합산하고_이어하기_후에도_피해량순으로_정렬한다()
         {
             var first = new UnitInstance(table.Combinations[0].first);
             var second = new UnitInstance(table.Combinations[0].second);

@@ -56,7 +56,7 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 같은_유닛_같은_성급을_놓으면_머지되어_공격력이_오른다()
+        public void 같은_유닛_같은_랭크를_놓으면_머지되어_공격력이_오른다()
         {
             // UnitInstance는 불변이라 승급은 새 객체를 만듦
             var board = new GridBoard();
@@ -66,12 +66,12 @@ namespace PokerDefense.Tests
 
             Assert.AreEqual(PlacementResult.Merged, board.TryPlace(0, Archer()));
             Assert.AreEqual(2, board[0].Star);
-            Assert.AreEqual(20f, board[0].AttackPower, "성급 배수만큼 오른다");
-            Assert.AreEqual(1, original.Star, "원본 인스턴스의 성급이 바뀌었다");
+            Assert.AreEqual(20f, board[0].AttackPower, "랭크 배수만큼 오른다");
+            Assert.AreEqual(1, original.Star, "원본 인스턴스의 랭크가 바뀌었다");
         }
 
         [Test]
-        public void 특수_유닛은_성급_없이_고정_스탯을_쓰고_머지하지_않는다()
+        public void 특수_유닛은_랭크_없이_고정_스탯을_쓰고_머지하지_않는다()
         {
             var crown = assets.Unit(10f, id: "crown");
             var so = new UnityEditor.SerializedObject(crown);
@@ -81,7 +81,7 @@ namespace PokerDefense.Tests
             var unit = new UnitInstance(crown);
             Assert.IsFalse(unit.HasStars);
             Assert.AreEqual(UnitInstance.NoStar, unit.Star);
-            Assert.AreEqual(10f, unit.AttackPower, "성급 배수 없이 기본 스탯을 쓴다");
+            Assert.AreEqual(10f, unit.AttackPower, "랭크 배수 없이 기본 스탯을 쓴다");
             Assert.AreEqual("특수", unit.GradeLabel);
             Assert.IsFalse(unit.CanPromote);
             Assert.Throws<InvalidOperationException>(() => unit.Promoted());
@@ -92,7 +92,7 @@ namespace PokerDefense.Tests
             Assert.AreEqual(PlacementResult.Placed, board.TryPlace(1, new UnitInstance(crown)), "빈 칸에는 한 기 더 놓는다");
             Assert.IsFalse(board.CanMergeSlots(1, 0));
 
-            // 예전 저장의 성급 값(1~3)은 버리고 성급 없이 이어서 씀
+            // 예전 저장의 랭크 값(1~3)은 버리고 랭크 없이 이어서 씀
             Assert.AreEqual(UnitInstance.NoStar, UnitInstance.Restore(crown, 3).Star);
             Assert.AreEqual(UnitInstance.NoStar, UnitInstance.Restore(crown, UnitInstance.NoStar).Star);
             Assert.Throws<ArgumentOutOfRangeException>(() => UnitInstance.Restore(crown, UnitDefinition.MaxStar + 1));
@@ -158,7 +158,7 @@ namespace PokerDefense.Tests
             board.TryPlace(2, Knight());
 
             Assert.IsTrue(board.CanPlaceAt(5, Archer()), "빈 칸");
-            Assert.IsTrue(board.CanPlaceAt(0, Archer()), "같은 유닛 같은 성급");
+            Assert.IsTrue(board.CanPlaceAt(0, Archer()), "같은 유닛 같은 랭크");
             Assert.IsFalse(board.CanPlaceAt(2, Archer()), "다른 유닛");
 
             Assert.IsTrue(board.CanMergeSlots(1, 0));

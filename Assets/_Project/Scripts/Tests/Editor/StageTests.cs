@@ -312,7 +312,7 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 유닛은_저장한_성급으로_복원되어_보드에서도_그대로다()
+        public void 유닛은_저장한_랭크로_복원되어_보드에서도_그대로다()
         {
             var cannon = MakeUnit("cannon", 100f, 0.5f);
 

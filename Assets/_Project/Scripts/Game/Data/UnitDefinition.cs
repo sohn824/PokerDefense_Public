@@ -72,22 +72,22 @@ namespace PokerDefense.Game
      * UnitDefinition
      *
      * 유닛 종류 하나의 데이터를 담는 ScriptableObject (에셋 파일 하나 = 유닛 종류 하나)
-     * 담는 값 - 기본 스탯, 성급 배수, 조합 전용·특수 여부, 공격 패턴, 아트, 연출
+     * 담는 값 - 기본 스탯, 랭크 배수, 조합 전용·특수 여부, 공격 패턴, 아트, 연출
      * HandUnitTable에서 족보 14종의 유닛과 별도 조합 결과 유닛을 연결함
-     * 보드 위 유닛 1기는 UnitInstance가 이 에셋과 성급을 묶어 표현
+     * 보드 위 유닛 1기는 UnitInstance가 이 에셋과 랭크를 묶어 표현
      */
     [CreateAssetMenu(menuName = "PokerDefense/Unit Definition", fileName = "Unit_")]
     public sealed class UnitDefinition : ScriptableObject
     {
-        // 최대 성급 (★3)
+        // 최대 랭크 (★3)
         public const int MaxStar = 3;
 
         // 고유 id
         [SerializeField] string id;
         [SerializeField] string displayName;
-        // 성급·머지·승급 없이 기본 스탯을 그대로 쓰는 조합 결과 유닛인지
+        // 랭크·머지·승급 없이 기본 스탯을 그대로 쓰는 조합 결과 유닛인지
         [SerializeField] bool combinationOnly;
-        // 성급·머지·승급 없이 기본 스탯을 그대로 쓰는 특수 족보 유닛인지 (풀하우스·포카드·마운틴·백스트레이트 계열·로열)
+        // 랭크·머지·승급 없이 기본 스탯을 그대로 쓰는 특수 족보 유닛인지 (풀하우스·포카드·마운틴·백스트레이트 계열·로열)
         [SerializeField] bool special;
         // 화면에 보여주는 희귀도 (UnitRarity 참고)
         [SerializeField] UnitRarity rarity;
@@ -176,7 +176,7 @@ namespace PokerDefense.Game
         public bool Special => special;
         public UnitRarity Rarity => rarity;
 
-        // 성급(★1~★3)과 성급 배수를 쓰는 유닛인지 (조합 전용·특수는 false)
+        // 랭크(★1~★3)와 랭크 배수를 쓰는 유닛인지 (조합 전용·특수는 false)
         public bool HasStars => combinationOnly == false && special == false;
         public string DisplayName => Loc.Or($"unit.{id}.name", displayName);
         public float AttackPower => attackPower;
@@ -253,7 +253,7 @@ namespace PokerDefense.Game
             }
         }
 
-        // star 성급에 곱할 스탯 배수 (starMultipliers에서 읽음)
+        // star 랭크에 곱할 스탯 배수 (starMultipliers에서 읽음)
         // star가 1~3 밖이거나 배열에 그 칸이 없으면 1을 돌려줌
         public float MultiplierFor(int star)
         {

@@ -431,7 +431,7 @@ namespace PokerDefense.UI
             return $"<color={(ready ? ReadyColor : "#9AA0B0")}>{HandCategoryNames.MaterialOf(units, material)}</color>";
         }
 
-        // 보드에 재료로 쓸 수 있는 material 수 (성급 있으면 ★3)
+        // 보드에 재료로 쓸 수 있는 material 수 (랭크 있으면 ★3)
         int ReadyOnBoard(UnitDefinition material)
         {
             if (placement == null)
