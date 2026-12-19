@@ -14,7 +14,7 @@ namespace PokerDefense.UI
      * 메뉴 화면 - 일시정지, 오디오 옵션, 도움말, 타이틀로 갈 때의 선택(저장하고 나가기·포기), 새 게임 확인
      * 타이틀 - 이어하기 저장이 없으면 이어하기 버튼을 비활성화하고, 저장이 있으면 새 게임은 저장이 사라진다고 확인받은 뒤 시작함
      * 타이틀 - 이어하기 아래에 튜토리얼 버튼을 코드로 만듦 (옵션 버튼을 복제하고 아래 버튼들을 한 칸씩 내린 뒤 판을 반 칸 키움)
-     * 옵션 판을 한 줄 키워 언어·음성 버튼을 코드로 만듦 (누르면 아래로 목록을 펼침, 언어는 고르면 씬을 다시 불러오고 음성은 바로 바뀜)
+     * 옵션 판을 한 줄 키워 언어·음성 버튼을 코드로 만듦 (누르면 아래로 목록을 펼침, 언어는 고르면 확인 창을 띄운 뒤 씬을 다시 불러오고 음성은 바로 바뀜)
      * 게임 씬은 지금 판을 저장하고 이어하기로 다시 엶 (전투 중·튜토리얼에서는 막음)
      */
     public sealed class MenuScreen : MonoBehaviour
@@ -200,12 +200,14 @@ namespace PokerDefense.UI
         OptionDropdown languageList;
         OptionDropdown voiceList;
         Vector2 backPosition;
+        GameObject languagePage;
+        Loc.Language pendingLanguage;
 
         // 언어·음성 줄을 넣으려고 옵션 판과 돌아가기 버튼을 늘리고 내리는 높이
         const float LocaleRowHeight = 140f;
 
         // 옵션 판을 한 줄 키워 기본값 복원 자리에 언어·음성 버튼을 반씩 놓고, 기본값 복원은 새 아래 줄로 내림
-        // 언어는 고르면 씬을 다시 불러오고, 음성은 바로 바뀜
+        // 언어는 고르면 확인 창을 띄운 뒤 씬을 다시 불러오고, 음성은 바로 바뀜
         void BuildLocaleOptions()
         {
             var page = (RectTransform)optionsPage.transform;
@@ -221,10 +223,58 @@ namespace PokerDefense.UI
             ((RectTransform)resetButton.transform).anchoredPosition -= new Vector2(0f, LocaleRowHeight);
 
             languageList = new OptionDropdown("LanguageList", overlay.transform, languageButton, resetButton,
-                index => ChangeLanguage(LanguagePreferences.Available[index]), RefreshLocaleButtons);
+                index => RequestLanguage(LanguagePreferences.Available[index]), RefreshLocaleButtons);
             voiceList = new OptionDropdown("VoiceList", overlay.transform, voiceButton, resetButton, PickVoice, RefreshLocaleButtons);
             languageButton.onClick.AddListener(ToggleLanguageList);
             voiceButton.onClick.AddListener(ToggleVoiceList);
+            BuildLanguagePage();
+        }
+
+        // 타이틀로 갈 때의 확인 창을 복제해 언어 변경 확인 창을 만듦
+        // 버튼은 돌아가기만 남기고, 그것을 복제해 바꾸기 버튼을 위에 놓음
+        void BuildLanguagePage()
+        {
+            languagePage = Instantiate(abandonPage, abandonPage.transform.parent);
+            languagePage.name = "LanguageConfirm";
+            languagePage.SetActive(false);
+            Transform page = languagePage.transform;
+            // 버튼이 셋에서 둘로 줄어 남는 아래 여백만큼 판을 줄임 (내용은 가운데 기준이라 위아래 여백이 같아짐)
+            ((RectTransform)page).sizeDelta = new Vector2(((RectTransform)page).sizeDelta.x, 860f);
+            page.Find("Title").GetComponent<TMP_Text>().text = Loc.T("menu.language_confirm_title");
+            page.Find("Body").GetComponent<TMP_Text>().text =
+                Loc.T(titleScene ? "menu.language_confirm_body_title" : "menu.language_confirm_body_game");
+
+            Button cancel = page.Find("Cancel").GetComponent<Button>();
+            foreach (Button button in languagePage.GetComponentsInChildren<Button>(true))
+            {
+                if (button != cancel)
+                {
+                    Destroy(button.gameObject);
+                }
+            }
+            Button confirm = Instantiate(cancel, page);
+            confirm.name = "LanguageConfirmButton";
+
+            // 복제하면 씬에 저장된 클릭 연결까지 따라오므로 새로 만듦
+            confirm.onClick = new Button.ButtonClickedEvent();
+            confirm.onClick.AddListener(() => ChangeLanguage(pendingLanguage));
+            confirm.GetComponentInChildren<TMP_Text>().text = Loc.T("menu.language_confirm");
+            ((RectTransform)confirm.transform).anchoredPosition = new Vector2(0f, -110f);
+            cancel.onClick = new Button.ButtonClickedEvent();
+            cancel.onClick.AddListener(OpenOptions);
+            cancel.GetComponentInChildren<TMP_Text>().text = Loc.T("scene.back");
+            ((RectTransform)cancel.transform).anchoredPosition = new Vector2(0f, -260f);
+        }
+
+        // 지금 언어를 고르면 그대로 두고, 다른 언어면 다시 불러온다는 확인 창을 띄움
+        void RequestLanguage(Loc.Language language)
+        {
+            if (language == Loc.Current)
+            {
+                return;
+            }
+            pendingLanguage = language;
+            Show(languagePage);
         }
 
         // 기본값 복원 버튼을 복제해 같은 줄의 왼쪽(side -1)이나 오른쪽(side 1) 반에 놓음
@@ -442,6 +492,7 @@ namespace PokerDefense.UI
             optionsPage.SetActive(page == optionsPage);
             helpPage.SetActive(page == helpPage);
             abandonPage.SetActive(page == abandonPage);
+            languagePage.SetActive(page == languagePage);
             if (newGamePage != null)
             {
                 newGamePage.SetActive(page == newGamePage);
@@ -456,11 +507,15 @@ namespace PokerDefense.UI
             }
         }
 
-        // 옵션·도움말이면 일시정지 페이지로, 타이틀이거나 일시정지 페이지면 닫음
+        // 언어 변경 확인이면 옵션 판으로, 옵션·도움말이면 일시정지 페이지로, 타이틀이거나 일시정지 페이지면 닫음
         void Back()
         {
             AudioPreferences.Save();
-            if (titleScene || pausePage.activeSelf)
+            if (languagePage.activeSelf)
+            {
+                OpenOptions();
+            }
+            else if (titleScene || pausePage.activeSelf)
             {
                 Close();
             }
@@ -495,7 +550,7 @@ namespace PokerDefense.UI
         }
 
         // 타이틀은 타이틀을 다시 불러오고, 게임 씬은 저장 뒤 이어하기로 다시 엶
-        // 저장하지 못하면 언어를 되돌림
+        // 저장하지 못하면 언어를 되돌리고 옵션 판으로 돌아감
         void ChangeLanguage(Loc.Language language)
         {
             if (language == Loc.Current)
@@ -512,7 +567,7 @@ namespace PokerDefense.UI
             if (saver == null || saver.SaveAndReload() == false)
             {
                 LanguagePreferences.Set(previous);
-                RefreshLocaleButtons();
+                OpenOptions();
             }
         }
 
