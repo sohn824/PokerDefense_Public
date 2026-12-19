@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using PokerDefense.Game;
 using PokerDefense.Poker;
 using TMPro;
@@ -159,7 +160,9 @@ namespace PokerDefense.UI
             textRT.offsetMax = Vector2.zero;
 
             badgeText = text.AddComponent<TextMeshProUGUI>();
-            badgeText.font = rankLabel.font;
+            // 배지는 문구라 숫자 전용 글꼴이 아닌 그 폴백(Heading)으로 씀
+            List<TMP_FontAsset> fallback = rankLabel.font.fallbackFontAssetTable;
+            badgeText.font = fallback != null && fallback.Count > 0 ? fallback[0] : rankLabel.font;
             badgeText.fontSize = UiStyle.CaptionSize;
             badgeText.alignment = TextAlignmentOptions.Center;
             badgeText.color = UiStyle.TitleGold;

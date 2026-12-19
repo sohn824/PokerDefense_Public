@@ -20,6 +20,7 @@ namespace PokerDefense.Editor
      *
      * 게임에 나오는 글자를 모아 Body·Heading 폰트 에셋에 미리 굽는 클래스
      * Body는 거의 모든 글(Pretendard), Heading은 타이틀·창 제목·족보 이름 같은 제목 글(Pretendard ExtraBold)
+     * Card는 카드 숫자(2~10·J·Q·K·A)만 담은 Montserrat SemiBold, 다른 글자는 Heading으로 넘김
      * 구운 에셋은 정적이라 실행 중에 아틀라스가 늘거나 파일이 바뀌지 않음
      * 목록에 없는 글자는 동적 폴백 에셋(... SDF Dynamic)이 그때그때 채움
      * 일본어는 문자열 표의 ja 칸 글자를 JP 정적 에셋(Noto Sans JP)에 따로 굽고 동적 폴백보다 앞에 붙임
@@ -41,6 +42,11 @@ namespace PokerDefense.Editor
             ("Body", "Pretendard-Medium.otf", "NotoSansJP-Medium.otf"),
             ("Heading", "Pretendard-ExtraBold.otf", "NotoSansJP-Bold.otf"),
         };
+
+        // 카드 숫자 글꼴 - 원본 파일, 굽는 글자, 아틀라스 크기 (14자라 작은 한 장이면 충분함)
+        const string CardSource = "Montserrat-SemiBold.ttf";
+        const string CardCharacters = "0123456789AJQK";
+        const int CardAtlasSize = 512;
 
         // 화면 문구 표 (ko·en 칸은 Body·Heading, ja 칸은 JP 에셋에 구움)
         const string StringTable = "Assets/_Project/Resources/" + Loc.TablePath + ".csv";
@@ -86,13 +92,22 @@ namespace PokerDefense.Editor
                     report.Append($", missing in font file: {missing}");
                 }
             }
+            TMP_FontAsset card = BakeCard(AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(StaticPath("Heading")), out string cardMissing);
+            report.Append($"\n{card.name}: {CardCharacters.Length} characters");
+            if (cardMissing.Length > 0)
+            {
+                report.Append($", missing in font file: {cardMissing}");
+            }
             AssetDatabase.SaveAssets();
             Debug.Log(report.ToString());
         }
 
         // 제목 글꼴을 쓰는 글 - 큰 글(44 이상) 중 이 이름인 것
-        // 창 제목, 족보 이름, 결과 제목, 소환 이름판, 카드 숫자
-        static readonly string[] HeadingNames = { "Title", "TitleLabel", "CategoryLabel", "Name", "Rank" };
+        // 창 제목, 족보 이름, 결과 제목, 소환 이름판, 카드 숫자(카드 숫자만 Card 에셋)
+        static readonly string[] HeadingNames = { "Title", "TitleLabel", "CategoryLabel", "Name", CardRankName };
+
+        // 카드 숫자 글 이름 - 이 글만 Heading 대신 Card 에셋을 씀
+        const string CardRankName = "Rank";
         const float HeadingMinSize = 44f;
         static readonly string[] HeadingScenes = { "Title", "Game" };
 
@@ -108,6 +123,7 @@ namespace PokerDefense.Editor
 
             EditorSceneManager.SaveOpenScenes();
             TMP_FontAsset heading = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(StaticPath("Heading"));
+            TMP_FontAsset card = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(StaticPath("Card"));
             var report = new StringBuilder("Heading font");
             foreach (string name in HeadingScenes)
             {
@@ -117,13 +133,14 @@ namespace PokerDefense.Editor
                 {
                     foreach (TextMeshProUGUI text in root.GetComponentsInChildren<TextMeshProUGUI>(true))
                     {
-                        // 이미 Heading이면 타이틀 전용 머티리얼이 있을 수 있어 건드리지 않음
-                        if (text.font == heading || text.fontSize < HeadingMinSize || Array.IndexOf(HeadingNames, text.name) < 0)
+                        // 이미 맞는 글꼴이면 타이틀 전용 머티리얼이 있을 수 있어 건드리지 않음
+                        TMP_FontAsset target = text.name == CardRankName ? card : heading;
+                        if (text.font == target || text.fontSize < HeadingMinSize || Array.IndexOf(HeadingNames, text.name) < 0)
                         {
                             continue;
                         }
-                        text.font = heading;
-                        text.fontSharedMaterial = heading.material;
+                        text.font = target;
+                        text.fontSharedMaterial = target.material;
                         EditorUtility.SetDirty(text);
                         count++;
                     }
@@ -303,6 +320,40 @@ namespace PokerDefense.Editor
             font.material.SetFloat(ShaderUtilities.ID_TextureWidth, AtlasSize);
             font.material.SetFloat(ShaderUtilities.ID_TextureHeight, AtlasSize);
             font.material.SetFloat(ShaderUtilities.ID_GradientScale, Padding + 1);
+            RemoveUnusedTextures(font);
+
+            EditorUtility.SetDirty(font);
+            EditorUtility.SetDirty(font.material);
+            foreach (Texture2D texture in font.atlasTextures)
+            {
+                EditorUtility.SetDirty(texture);
+            }
+            return font;
+        }
+
+        // 카드 숫자 에셋을 굽고 (처음이면 만듦) 나머지 글자는 Heading으로 넘김
+        static TMP_FontAsset BakeCard(TMP_FontAsset heading, out string missing)
+        {
+            Font source = LoadSource(CardSource);
+            string path = StaticPath("Card");
+            TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+            if (font == null)
+            {
+                font = TMP_FontAsset.CreateFontAsset(source, SamplingSize, Padding, GlyphRenderMode.SDFAA, CardAtlasSize, CardAtlasSize);
+                font.name = "Card SDF";
+                AssetDatabase.CreateAsset(font, path);
+                font.atlasTextures[0].name = "Card SDF Atlas";
+                font.material.name = "Card SDF Material";
+                AssetDatabase.AddObjectToAsset(font.atlasTextures[0], font);
+                AssetDatabase.AddObjectToAsset(font.material, font);
+            }
+
+            font.atlasPopulationMode = AtlasPopulationMode.Dynamic;
+            UseSource(font, source);
+            font.ClearFontAssetData();
+            font.TryAddCharacters(CardCharacters, out missing);
+            font.atlasPopulationMode = AtlasPopulationMode.Static;
+            font.fallbackFontAssetTable = new List<TMP_FontAsset> { heading };
             RemoveUnusedTextures(font);
 
             EditorUtility.SetDirty(font);

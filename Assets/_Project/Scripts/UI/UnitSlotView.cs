@@ -177,14 +177,7 @@ namespace PokerDefense.UI
 
         void Awake()
         {
-            placeFrame = highlight.sprite;
-            if (selectedFrame == null)
-            {
-                selectedFrame = Resources.Load<Sprite>("Ivory/Selected");
-                mergeFrame = Resources.Load<Sprite>("Ivory/Merge");
-                combineFrame = Resources.Load<Sprite>("Ivory/Combine");
-                goalFrame = Resources.Load<Sprite>("Ivory/Goal");
-            }
+            LoadFrames();
             artBlock = new MaterialPropertyBlock();
 
             starLabel.outlineColor = new Color32(0, 0, 0, 255);
@@ -825,9 +818,28 @@ namespace PokerDefense.UI
             return scale;
         }
 
+        // 테두리 이미지를 한 번만 읽어 둠
+        // BoardScreen이 이 칸의 Awake보다 먼저 SetHighlight를 부를 수 있어 양쪽에서 부름
+        // (늦게 읽으면 빈 테두리가 배치 안내 테두리로 굳어 일부 칸만 강조가 사라졌음)
+        void LoadFrames()
+        {
+            if (placeFrame == null)
+            {
+                placeFrame = highlight.sprite;
+            }
+            if (selectedFrame == null)
+            {
+                selectedFrame = Resources.Load<Sprite>("Ivory/Selected");
+                mergeFrame = Resources.Load<Sprite>("Ivory/Merge");
+                combineFrame = Resources.Load<Sprite>("Ivory/Combine");
+                goalFrame = Resources.Load<Sprite>("Ivory/Goal");
+            }
+        }
+
         // 칸 상태에 맞는 테두리 이미지를 골라 켬 (깜빡임을 받은 칸은 Update에서 깜빡임)
         public void SetHighlight(bool on, bool selected, Pulse kind = Pulse.None)
         {
+            LoadFrames();
             highlight.enabled = on || goalMaterial;
             pulse = on && selected == false ? kind : Pulse.None;
             // 고른 칸 > 합치기 > 조합 > 목표 재료 > 배치 안내 순으로 테두리를 고름
