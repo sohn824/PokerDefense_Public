@@ -78,7 +78,7 @@ namespace PokerDefense.UI
         // 조커는 숫자·무늬 대신 카드 중앙에 전용 문양을 표시함
         Image jokerIcon;
 
-        Image badgeBg;
+        ArenaPanelGraphic badgeBg;
         TMP_Text badgeText;
 
         // 카드 전체를 덮는 Burn 덮개 (처음 쓸 때 만듦)
@@ -102,13 +102,14 @@ namespace PokerDefense.UI
                 group = gameObject.AddComponent<CanvasGroup>();
             }
 
+            selectionFrame.color = new Color(1f, .86f, .55f, .72f);
             BuildBadge();
         }
 
         // 카드 아래쪽에 상태 문구를 띄우는 작은 배지를 코드로 붙임
         void BuildBadge()
         {
-            GameObject bg = new GameObject("Badge", typeof(RectTransform));
+            GameObject bg = new GameObject("Badge", typeof(RectTransform), typeof(CanvasRenderer));
             RectTransform bgRT = (RectTransform)bg.transform;
             bgRT.SetParent(transform, false);
             bgRT.anchorMin = new Vector2(0f, 0f);
@@ -117,9 +118,9 @@ namespace PokerDefense.UI
             bgRT.anchoredPosition = new Vector2(0f, UiStyle.Unit);
             bgRT.sizeDelta = new Vector2(-12f, 44f);
 
-            badgeBg = bg.AddComponent<Image>();
-            badgeBg.color = UiStyle.Plate;
-            badgeBg.raycastTarget = false;
+            badgeBg = bg.AddComponent<ArenaPanelGraphic>();
+            badgeBg.SetFinish(ArenaPanelGraphic.Finish.Badge);
+            badgeBg.Configure(new Color32(43, 14, 25, 255), UiStyle.TitleGold, false);
 
             GameObject text = new GameObject("Text", typeof(RectTransform));
             RectTransform textRT = (RectTransform)text.transform;
@@ -133,7 +134,7 @@ namespace PokerDefense.UI
             badgeText.font = rankLabel.font;
             badgeText.fontSize = UiStyle.CaptionSize;
             badgeText.alignment = TextAlignmentOptions.Center;
-            badgeText.color = UiStyle.TextPrimary;
+            badgeText.color = UiStyle.TitleGold;
             badgeText.raycastTarget = false;
 
             bg.SetActive(false);

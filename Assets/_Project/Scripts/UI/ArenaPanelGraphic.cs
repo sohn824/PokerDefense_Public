@@ -11,6 +11,16 @@ namespace PokerDefense.UI
     [AddComponentMenu("UI/Arena Panel Graphic")]
     public sealed class ArenaPanelGraphic : MaskableGraphic
     {
+        public enum Finish { Default, Hand, Banner, Odds, Footer, Action, Badge }
+        [SerializeField] Finish finish;
+
+        public void SetFinish(Finish value)
+        {
+            finish = value;
+            SetVerticesDirty();
+        }
+
+        public bool IsTableButton => finish == Finish.Action;
         [SerializeField] Color rim = new Color(0.30f, 0.22f, 0.12f, 1f);
         [SerializeField] float corner = 12f;
         [SerializeField] float border = 2f;
@@ -36,6 +46,12 @@ namespace PokerDefense.UI
                 return;
             }
 
+            if (finish != Finish.Default)
+            {
+                DrawTablePanel(vh, r);
+                return;
+            }
+
             // 바깥 팔각형 만들기
             Polygon(vh, r, corner, rim, rim * new Color(0.48f, 0.48f, 0.48f, 1f));
 
@@ -57,6 +73,66 @@ namespace PokerDefense.UI
             float span = Mathf.Min(42f, r.width * 0.08f);
             Quad(vh, new Rect(r.xMin + 22f, r.yMax - 3f, span, 2f), rim);
             Quad(vh, new Rect(r.xMax - 22f - span, r.yMax - 3f, span, 2f), rim);
+        }
+
+        void DrawTablePanel(VertexHelper vh, Rect r)
+        {
+            Color gold = new Color32(224, 177, 95, 255);
+            Color bronze = new Color32(110, 67, 32, 255);
+            if (finish == Finish.Hand)
+            {
+                // 중앙은 비워서 테이블의 펠트가 그대로 보이게 한다.
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float x = r.center.x + side * (r.width * .5f - 47f);
+                    float y = r.center.y;
+                    Quad(vh, new Rect(x - 1, y - 82, 2, 58), bronze);
+                    Quad(vh, new Rect(x - 1, y + 24, 2, 58), bronze);
+                    Diamond(vh, x, y, 10, gold);
+                    Diamond(vh, x, y, 5, bronze);
+                }
+                return;
+            }
+            if (finish == Finish.Footer)
+            {
+                Color shade = new Color32(9, 5, 6, 145);
+                Polygon(vh, r, 0, Color.clear, shade);
+                return;
+            }
+            if (finish == Finish.Badge)
+            {
+                Polygon(vh, r, 8, rim, bronze);
+                Polygon(vh, Inset(r, 2), 6, color, color);
+                return;
+            }
+
+            bool action = finish == Finish.Action;
+            bool banner = finish == Finish.Banner;
+            Color edge = action ? rim : banner ? gold : new Color32(166, 134, 79, 255);
+            Color fill = action ? color : banner ? new Color32(58, 17, 30, 255) : new Color32(9, 42, 38, 255);
+            float cut = action ? 22 : 16;
+            float lip = action ? 5 : 3;
+            Polygon(vh, r, cut, edge, edge * new Color(.48f, .42f, .38f));
+            Polygon(vh, Inset(r, lip), cut - lip, fill * new Color(1.25f, 1.25f, 1.25f), fill * new Color(.58f, .58f, .62f));
+            Color line = edge * new Color(.85f, .85f, .85f, .55f);
+            Quad(vh, new Rect(r.xMin + 28, r.yMax - 11, r.width - 56, 2), line);
+            Quad(vh, new Rect(r.xMin + 28, r.yMin + 9, r.width - 56, 2), line);
+            if (banner || (action && r.width > 300))
+            {
+                Diamond(vh, r.xMin + 28, r.center.y, 7, edge);
+                Diamond(vh, r.xMax - 28, r.center.y, 7, edge);
+            }
+        }
+
+        static void Diamond(VertexHelper vh, float x, float y, float radius, Color tint)
+        {
+            int n = vh.currentVertCount;
+            Add(vh, new Vector2(x - radius, y), tint);
+            Add(vh, new Vector2(x, y + radius * 1.4f), tint);
+            Add(vh, new Vector2(x + radius, y), tint);
+            Add(vh, new Vector2(x, y - radius * 1.4f), tint);
+            vh.AddTriangle(n, n + 1, n + 2);
+            vh.AddTriangle(n, n + 2, n + 3);
         }
 
         // 사각형 r을 n만큼 안쪽으로 줄인 사각형 반환

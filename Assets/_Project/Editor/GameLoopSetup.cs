@@ -148,7 +148,9 @@ namespace PokerDefense.Editor
             RectTransform goalPanel = Rect("ExchangeOdds", roundScreen.transform, new Vector2(0f, 340f), new Vector2(1000f, 104f));
             goalPanel.anchorMin = goalPanel.anchorMax = new Vector2(.5f, 0f);
             goalPanel.gameObject.AddComponent<CanvasRenderer>();
-            goalPanel.gameObject.AddComponent<ArenaPanelGraphic>().Configure(UiStyle.PanelBg, UiStyle.BorderMuted, false);
+            var oddsPlate = goalPanel.gameObject.AddComponent<ArenaPanelGraphic>();
+            oddsPlate.Configure(UiStyle.PanelBg, UiStyle.BorderMuted, false);
+            oddsPlate.SetFinish(ArenaPanelGraphic.Finish.Odds);
             TMP_Text goals = Label("Goals", goalPanel, "", Vector2.zero, new Vector2(970f, 100f), 30f);
             Set(roundScreen, "goalPanel", goalPanel.gameObject);
             Set(roundScreen, "goalLabel", goals);

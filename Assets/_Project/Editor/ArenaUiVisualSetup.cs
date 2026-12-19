@@ -63,12 +63,23 @@ namespace PokerDefense.Editor
             foreach (string name in panels)
             {
                 RectTransform rt = rects.Single(r => r.name == name);
-                Skin(rt, UiStyle.Plate, name == "ThreatBar" ? UiStyle.BorderMuted : UiStyle.Border, true);
+                var surface = Skin(rt, UiStyle.Plate, name == "ThreatBar" ? UiStyle.BorderMuted : UiStyle.Border, true);
+                surface.SetFinish(name switch
+                {
+                    "HandPlate" => ArenaPanelGraphic.Finish.Hand,
+                    "DetailPlate" => ArenaPanelGraphic.Finish.Banner,
+                    "BottomBarPlate" => ArenaPanelGraphic.Finish.Footer,
+                    _ => ArenaPanelGraphic.Finish.Default
+                });
             }
 
             foreach (ButtonSkin skin in rects.Select(r => r.GetComponent<ButtonSkin>()).Where(s => s != null))
             {
                 ArenaPanelGraphic plate = Skin((RectTransform)skin.transform, UiStyle.ButtonSecondary, UiStyle.Border, false);
+                if (skin.transform.parent.name == "BottomActionArea")
+                {
+                    plate.SetFinish(ArenaPanelGraphic.Finish.Action);
+                }
                 skin.SetPlate(plate);
                 Button button = skin.GetComponent<Button>();
 
@@ -112,7 +123,7 @@ namespace PokerDefense.Editor
                 if (name == "CategoryLabel")
                 {
                     text.fontSize = 56f;
-                    text.color = UiStyle.TextPrimary;
+                    text.color = UiStyle.TitleGold;
                 }
 
                 if (name == "StatusLabel" || name == "PendingLabel" || name == "CombatLabel")

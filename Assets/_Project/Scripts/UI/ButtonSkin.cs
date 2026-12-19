@@ -102,6 +102,13 @@ namespace PokerDefense.UI
             }
 
             Color fill = lastOn ? RoleColor() : UiStyle.ButtonDisabled;
+            bool tableButton = plate != null && plate.IsTableButton;
+            if (tableButton)
+            {
+                fill = !lastOn ? new Color32(41, 36, 41, 255)
+                    : role == Role.Primary ? new Color32(13, 102, 75, 255)
+                    : new Color32(119, 32, 53, 255);
+            }
 
             // 누르는 동안 살짝 밝게
             if (pressed && lastOn)
@@ -115,6 +122,10 @@ namespace PokerDefense.UI
                 Color edge = lastOn == false
                     ? UiStyle.BorderMuted
                     : role == Role.Primary ? UiStyle.BorderPrimary : UiStyle.Border;
+                if (tableButton)
+                {
+                    edge = lastOn ? new Color32(245, 200, 120, 255) : new Color32(122, 101, 77, 255);
+                }
                 plate.Configure(fill, edge, false);
             }
             else
