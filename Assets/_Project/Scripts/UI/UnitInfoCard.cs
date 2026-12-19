@@ -25,8 +25,10 @@ namespace PokerDefense.UI
         float baseHeight = -1f;
         float bodyTop;
 
+        // 족보 설명과 같이 쓰는 뒤판 (카드가 켜져 있는 동안만 유닛 정보판 모양)
         ArenaPanelGraphic detailPlate;
 
+        // 초상화 칸의 바탕은 끄고 뒤판의 구분선 왼쪽에 초상화만 보이게 함
         void Awake()
         {
             portrait.transform.parent.GetComponent<Image>().enabled = false;
@@ -34,6 +36,7 @@ namespace PokerDefense.UI
             detailPlate = transform.parent.Find("DetailPlate").GetComponentInChildren<ArenaPanelGraphic>(true);
         }
 
+        // 켜지면 뒤판을 유닛 정보판으로, 꺼지면 원래 족보 설명 판(Banner)으로 되돌림
         void OnEnable()
         {
             detailPlate.SetFinish(ArenaPanelGraphic.Finish.UnitInfo);
@@ -90,6 +93,7 @@ namespace PokerDefense.UI
             // 이름 ★ 뒤에 공격 방식을 작게 붙임 (특수 수치가 있는 방식은 수치까지)
             string kind = PatternText(definition) + (definition.TargetHighestHp ? Loc.T("info.highest_hp") : "");
             // 이름은 희귀도 색으로 칠하고 공격 방식 앞에 희귀도를 붙임
+            // 공격 방식은 이름보다 옅은 청회색으로 둠
             string rarity = UnitRarityNames.HexOf(definition.Rarity);
             nameLabel.text = $"{prefix}<b><color={rarity}>{displayName}</color></b> <color=#FFD76B>{unit.GradeLabel}</color>  <size=70%>{UnitRarityNames.Tag(definition.Rarity)} <color=#B3C3C0>· {kind}</color></size>";
 

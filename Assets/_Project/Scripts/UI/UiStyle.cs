@@ -42,6 +42,13 @@ namespace PokerDefense.UI
         public static readonly Color TitleLogo    = new Color32(255, 221, 152, 255);
         public static readonly Color TitleTagline = new Color32(255, 239, 204, 255);
 
+        // 타이틀 그늘 - 제목 아래는 진하게, 바닥 쪽은 옅은 청록으로 풀림
+        public static readonly Color TitleShade     = new Color32(10, 6, 13, 226);
+        public static readonly Color TitleShadeBase = new Color32(2, 16, 16, 70);
+
+        // 옵션 슬라이더 - 채워진 부분
+        public static readonly Color SliderFill = new Color32(42, 177, 132, 255);
+
         // 테이블 장식 - 장식선·마름모의 금색과 청동색
         public static readonly Color TableGold   = new Color32(224, 177, 95, 255);
         public static readonly Color TableBronze = new Color32(110, 67, 32, 255);

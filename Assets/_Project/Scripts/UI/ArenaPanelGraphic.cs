@@ -18,7 +18,12 @@ namespace PokerDefense.UI
         // Hand - 손패 판 양옆 장식만 / Banner - 이번 적 바·족보 설명 판 / Odds - 교체 확률판 / Footer - 아래 행동 영역 그늘
         // Action - 아래 행동 버튼 / Badge - 카드 상태 배지 / Hud - 상단 바
         // Navigation - 상단 메뉴·족보·조합·딜미터 버튼 / Speed - 배속 버튼
+        // Summon - 소환 이름판 / Mythic - 빛이 지나가는 신화 소환 이름판
+        // Window - 메뉴 창 / Tab - 탭·보조 버튼 / UnitInfo - 유닛 정보판 / TitleShade - 타이틀 버튼 뒤 그늘
         public enum Finish { Default, Hand, Banner, Odds, Footer, Action, Badge, Hud, Navigation, Speed, Summon, Mythic, Window, Tab, UnitInfo, TitleShade }
+
+        // 타이틀 그늘 윗선 - 타이틀 기준선에서 위로 떨어진 거리
+        const float TitleShadeTop = 272f;
 
         float sheen;
 
@@ -73,10 +78,11 @@ namespace PokerDefense.UI
 
             if (finish == Finish.TitleShade)
             {
-                float y = r.yMin + r.height * .18f + 272;
-                Color shade = new Color32(10, 6, 13, 226);
-                Polygon(vh, Rect.MinMaxRect(r.xMin, y, r.xMax, y + 95), 0, Color.clear, shade);
-                Polygon(vh, Rect.MinMaxRect(r.xMin, r.yMin, r.xMax, y), 0, shade, new Color32(2, 16, 16, 70));
+                // 그늘 윗선은 타이틀 기준선에서 제목(기준선 위 249)보다 조금 위
+                // 그 위 95는 위로 갈수록 투명해지고, 아래는 바닥 쪽으로 옅어짐
+                float y = r.yMin + r.height * MenuScreen.TitleAnchorY + TitleShadeTop;
+                Polygon(vh, Rect.MinMaxRect(r.xMin, y, r.xMax, y + 95), 0, Color.clear, UiStyle.TitleShade);
+                Polygon(vh, Rect.MinMaxRect(r.xMin, r.yMin, r.xMax, y), 0, UiStyle.TitleShade, UiStyle.TitleShadeBase);
                 return;
             }
             if (finish == Finish.Window)
@@ -88,6 +94,7 @@ namespace PokerDefense.UI
             {
                 Polygon(vh, r, 18, UiStyle.TableGold, UiStyle.TableBronze);
                 Polygon(vh, Inset(r, 3), 16, UiStyle.RowEven, new Color32(5, 16, 20, 255));
+                // 왼쪽 초상화 칸과 본문 사이 구분선
                 float x = r.xMin + 153;
                 Quad(vh, new Rect(x - 1, r.yMin + 8, 2, r.height - 16), UiStyle.TableBronze);
                 Diamond(vh, x, r.center.y, 6, UiStyle.TitleGold);
@@ -134,7 +141,7 @@ namespace PokerDefense.UI
         }
 
         // Default가 아닌 마감을 그림
-        // 제목 띠는 위쪽에 고정하고 목록 길이에 따라 본문만 늘린다.
+        // 제목 띠는 위쪽에 고정하고 목록 길이에 따라 본문만 늘림
         static void DrawWindow(VertexHelper vh, Rect r)
         {
             Polygon(vh, r, 38, UiStyle.TableButtonEdge, UiStyle.TableBronze);
@@ -216,7 +223,7 @@ namespace PokerDefense.UI
             Quad(vh, new Rect(x - 1, r.yMin + 26, 2, r.height - 52), line);
         }
 
-        // 소환 이름판의 금속 테두리와 양쪽 장식에 등급색을 반영한다.
+        // 소환 이름판의 금속 테두리와 양쪽 장식에 등급색을 반영함
         void DrawSummonPlate(VertexHelper vh, Rect r)
         {
             bool mythic = finish == Finish.Mythic;
@@ -259,7 +266,7 @@ namespace PokerDefense.UI
             }
         }
 
-        // 신화 이름판 위아래에 빛이 서로 반대 방향으로 한 번씩 지나간다.
+        // 신화 이름판 위아래에 빛이 서로 반대 방향으로 한 번씩 지나감
         void DrawMythicTrim(VertexHelper vh, Rect r, Color gold, Color light)
         {
             for (int side = -1; side <= 1; side += 2)

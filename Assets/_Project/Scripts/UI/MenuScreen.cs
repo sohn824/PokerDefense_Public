@@ -107,7 +107,7 @@ namespace PokerDefense.UI
             rect.anchoredPosition = new Vector2(0f, y - 32f);
             rect.sizeDelta = new Vector2(742f, 66f);
             rect.Find("Track").GetComponent<Image>().color = UiStyle.TabIdle;
-            slider.fillRect.GetComponent<Image>().color = new Color32(42, 177, 132, 255);
+            slider.fillRect.GetComponent<Image>().color = UiStyle.SliderFill;
             slider.handleRect.GetComponent<Image>().color = UiStyle.TitleGold;
             slider.handleRect.sizeDelta = new Vector2(32f, -34f);
             slider.handleRect.GetComponent<Image>().sprite = null;
@@ -222,8 +222,13 @@ namespace PokerDefense.UI
             || Application.platform == RuntimePlatform.LinuxPlayer || Application.platform == RuntimePlatform.OSXPlayer
             || Application.isEditor;
 
-        TMP_Text musicValue, effectsValue, opacityValue;
+        // 슬라이더 오른쪽 위의 퍼센트 값 (전체 음량 값은 씬의 volumeLabel을 그대로 씀)
+        TMP_Text musicValue;
+        TMP_Text effectsValue;
+        TMP_Text opacityValue;
 
+        // 메뉴 창들을 같은 창 모양으로 맞추고 슬라이더 값 글을 만듦
+        // 높이는 창마다 내용에 맞춘 값
         void StyleMenu()
         {
             overlay.GetComponent<Image>().color = UiStyle.WindowShade;
@@ -243,6 +248,7 @@ namespace PokerDefense.UI
             opacityValue = SetupValue(Instantiate(volumeLabel, optionsPage.transform), opacity);
         }
 
+        // 슬라이더 이름과 같은 줄 오른쪽 끝에 금색 값 글을 놓음
         static TMP_Text SetupValue(TMP_Text value, Slider slider)
         {
             value.name = slider.name + "Value";
@@ -255,6 +261,8 @@ namespace PokerDefense.UI
             return value;
         }
 
+        // 창 크기·모양과 제목을 맞추고 안의 버튼을 탭(보조)이나 행동(주)으로 칠함
+        // 돌아가기·취소처럼 물러나는 버튼은 탭, 계속하기·확인처럼 나아가는 버튼은 행동 모양
         void StylePage(GameObject page, float height)
         {
             var rect = (RectTransform)page.transform;
@@ -294,16 +302,21 @@ namespace PokerDefense.UI
         GameObject languagePage;
         Loc.Language pendingLanguage;
 
-        // 기본값 복원 위에 언어와 음성 선택 버튼을 나란히 놓는다.
+        // 옵션 창 아래쪽 두 줄의 높이 - 언어·음성 줄, 그 아래 기본값 복원 줄
+        const float LocaleRowY = -300f;
+        const float ResetRowY = -438f;
+
+        // 기본값 복원 위에 언어와 음성 선택 버튼을 나란히 놓음
         // 언어는 고르면 확인 창을 띄운 뒤 씬을 다시 불러오고, 음성은 바로 바뀜
         void BuildLocaleOptions()
         {
+            // 반쪽 버튼은 기본값 복원 자리에 복제되므로 복원 버튼을 언어 줄에 먼저 놓았다가 아래 줄로 내림
             var reset = (RectTransform)resetButton.transform;
-            reset.anchoredPosition = new Vector2(0, -300);
+            reset.anchoredPosition = new Vector2(0, LocaleRowY);
 
             languageButton = NewHalfButton("Language", -1f);
             voiceButton = NewHalfButton("Voice", 1f);
-            reset.anchoredPosition = new Vector2(0, -438);
+            reset.anchoredPosition = new Vector2(0, ResetRowY);
 
             languageList = new OptionDropdown("LanguageList", overlay.transform, languageButton, resetButton,
                 index => RequestLanguage(LanguagePreferences.Available[index]), RefreshLocaleButtons);
@@ -505,11 +518,14 @@ namespace PokerDefense.UI
             PlaceTitleItem(quitButton.transform, 246f, -214f, width, 96f);
         }
 
-        // 화면 아래 18% 지점을 기준으로 놓아 화면 비율이 달라도 아래 테이블 위 간격을 유지함
+        // 타이틀 버튼 기준선 - 화면 아래에서 18% 높이 (타이틀 그늘도 이 높이를 기준으로 그림)
+        public const float TitleAnchorY = 0.18f;
+
+        // 기준선에 맞춰 놓아 화면 비율이 달라도 아래 테이블 위 간격을 유지함
         public static void PlaceTitleItem(Transform item, float x, float y, float width, float height)
         {
             var rect = (RectTransform)item;
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.18f);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, TitleAnchorY);
             rect.anchoredPosition = new Vector2(x, y);
             rect.sizeDelta = new Vector2(width, height);
         }
