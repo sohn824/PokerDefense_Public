@@ -54,7 +54,7 @@ namespace PokerDefense.Editor
             CanvasGroup group = panel.gameObject.AddComponent<CanvasGroup>();
             Image scrim = panel.gameObject.AddComponent<Image>();
             // 아래 손패·버튼 글자가 비쳐 보이지 않을 만큼 어둡게 덮음
-            scrim.color = new Color(0.015f, 0.008f, 0.012f, 0.88f);
+            scrim.color = new Color(0.015f, 0.008f, 0.012f, 0.985f);
             Button dismiss = panel.gameObject.AddComponent<Button>();
             dismiss.transition = Selectable.Transition.None;
 

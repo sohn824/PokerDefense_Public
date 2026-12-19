@@ -18,7 +18,19 @@ namespace PokerDefense.UI
         // Hand - 손패 판 양옆 장식만 / Banner - 이번 적 바·족보 설명 판 / Odds - 교체 확률판 / Footer - 아래 행동 영역 그늘
         // Action - 아래 행동 버튼 / Badge - 카드 상태 배지 / Hud - 상단 바
         // Navigation - 상단 메뉴·족보·조합·딜미터 버튼 / Speed - 배속 버튼
-        public enum Finish { Default, Hand, Banner, Odds, Footer, Action, Badge, Hud, Navigation, Speed }
+        public enum Finish { Default, Hand, Banner, Odds, Footer, Action, Badge, Hud, Navigation, Speed, Summon, Mythic }
+
+        float sheen;
+
+        public void SetSheen(float progress)
+        {
+            if (finish != Finish.Mythic || sheen == progress)
+            {
+                return;
+            }
+            sheen = progress;
+            SetVerticesDirty();
+        }
 
         [SerializeField] Finish finish;
 
@@ -59,6 +71,11 @@ namespace PokerDefense.UI
                 return;
             }
 
+            if (finish == Finish.Summon || finish == Finish.Mythic)
+            {
+                DrawSummonPlate(vh, r);
+                return;
+            }
             if (finish != Finish.Default)
             {
                 DrawTablePanel(vh, r);
@@ -143,12 +160,81 @@ namespace PokerDefense.UI
             }
         }
 
-        // x 위치에 세로 구분선과 가운데 마름모를 그림
+        // 조커 정보 양옆의 세로 구분선
         static void Divider(VertexHelper vh, float x, Rect r, Color tint)
         {
             Color line = tint * new Color(1f, 1f, 1f, 0.48f);
             Quad(vh, new Rect(x - 1, r.yMin + 26, 2, r.height - 52), line);
-            Diamond(vh, x, r.center.y, 6, tint);
+        }
+
+        // 소환 이름판의 금속 테두리와 양쪽 장식에 등급색을 반영한다.
+        void DrawSummonPlate(VertexHelper vh, Rect r)
+        {
+            bool mythic = finish == Finish.Mythic;
+            Color gold = mythic ? new Color32(255, 176, 141, 255) : new Color32(236, 186, 102, 255);
+            Color light = Color.Lerp(rim, Color.white, .55f);
+            Color dark = new Color32(27, 15, 16, 255);
+            Color metal = ornaments ? gold : rim;
+            Polygon(vh, r, 34, light, metal * new Color(.68f, .58f, .48f));
+            Polygon(vh, Inset(r, 4), 31, dark, dark);
+            Polygon(vh, Inset(r, 10), 27, metal, metal * new Color(.65f, .6f, .5f));
+            Polygon(vh, Inset(r, 12), 25, color, Color.Lerp(color, new Color32(10, 8, 17, 255), .85f));
+            if (mythic)
+            {
+                DrawMythicTrim(vh, r, gold, light);
+            }
+            float y = r.center.y;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = r.center.x + side * (r.width / 2 - 58);
+                float lineStart = side < 0 ? x + 14 : x - 134;
+                Quad(vh, new Rect(lineStart, y - 1, 120, 2), metal);
+                if (mythic)
+                {
+                    Diamond(vh, x, y, 29, gold);
+                    Diamond(vh, x, y, 25, dark);
+                    Diamond(vh, x, y, 22, rim);
+                }
+                Diamond(vh, x, y, 16, light);
+                Diamond(vh, x, y, 13, dark);
+                Diamond(vh, x, y, 10, rim);
+                if (ornaments)
+                {
+                    Diamond(vh, x - side * 36, y, 7, gold);
+                    Diamond(vh, x - side * 55, y, 4, light);
+                    for (int sign = -1; sign <= 1; sign += 2)
+                    {
+                        Quad(vh, new Rect(side < 0 ? x : x - 95, y + sign * 10, 95, 2), metal);
+                    }
+                }
+            }
+        }
+
+        // 신화 이름판 위아래에 빛이 서로 반대 방향으로 한 번씩 지나간다.
+        void DrawMythicTrim(VertexHelper vh, Rect r, Color gold, Color light)
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float y = r.center.y + side * (r.height * .5f - 3);
+                float x = r.center.x + side * (sheen - .5f) * (r.width - 96);
+                Color shine = Color.Lerp(light, Color.white, .65f);
+                shine.a = Mathf.Sin(sheen * Mathf.PI);
+                Color clear = new Color(shine.r, shine.g, shine.b, 0f);
+                for (int dir = -1; dir <= 1; dir += 2)
+                {
+                    float length = Mathf.Min(136, r.width * .5f - 35 - dir * (x - r.center.x));
+                    int n = vh.currentVertCount;
+                    Add(vh, new Vector2(x, y - 5), shine);
+                    Add(vh, new Vector2(x + dir * length, y), clear);
+                    Add(vh, new Vector2(x, y + 5), shine);
+                    vh.AddTriangle(n, n + 1, n + 2);
+                }
+                Diamond(vh, x, y, 7, shine);
+                Diamond(vh, r.center.x, y, 16, gold);
+                Diamond(vh, r.center.x, y, 12, color);
+                Diamond(vh, r.center.x, y, 8, rim);
+                Diamond(vh, r.center.x, y, 4, light);
+            }
         }
 
         // (x, y)를 중심으로 세로로 조금 긴 마름모를 그림

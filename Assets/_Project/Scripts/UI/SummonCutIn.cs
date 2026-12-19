@@ -43,10 +43,22 @@ namespace PokerDefense.UI
 
         float elapsed;
         bool showing;
+        bool mythic;
         SummonVisualTable.Entry current;
 
         void Awake()
         {
+            nameLabel.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 500f);
+            nameLabel.fontSizeMax = 68f;
+            nameLabel.color = new Color32(255, 232, 180, 255);
+            categoryLabel.fontSize = 30f;
+            subtitleLabel.color = new Color32(243, 230, 210, 255);
+            TMP_Text hint = banner.parent.Find("DismissHint")?.GetComponent<TMP_Text>();
+            if (hint != null)
+            {
+                hint.color = new Color32(233, 219, 191, 255);
+                hint.fontSize = 28f;
+            }
             dismiss.onClick.AddListener(Dismiss);
             Close();
         }
@@ -114,19 +126,38 @@ namespace PokerDefense.UI
             }
 
             portraitImage.sprite = current.portrait;
-            // 족보 이름 앞에 희귀도를 등급색으로 붙임 (족보 이름은 유닛 강조색)
-            categoryLabel.text = $"{UnitRarityNames.Tag(unit.Rarity)} · {category}";
-            categoryLabel.color = current.accent;
+            mythic = unit.Rarity == UnitRarity.Mythic;
+            bool legendary = unit.Rarity == UnitRarity.Legendary;
+            // 배경과 같은 계열의 등급 글자는 작은 화면에서도 읽히도록 밝게 조정한다.
+            Color ink = Color.Lerp(UnitRarityNames.ColorOf(unit.Rarity), Color.white, .38f);
+            categoryLabel.text = $"<color=#{ColorUtility.ToHtmlStringRGB(ink)}>{UnitRarityNames.Of(unit.Rarity)}</color> · {category}";
+            categoryLabel.color = new Color32(255, 241, 212, 255);
             nameLabel.text = string.IsNullOrWhiteSpace(current.DisplayName) ? unit.DisplayName : current.DisplayName;
             subtitleLabel.text = current.Subtitle;
-            nameplate.Configure(new Color(0.025f, 0.02f, 0.02f, 0.97f), current.accent, true);
-            burst.color = current.accent;
+            (Color32 velvet, Color32 metal) = PlateColors(unit.Rarity);
+            nameplate.SetFinish(mythic ? ArenaPanelGraphic.Finish.Mythic : ArenaPanelGraphic.Finish.Summon);
+            nameplate.Configure(velvet, metal, legendary || mythic);
+            nameLabel.color = mythic ? new Color32(255, 227, 210, 255) : Color.Lerp(metal, Color.white, .62f);
+            burst.Mythic = mythic;
+            burst.color = mythic ? new Color32(255, 34, 76, 255)
+                : legendary ? new Color32(255, 177, 45, 255)
+                : Color.Lerp(current.accent, metal, .55f);
             elapsed = 0f;
             showing = true;
             panel.SetActive(true);
             AudioManager.Instance?.PlayVoice(current.Voices);
             Draw();
         }
+
+        static (Color32 velvet, Color32 metal) PlateColors(UnitRarity rarity) => rarity switch
+        {
+            UnitRarity.Uncommon => (new Color32(8, 76, 55, 255), new Color32(169, 218, 141, 255)),
+            UnitRarity.Rare => (new Color32(13, 53, 107, 255), new Color32(111, 185, 255, 255)),
+            UnitRarity.Epic => (new Color32(70, 27, 109, 255), new Color32(200, 144, 255, 255)),
+            UnitRarity.Legendary => (new Color32(118, 60, 7, 255), new Color32(255, 210, 101, 255)),
+            UnitRarity.Mythic => (new Color32(145, 9, 41, 255), new Color32(255, 101, 128, 255)),
+            _ => (new Color32(47, 50, 58, 255), new Color32(196, 205, 216, 255)),
+        };
 
         void OnPhaseChanged(RoundPhase phase)
         {
@@ -175,10 +206,11 @@ namespace PokerDefense.UI
             group.blocksRaycasts = true;
             portrait.anchoredPosition = current.portraitOffset + new Vector2(Mathf.Lerp(190f, 0f, eased), 0f);
             portrait.localScale = Vector3.one * Mathf.Lerp(1.06f, 1f, eased) * current.portraitScale;
-            banner.anchoredPosition = new Vector2(Mathf.Lerp(-140f, 0f, eased), -350f);
+            banner.anchoredPosition = new Vector2(0f, Mathf.Lerp(-398f, -350f, eased));
             burst.Progress = elapsed / Duration;
-            Color flashColor = current.accent;
-            flashColor.a = 0.2f * Mathf.Max(0f, 1f - elapsed / 0.18f);
+            nameplate.SetSheen(Mathf.InverseLerp(.12f, FadeStart, elapsed));
+            Color flashColor = mythic ? new Color32(255, 195, 145, 255) : burst.color;
+            flashColor.a = (mythic ? .32f : .2f) * Mathf.Max(0f, 1f - elapsed / .18f);
             flash.color = flashColor;
         }
 
