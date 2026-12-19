@@ -47,7 +47,7 @@ namespace PokerDefense.UI
             Transform bar = label.transform.parent;
 
             Image front = NewImage("JokerCard", bar, cardFront);
-            front.type = Image.Type.Sliced;
+            front.type = Image.Type.Simple;
             Place(front.rectTransform, CardX, 0f, CardSize);
             // 왼쪽 가운데가 기준점이라 줄여도 CardX에서 시작함
             front.rectTransform.localScale = Vector3.one * CardScale;

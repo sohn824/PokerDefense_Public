@@ -10,7 +10,7 @@ namespace PokerDefense.UI
      *
      * 보드 한 칸의 월드 스페이스 표현과 클릭 판정 영역
      *
-     * highlight - 놓을 수 있는 칸·고를 수 있는 칸(흰색), 고른 칸(노랑), 깜빡이는 칸(합치기 금색·조합 보라·배치 안내 흰색)
+     * highlight - 배치 안내, 선택, 합치기, 조합, 목표 재료를 테두리 모양으로 구분
      * art - 유닛 아트
      * muzzle - 발사 순간의 총구 화염 (총구가 여럿이면 복제해 씀)
      * starLabel - 랭크 별
@@ -23,16 +23,10 @@ namespace PokerDefense.UI
         // 칸 깜빡임 종류 (합치기·조합할 수 있는 칸, 처음 몇 Run의 배치 안내)
         public enum Pulse { None, Merge, Combine, Place }
 
-        static readonly Color PlaceableColor = new Color(1f, 1f, 1f, 0.22f);
-        static readonly Color SelectedColor = new Color(1f, 0.82f, 0.15f, 0.45f);
-
-        // 깜빡이는 칸의 색 (투명도가 최소·최대 사이를 오감)
-        static readonly Color MergeColor = new Color(1f, 0.72f, 0.1f);
-        static readonly Color CombineColor = new Color(0.79f, 0.55f, 1f);
-        static readonly Color PlaceColor = new Color(1f, 1f, 1f, 0.55f);
-        const float PulseSpeed = 5f;
-        const float PulseAlphaMin = 0.3f;
-        const float PulseAlphaMax = 1f;
+        Sprite placeFrame;
+        static Sprite selectedFrame, mergeFrame, combineFrame, goalFrame;
+        bool goalMaterial;
+        const float PulseSpeed = 4f;
 
         // 조합 표시의 위치 오프셋 (칸 오른쪽 위)과 커졌다 작아지는 정도
         static readonly Vector3 CombineMarkPosition = new Vector3(0.34f, 0.2f, 0f);
@@ -168,6 +162,14 @@ namespace PokerDefense.UI
 
         void Awake()
         {
+            placeFrame = highlight.sprite;
+            if (selectedFrame == null)
+            {
+                selectedFrame = Resources.Load<Sprite>("Ivory/Selected");
+                mergeFrame = Resources.Load<Sprite>("Ivory/Merge");
+                combineFrame = Resources.Load<Sprite>("Ivory/Combine");
+                goalFrame = Resources.Load<Sprite>("Ivory/Goal");
+            }
             artBlock = new MaterialPropertyBlock();
 
             starLabel.outlineColor = new Color32(0, 0, 0, 255);
@@ -240,6 +242,7 @@ namespace PokerDefense.UI
 
         public void SetGoalMark(bool visible)
         {
+            goalMaterial = visible;
             if (visible && goalMark == null)
             {
                 goalMark = Instantiate(starLabel, transform);
@@ -247,7 +250,7 @@ namespace PokerDefense.UI
                 goalMark.transform.localPosition = new Vector3(-0.29f, 0.2f, 0f);
                 goalMark.transform.localScale = Vector3.one;
                 goalMark.enableVertexGradient = false;
-                goalMark.color = new Color32(255, 213, 116, 255);
+                goalMark.color = new Color32(99, 255, 228, 255);
                 goalMark.text = Loc.T("slot.goal");
                 goalMark.sortingOrder = 7;
             }
@@ -267,9 +270,8 @@ namespace PokerDefense.UI
 
             if (pulse != Pulse.None)
             {
-                Color color = pulse == Pulse.Merge ? MergeColor : pulse == Pulse.Combine ? CombineColor : PlaceColor;
-                color.a *= Mathf.Lerp(PulseAlphaMin, PulseAlphaMax, wave);
-                highlight.color = color;
+                float alpha = pulse == Pulse.Place ? Mathf.Lerp(.36f, .68f, wave) : Mathf.Lerp(.68f, 1f, wave);
+                highlight.color = new Color(1, 1, 1, alpha);
             }
 
             if (combineMark != null && combineMark.gameObject.activeSelf)
@@ -809,9 +811,14 @@ namespace PokerDefense.UI
         // 고른 칸은 노랑, 깜빡임을 받은 칸은 그 색으로 깜빡이고, 나머지 켜진 칸은 흰색
         public void SetHighlight(bool on, bool selected, Pulse kind = Pulse.None)
         {
-            highlight.enabled = on;
+            highlight.enabled = on || goalMaterial;
             pulse = on && selected == false ? kind : Pulse.None;
-            highlight.color = selected ? SelectedColor : PlaceableColor;
+            // 선택과 즉시 가능한 행동을 우선하고, 목표 재료는 글자 표시도 유지한다.
+            highlight.sprite = selected ? selectedFrame
+                : pulse == Pulse.Merge ? mergeFrame
+                : pulse == Pulse.Combine ? combineFrame
+                : goalMaterial ? goalFrame : placeFrame;
+            highlight.color = highlight.sprite == placeFrame ? new Color(1, 1, 1, .48f) : Color.white;
         }
 
         // 누를 수 없는 칸은 hitbox를 꺼서 Physics2D 검사에서 아예 빠지게 함
