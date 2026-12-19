@@ -38,6 +38,10 @@ namespace PokerDefense.UI
         // 제목 금색 - 결과 화면·라운드 결과 제목
         public static readonly Color TitleGold = new Color(0.92f, 0.78f, 0.53f, 1f);
 
+        // 타이틀 화면 - 게임 이름과 부제
+        public static readonly Color TitleLogo    = new Color32(255, 221, 152, 255);
+        public static readonly Color TitleTagline = new Color32(255, 239, 204, 255);
+
         // 테이블 장식 - 장식선·마름모의 금색과 청동색
         public static readonly Color TableGold   = new Color32(224, 177, 95, 255);
         public static readonly Color TableBronze = new Color32(110, 67, 32, 255);

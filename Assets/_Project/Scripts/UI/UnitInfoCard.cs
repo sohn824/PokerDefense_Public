@@ -25,6 +25,28 @@ namespace PokerDefense.UI
         float baseHeight = -1f;
         float bodyTop;
 
+        ArenaPanelGraphic detailPlate;
+
+        void Awake()
+        {
+            portrait.transform.parent.GetComponent<Image>().enabled = false;
+            bodyLabel.color = UiStyle.TextBody;
+            detailPlate = transform.parent.Find("DetailPlate").GetComponentInChildren<ArenaPanelGraphic>(true);
+        }
+
+        void OnEnable()
+        {
+            detailPlate.SetFinish(ArenaPanelGraphic.Finish.UnitInfo);
+        }
+
+        void OnDisable()
+        {
+            if (detailPlate != null)
+            {
+                detailPlate.SetFinish(ArenaPanelGraphic.Finish.Banner);
+            }
+        }
+
         // unit 정보와 아래 안내 한 줄(hint)을 표시
         public void ShowComparison(UnitInstance current, UnitInstance incoming, float? share, bool goal, bool combine)
         {
@@ -69,7 +91,7 @@ namespace PokerDefense.UI
             string kind = PatternText(definition) + (definition.TargetHighestHp ? Loc.T("info.highest_hp") : "");
             // 이름은 희귀도 색으로 칠하고 공격 방식 앞에 희귀도를 붙임
             string rarity = UnitRarityNames.HexOf(definition.Rarity);
-            nameLabel.text = $"{prefix}<b><color={rarity}>{displayName}</color></b> <color=#FFD76B>{unit.GradeLabel}</color>  <size=70%>{UnitRarityNames.Tag(definition.Rarity)} <color=#9AA0B0>· {kind}</color></size>";
+            nameLabel.text = $"{prefix}<b><color={rarity}>{displayName}</color></b> <color=#FFD76B>{unit.GradeLabel}</color>  <size=70%>{UnitRarityNames.Tag(definition.Rarity)} <color=#B3C3C0>· {kind}</color></size>";
 
             float power = unit.AttackPower;
             string body = Loc.F("info.body", power, unit.AttacksPerSecond, power * unit.AttacksPerSecond, unit.Range);

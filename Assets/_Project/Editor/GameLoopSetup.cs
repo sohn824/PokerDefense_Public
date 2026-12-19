@@ -299,8 +299,7 @@ namespace PokerDefense.Editor
                 RectTransform bg = Rect("ArenaBackground", canvas, Vector2.zero, Vector2.zero);
                 Stretch(bg);
                 Image art = bg.gameObject.AddComponent<Image>();
-                art.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/Stage/Background.png");
-                art.color = new Color(.45f, .45f, .45f, 1f);
+                art.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/Stage/TitleRoyalTrio.png");
                 art.raycastTarget = false;
             }
 
@@ -372,6 +371,7 @@ namespace PokerDefense.Editor
             if (title)
             {
                 InstallContinueMenu(menu, home, overlay);
+                InstallTitleLayout(menu);
             }
             overlay.gameObject.SetActive(false);
 

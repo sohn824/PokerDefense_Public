@@ -88,18 +88,14 @@ namespace PokerDefense.Editor
             RectTransform home = (RectTransform)((GameObject)so.FindProperty("home").objectReferenceValue).transform;
             RectTransform overlay = (RectTransform)((GameObject)so.FindProperty("overlay").objectReferenceValue).transform;
             InstallContinueMenu(menu, home, overlay);
+            InstallTitleLayout(menu);
             EditorSceneManager.SaveScene(title);
         }
 
         // 타이틀 홈에 이어하기 버튼을, 메뉴 오버레이에 새 게임 확인 창을 만들어 MenuScreen에 연결
-        // 버튼 순서 - 게임 시작 -> 이어하기 -> 옵션 -> 도움말 -> 게임 종료
-        // 버튼이 하나 늘어 제목·부제목과 게임 시작 버튼을 위로 올림 (버튼은 모두 150 간격)
+        // 버튼 자리는 InstallTitleLayout이 잡음
         static void InstallContinueMenu(MenuScreen menu, RectTransform home, RectTransform overlay)
         {
-            ((RectTransform)home.Find("Title")).anchoredPosition = new Vector2(0f, 470f);
-            ((RectTransform)home.Find("Subtitle")).anchoredPosition = new Vector2(0f, 350f);
-            ((RectTransform)home.Find("Start")).anchoredPosition = new Vector2(0f, 220f);
-
             Transform oldContinue = home.Find("Continue");
             if (oldContinue != null)
             {

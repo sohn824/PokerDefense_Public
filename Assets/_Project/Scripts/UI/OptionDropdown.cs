@@ -53,7 +53,7 @@ namespace PokerDefense.UI
 
             var background = new GameObject("Panel", typeof(RectTransform), typeof(Image));
             background.transform.SetParent(root, false);
-            background.GetComponent<Image>().color = UiStyle.PanelBg;
+            background.GetComponent<Image>().color = UiStyle.TableBronze;
             panel = (RectTransform)background.transform;
 
             root.gameObject.SetActive(false);
@@ -92,6 +92,7 @@ namespace PokerDefense.UI
                     continue;
                 }
                 Place((RectTransform)items[i].transform, bottom, new Vector2(width, ItemHeight), ItemGap + i * (ItemHeight + ItemGap));
+                items[i].GetComponent<ButtonSkin>().StyleTab(i == selected);
                 items[i].GetComponentInChildren<TMP_Text>().text = i == selected ? $"<color={SelectedColor}>{labels[i]}</color>" : labels[i];
             }
 

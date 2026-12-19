@@ -24,8 +24,10 @@ namespace PokerDefense.UI
         Image image;
         Selectable selectable;
         bool lastOn;
-        bool tab;
-        bool selectedTab;
+
+        // 탭 모양 여부 - 씬에 미리 탭으로 맞춘 버튼(타이틀 아래 줄)도 실행 때 그대로 유지됨
+        [SerializeField, HideInInspector] bool tab;
+        [SerializeField, HideInInspector] bool selectedTab;
 
         public void StyleTab(bool selected)
         {

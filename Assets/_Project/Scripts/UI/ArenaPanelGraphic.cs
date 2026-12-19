@@ -18,7 +18,7 @@ namespace PokerDefense.UI
         // Hand - 손패 판 양옆 장식만 / Banner - 이번 적 바·족보 설명 판 / Odds - 교체 확률판 / Footer - 아래 행동 영역 그늘
         // Action - 아래 행동 버튼 / Badge - 카드 상태 배지 / Hud - 상단 바
         // Navigation - 상단 메뉴·족보·조합·딜미터 버튼 / Speed - 배속 버튼
-        public enum Finish { Default, Hand, Banner, Odds, Footer, Action, Badge, Hud, Navigation, Speed, Summon, Mythic, Window, Tab }
+        public enum Finish { Default, Hand, Banner, Odds, Footer, Action, Badge, Hud, Navigation, Speed, Summon, Mythic, Window, Tab, UnitInfo, TitleShade }
 
         float sheen;
 
@@ -71,9 +71,26 @@ namespace PokerDefense.UI
                 return;
             }
 
+            if (finish == Finish.TitleShade)
+            {
+                float y = r.yMin + r.height * .18f + 272;
+                Color shade = new Color32(10, 6, 13, 226);
+                Polygon(vh, Rect.MinMaxRect(r.xMin, y, r.xMax, y + 95), 0, Color.clear, shade);
+                Polygon(vh, Rect.MinMaxRect(r.xMin, r.yMin, r.xMax, y), 0, shade, new Color32(2, 16, 16, 70));
+                return;
+            }
             if (finish == Finish.Window)
             {
                 DrawWindow(vh, r);
+                return;
+            }
+            if (finish == Finish.UnitInfo)
+            {
+                Polygon(vh, r, 18, UiStyle.TableGold, UiStyle.TableBronze);
+                Polygon(vh, Inset(r, 3), 16, UiStyle.RowEven, new Color32(5, 16, 20, 255));
+                float x = r.xMin + 153;
+                Quad(vh, new Rect(x - 1, r.yMin + 8, 2, r.height - 16), UiStyle.TableBronze);
+                Diamond(vh, x, r.center.y, 6, UiStyle.TitleGold);
                 return;
             }
             if (finish == Finish.Tab)

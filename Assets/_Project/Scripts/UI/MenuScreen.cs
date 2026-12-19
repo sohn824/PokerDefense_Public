@@ -36,6 +36,7 @@ namespace PokerDefense.UI
         [SerializeField] GameObject newGamePage;
         [SerializeField] Button startButton;
         [SerializeField] Button continueButton;
+        [SerializeField] Button tutorialButton;
         [SerializeField] Button newGameConfirmButton;
         [SerializeField] Button newGameCancelButton;
         [SerializeField] Button menuButton;
@@ -71,10 +72,10 @@ namespace PokerDefense.UI
             opacityLabel = Instantiate(SliderLabel(effects), effects.transform.parent);
             opacityLabel.name = "EffectOpacityLabel";
 
-            LayoutSlider(master, 295f);
-            LayoutSlider(music, 150f);
-            LayoutSlider(effects, 5f);
-            LayoutSlider(opacity, -140f);
+            LayoutSlider(master, 435f);
+            LayoutSlider(music, 293f);
+            LayoutSlider(effects, 151f);
+            LayoutSlider(opacity, 9f);
             opacity.onValueChanged.AddListener(value =>
             {
                 DisplayPreferences.SetOpacity(Mathf.RoundToInt(value));
@@ -98,19 +99,36 @@ namespace PokerDefense.UI
 
         static void LayoutSlider(Slider slider, float y)
         {
-            SliderLabel(slider).rectTransform.anchoredPosition = new Vector2(0f, y + 40f);
-            ((RectTransform)slider.transform).anchoredPosition = new Vector2(0f, y - 35f);
+            TMP_Text label = SliderLabel(slider);
+            label.alignment = TextAlignmentOptions.MidlineLeft;
+            label.color = UiStyle.TextPrimary;
+            label.rectTransform.anchoredPosition = new Vector2(0f, y + 34f);
+            var rect = (RectTransform)slider.transform;
+            rect.anchoredPosition = new Vector2(0f, y - 32f);
+            rect.sizeDelta = new Vector2(742f, 66f);
+            rect.Find("Track").GetComponent<Image>().color = UiStyle.TabIdle;
+            slider.fillRect.GetComponent<Image>().color = new Color32(42, 177, 132, 255);
+            slider.handleRect.GetComponent<Image>().color = UiStyle.TitleGold;
+            slider.handleRect.sizeDelta = new Vector2(32f, -34f);
+            slider.handleRect.GetComponent<Image>().sprite = null;
+            slider.handleRect.localRotation = Quaternion.Euler(0, 0, 45);
         }
 
         void RefreshOpacityLabel()
         {
-            opacityLabel.text = Loc.F("menu.effect_opacity", DisplayPreferences.EffectOpacity);
+            opacityLabel.text = Loc.T("menu.effect_opacity");
+            opacityValue.text = $"{DisplayPreferences.EffectOpacity}%";
         }
 
         static void LayoutToggle(Toggle toggle, float x)
         {
             var row = (RectTransform)toggle.transform;
-            row.anchoredPosition = new Vector2(x, -286f);
+            row.anchoredPosition = new Vector2(x, -152f);
+            toggle.targetGraphic.color = UiStyle.TableBronze;
+            toggle.targetGraphic.transform.Find("Inner").GetComponent<Image>().color = UiStyle.TabIdle;
+            toggle.graphic.color = UiStyle.TitleGold;
+            toggle.graphic.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
+            toggle.graphic.rectTransform.sizeDelta = new Vector2(30, 30);
             row.sizeDelta = new Vector2(260f, 95f);
             toggle.targetGraphic.rectTransform.anchoredPosition = new Vector2(-90f, 0f);
             TMP_Text label = toggle.GetComponentInChildren<TMP_Text>(true);
@@ -135,7 +153,13 @@ namespace PokerDefense.UI
                 continueButton.onClick.AddListener(GameSession.LoadContinue);
                 // 이어하기와 나란히 있을 때는 무엇이 다른지 드러나게 "새 게임"으로 부름
                 startButton.GetComponentInChildren<TMP_Text>().text = hasSave ? Loc.T("menu.new_game") : Loc.T("menu.start_game");
-                BuildTutorialButton();
+                ArrangeTitle(hasSave, CanQuit);
+            }
+            if (tutorialButton != null)
+            {
+                // 튜토리얼은 일반 런 저장을 건드리지 않으므로 확인 없이 바로 시작
+                tutorialButton.onClick.AddListener(GameSession.LoadTutorial);
+                tutorialButton.GetComponentInChildren<TMP_Text>().text = Loc.T("menu.tutorial");
             }
             if (newGameConfirmButton != null)
             {
@@ -162,9 +186,7 @@ namespace PokerDefense.UI
             helpButton.onClick.AddListener(() => Show(helpPage));
             // 종료 버튼은 PC·에디터에서만 보이도록 함
             // (모바일은 OS가 앱 종료를 맡으므로)
-            quitButton.gameObject.SetActive(Application.platform == RuntimePlatform.WindowsPlayer
-                || Application.platform == RuntimePlatform.LinuxPlayer || Application.platform == RuntimePlatform.OSXPlayer
-                || Application.isEditor);
+            quitButton.gameObject.SetActive(CanQuit);
             quitButton.onClick.AddListener(Application.Quit);
             backButton.onClick.AddListener(Back);
             BuildEffectOptions();
@@ -193,34 +215,95 @@ namespace PokerDefense.UI
             fullscreen.gameObject.SetActive(DisplayPreferences.IsSupported);
             fullscreen.onValueChanged.AddListener(DisplayPreferences.Set);
             BuildLocaleOptions();
+            StyleMenu();
+        }
+
+        static bool CanQuit => Application.platform == RuntimePlatform.WindowsPlayer
+            || Application.platform == RuntimePlatform.LinuxPlayer || Application.platform == RuntimePlatform.OSXPlayer
+            || Application.isEditor;
+
+        TMP_Text musicValue, effectsValue, opacityValue;
+
+        void StyleMenu()
+        {
+            overlay.GetComponent<Image>().color = UiStyle.WindowShade;
+            StylePage(pausePage, 1000f);
+            StylePage(optionsPage, 1380f);
+            StylePage(helpPage, 1400f);
+            StylePage(abandonPage, 1060f);
+            StylePage(languagePage, 860f);
+            if (newGamePage != null)
+            {
+                StylePage(newGamePage, 1000f);
+            }
+            backButton.GetComponent<ButtonSkin>().StyleAction(true);
+            SetupValue(volumeLabel, master);
+            musicValue = SetupValue(Instantiate(volumeLabel, optionsPage.transform), music);
+            effectsValue = SetupValue(Instantiate(volumeLabel, optionsPage.transform), effects);
+            opacityValue = SetupValue(Instantiate(volumeLabel, optionsPage.transform), opacity);
+        }
+
+        static TMP_Text SetupValue(TMP_Text value, Slider slider)
+        {
+            value.name = slider.name + "Value";
+            value.alignment = TextAlignmentOptions.MidlineRight;
+            value.rectTransform.anchoredPosition = SliderLabel(slider).rectTransform.anchoredPosition;
+            value.rectTransform.sizeDelta = new Vector2(720, 70);
+            value.fontSize = 36;
+            value.color = UiStyle.TitleGold;
+            value.raycastTarget = false;
+            return value;
+        }
+
+        void StylePage(GameObject page, float height)
+        {
+            var rect = (RectTransform)page.transform;
+            rect.sizeDelta = new Vector2(940, height);
+            page.GetComponent<ArenaPanelGraphic>().SetFinish(ArenaPanelGraphic.Finish.Window);
+            TMP_Text title = rect.Find("Title").GetComponent<TMP_Text>();
+            title.color = UiStyle.TitleGold;
+            title.rectTransform.anchoredPosition = new Vector2(0, height / 2 - 90);
+            title.rectTransform.sizeDelta = new Vector2(560, 110);
+            title.fontSizeMax = title.fontSize;
+            title.fontSizeMin = 30;
+            title.enableAutoSizing = true;
+            foreach (var button in page.GetComponentsInChildren<Button>(true))
+            {
+                var skin = button.GetComponent<ButtonSkin>();
+                if (skin == null)
+                {
+                    continue;
+                }
+                if (button == optionsButton || button == helpButton || button == resetButton ||
+                    button == languageButton || button == voiceButton || button == titleButton ||
+                    button == cancelButton || button == newGameCancelButton || button.name == "Cancel")
+                {
+                    skin.StyleTab(false);
+                }
+                else
+                {
+                    skin.StyleAction(button == resumeButton || button == saveTitleButton || button.name == "LanguageConfirmButton");
+                }
+            }
         }
 
         Button languageButton;
         Button voiceButton;
         OptionDropdown languageList;
         OptionDropdown voiceList;
-        Vector2 backPosition;
         GameObject languagePage;
         Loc.Language pendingLanguage;
 
-        // 언어·음성 줄을 넣으려고 옵션 판과 돌아가기 버튼을 늘리고 내리는 높이
-        const float LocaleRowHeight = 140f;
-
-        // 옵션 판을 한 줄 키워 기본값 복원 자리에 언어·음성 버튼을 반씩 놓고, 기본값 복원은 새 아래 줄로 내림
+        // 기본값 복원 위에 언어와 음성 선택 버튼을 나란히 놓는다.
         // 언어는 고르면 확인 창을 띄운 뒤 씬을 다시 불러오고, 음성은 바로 바뀜
         void BuildLocaleOptions()
         {
-            var page = (RectTransform)optionsPage.transform;
-            page.sizeDelta += new Vector2(0f, LocaleRowHeight);
-            foreach (RectTransform child in page)
-            {
-                child.anchoredPosition += new Vector2(0f, LocaleRowHeight * 0.5f);
-            }
-            backPosition = ((RectTransform)backButton.transform).anchoredPosition;
+            var reset = (RectTransform)resetButton.transform;
+            reset.anchoredPosition = new Vector2(0, -300);
 
             languageButton = NewHalfButton("Language", -1f);
             voiceButton = NewHalfButton("Voice", 1f);
-            ((RectTransform)resetButton.transform).anchoredPosition -= new Vector2(0f, LocaleRowHeight);
+            reset.anchoredPosition = new Vector2(0, -438);
 
             languageList = new OptionDropdown("LanguageList", overlay.transform, languageButton, resetButton,
                 index => RequestLanguage(LanguagePreferences.Available[index]), RefreshLocaleButtons);
@@ -405,34 +488,30 @@ namespace PokerDefense.UI
             Show(pausePage);
         }
 
-        // 이어하기 바로 아래에 튜토리얼 버튼을 넣고, 그 아래 버튼(옵션·도움말·종료)을 버튼 간격만큼 내림
-        // 튜토리얼은 이어하기 저장을 건드리지 않으므로 새 게임 확인 없이 바로 시작함
-        void BuildTutorialButton()
+        // 저장 유무와 종료 버튼 유무에 맞춰 타이틀 버튼 자리와 모양을 잡음
+        // 저장이 있으면 이어하기가 크게 위로, 없으면 게임 시작이 위로 감
+        // 종료 버튼이 없으면 옵션·도움말 두 개를 넓게 나눔
+        public void ArrangeTitle(bool hasSave, bool quit)
         {
-            RectTransform continueRect = (RectTransform)continueButton.transform;
-            float gap = continueRect.anchoredPosition.y - ((RectTransform)optionsButton.transform).anchoredPosition.y;
+            Button main = hasSave ? continueButton : startButton;
+            Button alternate = hasSave ? startButton : continueButton;
+            PlaceTitleItem(main.transform, 0f, 42f, 720f, 116f);
+            PlaceTitleItem(alternate.transform, -185f, -90f, 350f, 104f);
+            main.GetComponent<ButtonSkin>().StyleAction(true);
+            alternate.GetComponent<ButtonSkin>().StyleAction(false);
+            float width = quit ? 228f : 350f;
+            PlaceTitleItem(optionsButton.transform, quit ? -246f : -185f, -214f, width, 96f);
+            PlaceTitleItem(helpButton.transform, quit ? 0f : 185f, -214f, width, 96f);
+            PlaceTitleItem(quitButton.transform, 246f, -214f, width, 96f);
+        }
 
-            foreach (Button below in new[] { optionsButton, helpButton, quitButton })
-            {
-                ((RectTransform)below.transform).anchoredPosition -= new Vector2(0f, gap);
-            }
-
-            Button tutorial = Instantiate(optionsButton, optionsButton.transform.parent);
-            tutorial.name = "Tutorial";
-            // 복제하면 씬에 저장된 클릭 연결까지 따라오므로 새로 만듦
-            tutorial.onClick = new Button.ButtonClickedEvent();
-            tutorial.onClick.AddListener(GameSession.LoadTutorial);
-            tutorial.GetComponentInChildren<TMP_Text>().text = Loc.T("menu.tutorial");
-            ((RectTransform)tutorial.transform).anchoredPosition = continueRect.anchoredPosition - new Vector2(0f, gap);
-            tutorial.transform.SetSiblingIndex(continueButton.transform.GetSiblingIndex() + 1);
-
-            // 판 아래 여백이 거의 없어지므로 판을 반 칸 키움 (위 여백은 그대로 두도록 내용을 1/4칸 올림)
-            RectTransform panel = (RectTransform)continueRect.parent;
-            panel.sizeDelta += new Vector2(0f, gap * 0.5f);
-            foreach (RectTransform child in panel)
-            {
-                child.anchoredPosition += new Vector2(0f, gap * 0.25f);
-            }
+        // 화면 아래 18% 지점을 기준으로 놓아 화면 비율이 달라도 아래 테이블 위 간격을 유지함
+        public static void PlaceTitleItem(Transform item, float x, float y, float width, float height)
+        {
+            var rect = (RectTransform)item;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.18f);
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.sizeDelta = new Vector2(width, height);
         }
 
         // 이어할 저장이 있으면 사라진다고 확인받고, 없으면 바로 새 게임 시작
@@ -498,9 +577,7 @@ namespace PokerDefense.UI
                 newGamePage.SetActive(page == newGamePage);
             }
             backButton.gameObject.SetActive(page == optionsPage || page == helpPage);
-            // 옵션 판은 언어·음성 줄만큼 아래로 길어서 돌아가기 버튼을 그 절반만큼 내림
-            ((RectTransform)backButton.transform).anchoredPosition = page == optionsPage
-                ? backPosition - new Vector2(0f, LocaleRowHeight * 0.5f) : backPosition;
+            ((RectTransform)backButton.transform).anchoredPosition = new Vector2(0, -580);
             if (home != null)
             {
                 home.SetActive(false);
@@ -618,7 +695,9 @@ namespace PokerDefense.UI
 
         void RefreshVolumeLabel()
         {
-            volumeLabel.text = Loc.F("menu.volume_summary", master.value, music.value, effects.value);
+            volumeLabel.text = $"{Mathf.RoundToInt(master.value * 100)}%";
+            musicValue.text = $"{Mathf.RoundToInt(music.value * 100)}%";
+            effectsValue.text = $"{Mathf.RoundToInt(effects.value * 100)}%";
         }
     }
 }
