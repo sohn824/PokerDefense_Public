@@ -14,7 +14,8 @@ namespace PokerDefense.UI
      * 손패 카드 한 장을 그리고, 눌리면 RoundScreen에 알리는 클래스
      * 무늬는 CardVisualSet의 스프라이트로, 숫자(rank)는 텍스트로 그림
      *
-     * 상태(CardState)는 색이 아니라 크기·테두리·아래쪽 배지 문구로 구분
+     * 상태(CardState)는 크기·높이·테두리·아래쪽 배지 문구로 구분
+     * 교체한 카드는 흐리게 하지 않고 바탕만 회색으로 바꾸고 체크 표시를 붙임
      * 스트레이트 이상 족보를 이룬 카드는 바탕에 Foil 셰이더 연출
      * 교체로 바뀐 카드는 덮개를 태워 없애며 드러내는 Burn 셰이더 연출
      * 새 손패를 받으면 자리 순서대로 시차를 두고 뒤집히듯 나타남 (PlayDeal)
@@ -32,7 +33,7 @@ namespace PokerDefense.UI
             // 이번 라운드에 이미 교체한 자리
             Locked,
 
-            // 조커를 넣은 자리 (잠겼지만 흐리게 하지 않음)
+            // 조커를 넣은 자리 (조커 테두리를 계속 표시)
             Joker,
 
             // 교체해서 잠긴 자리를 조커 넣을 곳으로 고른 카드
@@ -42,6 +43,9 @@ namespace PokerDefense.UI
         static readonly Color RedSuit = new Color32(172, 19, 30, 255);
         static readonly Color BlackSuit = new Color(0.12f, 0.12f, 0.14f);
         static readonly Color JokerInk = new Color(0.45f, 0.22f, 0.72f);
+
+        // 교체한 카드의 바탕색
+        static readonly Color LockedFaceColor = new Color32(201, 204, 204, 255);
 
         const float PickScale = 1.015f;
         const float PickLift = 18f;
@@ -72,8 +76,11 @@ namespace PokerDefense.UI
         CanvasGroup group;
         Sprite goldFrame;
         Sprite jokerFrame;
-        Image check;
+        // 교체한 카드 오른쪽 위의 체크 표시
+        Image lockedCheck;
+        // 들어 올리기 전 높이 (가로 레이아웃이 Awake 뒤에 자리를 잡으므로 올릴 때마다 지금 높이로 다시 읽음)
         float restY;
+        bool lifted;
 
         // 카드 바탕 이미지 (Foil 머티리얼을 씌우는 곳)
         Image face;
@@ -105,26 +112,25 @@ namespace PokerDefense.UI
                 group = gameObject.AddComponent<CanvasGroup>();
             }
 
-            restY = ((RectTransform)transform).anchoredPosition.y;
             button.transition = Selectable.Transition.None;
             face.type = Image.Type.Simple;
             var shadow = gameObject.AddComponent<Shadow>();
             shadow.effectDistance = new Vector2(0f, -5f);
-            shadow.effectColor = new Color(0f, 0f, 0f, .35f);
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.35f);
             rankLabel.fontSize = 80f;
             goldFrame = selectionFrame.sprite;
             jokerFrame = Resources.Load<Sprite>("Ivory/JokerGlow");
             selectionFrame.type = Image.Type.Simple;
             selectionFrame.rectTransform.sizeDelta = new Vector2(20, 20);
             selectionFrame.color = Color.white;
-            check = new GameObject("Checked", typeof(RectTransform)).AddComponent<Image>();
-            check.transform.SetParent(transform, false);
-            check.sprite = Resources.Load<Sprite>("Ivory/Checked");
-            check.raycastTarget = false;
-            check.rectTransform.anchorMin = check.rectTransform.anchorMax = Vector2.right;
-            check.rectTransform.sizeDelta = new Vector2(40, 40);
-            check.rectTransform.anchoredPosition = new Vector2(-25, 25);
-            check.enabled = false;
+            lockedCheck = new GameObject("Checked", typeof(RectTransform)).AddComponent<Image>();
+            lockedCheck.transform.SetParent(transform, false);
+            lockedCheck.sprite = Resources.Load<Sprite>("Ivory/Checked");
+            lockedCheck.raycastTarget = false;
+            lockedCheck.rectTransform.anchorMin = lockedCheck.rectTransform.anchorMax = Vector2.right;
+            lockedCheck.rectTransform.sizeDelta = new Vector2(40, 40);
+            lockedCheck.rectTransform.anchoredPosition = new Vector2(-25, 25);
+            lockedCheck.enabled = false;
             BuildBadge();
         }
 
@@ -215,7 +221,8 @@ namespace PokerDefense.UI
             jokerIcon.raycastTarget = false;
         }
 
-        // 교체를 마친 카드도 숫자와 무늬가 선명하도록 바탕만 어둡게 한다.
+        // 상태를 크기·높이·테두리·배지 문구로 반영함
+        // 교체한 카드는 숫자와 무늬가 선명하도록 흐리게 하지 않고 바탕만 어둡게 함
         public void SetState(CardState next)
         {
             state = next;
@@ -226,12 +233,17 @@ namespace PokerDefense.UI
             stateScale = up ? PickScale : 1f;
             ApplyScale();
             RectTransform rect = (RectTransform)transform;
+            if (lifted == false)
+            {
+                restY = rect.anchoredPosition.y;
+            }
+            lifted = up;
             rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, restY + (up ? PickLift : 0f));
             rankLabel.rectTransform.anchoredPosition = new Vector2(0, up ? 53 : 42);
             suitIcon.rectTransform.anchoredPosition = new Vector2(0, up ? -29 : -44);
             suitIcon.rectTransform.sizeDelta = new Vector2(150, up ? 66 : 76);
-            face.color = locked ? new Color32(201, 204, 204, 255) : Color.white;
-            check.enabled = locked;
+            face.color = locked ? LockedFaceColor : Color.white;
+            lockedCheck.enabled = locked;
 
             // 조커 자리는 버튼 비활성 색으로 어두워지지 않게 버튼은 켜 두고 누르기만 막음
             group.blocksRaycasts = next != CardState.Joker;

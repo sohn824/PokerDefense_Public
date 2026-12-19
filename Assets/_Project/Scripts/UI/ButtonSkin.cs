@@ -102,16 +102,17 @@ namespace PokerDefense.UI
             }
 
             Color fill = lastOn ? RoleColor() : UiStyle.ButtonDisabled;
+            // 상단 HUD 버튼과 아래 행동 버튼은 테이블 전용 색을 씀
             bool tableButton = plate != null && plate.IsTableButton;
             if (plate != null && plate.IsHudButton && lastOn)
             {
-                fill = plate.IsSpeedButton ? new Color32(15, 89, 69, 255) : new Color32(68, 24, 38, 255);
+                fill = plate.IsSpeedButton ? UiStyle.HudSpeedButton : UiStyle.HudButton;
             }
             if (tableButton)
             {
-                fill = !lastOn ? new Color32(41, 36, 41, 255)
-                    : role == Role.Primary ? new Color32(13, 102, 75, 255)
-                    : new Color32(119, 32, 53, 255);
+                fill = !lastOn ? UiStyle.TableButtonDisabled
+                    : role == Role.Primary ? UiStyle.TableButtonPrimary
+                    : UiStyle.TableButtonSecondary;
             }
 
             // 누르는 동안 살짝 밝게
@@ -128,11 +129,11 @@ namespace PokerDefense.UI
                     : role == Role.Primary ? UiStyle.BorderPrimary : UiStyle.Border;
                 if (plate.IsHudButton && lastOn)
                 {
-                    edge = new Color32(226, 179, 103, 255);
+                    edge = UiStyle.HudButtonEdge;
                 }
                 if (tableButton)
                 {
-                    edge = lastOn ? new Color32(245, 200, 120, 255) : new Color32(122, 101, 77, 255);
+                    edge = lastOn ? UiStyle.TableButtonEdge : UiStyle.TableButtonEdgeMuted;
                 }
                 plate.Configure(fill, edge, false);
             }

@@ -23,10 +23,25 @@ namespace PokerDefense.UI
         // 칸 깜빡임 종류 (합치기·조합할 수 있는 칸, 처음 몇 Run의 배치 안내)
         public enum Pulse { None, Merge, Combine, Place }
 
+        // 칸 테두리 이미지 - 배치 안내(씬에 연결된 기본), 고른 칸, 합치기, 조합, 목표 재료
         Sprite placeFrame;
-        static Sprite selectedFrame, mergeFrame, combineFrame, goalFrame;
+        static Sprite selectedFrame;
+        static Sprite mergeFrame;
+        static Sprite combineFrame;
+        static Sprite goalFrame;
+
+        // 목표 조합의 재료 칸인지 (다른 표시가 없어도 테두리를 켜 둠)
         bool goalMaterial;
+
+        // 깜빡이는 빠르기와 투명도 범위 (배치 안내는 더 옅게)
         const float PulseSpeed = 4f;
+        const float PlaceAlphaMin = 0.36f;
+        const float PlaceAlphaMax = 0.68f;
+        const float PulseAlphaMin = 0.68f;
+        const float PulseAlphaMax = 1f;
+
+        // 깜빡이지 않는 배치 안내 테두리의 투명도
+        const float PlaceFrameAlpha = 0.48f;
 
         // 조합 표시의 위치 오프셋 (칸 오른쪽 위)과 커졌다 작아지는 정도
         static readonly Vector3 CombineMarkPosition = new Vector3(0.34f, 0.2f, 0f);
@@ -270,8 +285,10 @@ namespace PokerDefense.UI
 
             if (pulse != Pulse.None)
             {
-                float alpha = pulse == Pulse.Place ? Mathf.Lerp(.36f, .68f, wave) : Mathf.Lerp(.68f, 1f, wave);
-                highlight.color = new Color(1, 1, 1, alpha);
+                float alpha = pulse == Pulse.Place
+                    ? Mathf.Lerp(PlaceAlphaMin, PlaceAlphaMax, wave)
+                    : Mathf.Lerp(PulseAlphaMin, PulseAlphaMax, wave);
+                highlight.color = new Color(1f, 1f, 1f, alpha);
             }
 
             if (combineMark != null && combineMark.gameObject.activeSelf)
@@ -808,17 +825,17 @@ namespace PokerDefense.UI
             return scale;
         }
 
-        // 고른 칸은 노랑, 깜빡임을 받은 칸은 그 색으로 깜빡이고, 나머지 켜진 칸은 흰색
+        // 칸 상태에 맞는 테두리 이미지를 골라 켬 (깜빡임을 받은 칸은 Update에서 깜빡임)
         public void SetHighlight(bool on, bool selected, Pulse kind = Pulse.None)
         {
             highlight.enabled = on || goalMaterial;
             pulse = on && selected == false ? kind : Pulse.None;
-            // 선택과 즉시 가능한 행동을 우선하고, 목표 재료는 글자 표시도 유지한다.
+            // 고른 칸 > 합치기 > 조합 > 목표 재료 > 배치 안내 순으로 테두리를 고름
             highlight.sprite = selected ? selectedFrame
                 : pulse == Pulse.Merge ? mergeFrame
                 : pulse == Pulse.Combine ? combineFrame
                 : goalMaterial ? goalFrame : placeFrame;
-            highlight.color = highlight.sprite == placeFrame ? new Color(1, 1, 1, .48f) : Color.white;
+            highlight.color = highlight.sprite == placeFrame ? new Color(1f, 1f, 1f, PlaceFrameAlpha) : Color.white;
         }
 
         // 누를 수 없는 칸은 hitbox를 꺼서 Physics2D 검사에서 아예 빠지게 함

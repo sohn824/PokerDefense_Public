@@ -7,22 +7,33 @@ namespace PokerDefense.UI
      * ArenaPanelGraphic
      *
      * 모서리를 비스듬히 깎은 패널을 텍스처 없이 메시로 그리는 UI 컴포넌트 (해상도에 영향 받지 않음)
+     *
+     * 마감(Finish)이 Default면 기본 팔각형 패널을 그림
+     * 그 밖의 마감은 테이블 UI용 모양으로 그림 (손패 판 장식, 배너, 확률판, 버튼, 배지 등)
      */
     [AddComponentMenu("UI/Arena Panel Graphic")]
     public sealed class ArenaPanelGraphic : MaskableGraphic
     {
+        // 패널을 그리는 모양 (마감)
+        // Hand - 손패 판 양옆 장식만 / Banner - 이번 적 바·족보 설명 판 / Odds - 교체 확률판 / Footer - 아래 행동 영역 그늘
+        // Action - 아래 행동 버튼 / Badge - 카드 상태 배지 / Hud - 상단 바
+        // Navigation - 상단 메뉴·족보·조합·딜미터 버튼 / Speed - 배속 버튼
         public enum Finish { Default, Hand, Banner, Odds, Footer, Action, Badge, Hud, Navigation, Speed }
+
         [SerializeField] Finish finish;
 
+        // 마감을 바꾸고 메시를 다시 그림
         public void SetFinish(Finish value)
         {
             finish = value;
             SetVerticesDirty();
         }
 
+        // ButtonSkin이 버튼 종류에 맞는 색을 고를 때 씀
         public bool IsTableButton => finish == Finish.Action;
         public bool IsHudButton => finish == Finish.Navigation || finish == Finish.Speed;
         public bool IsSpeedButton => finish == Finish.Speed;
+
         [SerializeField] Color rim = new Color(0.30f, 0.22f, 0.12f, 1f);
         [SerializeField] float corner = 12f;
         [SerializeField] float border = 2f;
@@ -77,16 +88,17 @@ namespace PokerDefense.UI
             Quad(vh, new Rect(r.xMax - 22f - span, r.yMax - 3f, span, 2f), rim);
         }
 
+        // Default가 아닌 마감을 그림
         void DrawTablePanel(VertexHelper vh, Rect r)
         {
-            Color gold = new Color32(224, 177, 95, 255);
-            Color bronze = new Color32(110, 67, 32, 255);
+            Color gold = UiStyle.TableGold;
+            Color bronze = UiStyle.TableBronze;
             if (finish == Finish.Hand)
             {
-                // 중앙은 비워서 테이블의 펠트가 그대로 보이게 한다.
+                // 가운데는 비워 테이블 펠트가 그대로 보이게 함
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    float x = r.center.x + side * (r.width * .5f - 47f);
+                    float x = r.center.x + side * (r.width * 0.5f - 47f);
                     float y = r.center.y;
                     Quad(vh, new Rect(x - 1, y - 82, 2, 58), bronze);
                     Quad(vh, new Rect(x - 1, y + 24, 2, 58), bronze);
@@ -97,8 +109,7 @@ namespace PokerDefense.UI
             }
             if (finish == Finish.Footer)
             {
-                Color shade = new Color32(9, 5, 6, 145);
-                Polygon(vh, r, 0, Color.clear, shade);
+                Polygon(vh, r, 0, Color.clear, UiStyle.FooterShade);
                 return;
             }
             if (finish == Finish.Badge)
@@ -110,13 +121,13 @@ namespace PokerDefense.UI
 
             bool action = IsTableButton || IsHudButton;
             bool banner = finish == Finish.Banner;
-            Color edge = action ? rim : banner ? gold : new Color32(166, 134, 79, 255);
-            Color fill = action ? color : banner ? new Color32(58, 17, 30, 255) : new Color32(9, 42, 38, 255);
+            Color edge = action ? rim : banner ? gold : UiStyle.OddsEdge;
+            Color fill = action ? color : banner ? UiStyle.BannerFill : UiStyle.OddsFill;
             float cut = IsTableButton ? 22 : 16;
             float lip = IsTableButton ? 5 : 3;
-            Polygon(vh, r, cut, edge, edge * new Color(.48f, .42f, .38f));
-            Polygon(vh, Inset(r, lip), cut - lip, fill * new Color(1.25f, 1.25f, 1.25f), fill * new Color(.58f, .58f, .62f));
-            Color line = edge * new Color(.85f, .85f, .85f, .55f);
+            Polygon(vh, r, cut, edge, edge * new Color(0.48f, 0.42f, 0.38f));
+            Polygon(vh, Inset(r, lip), cut - lip, fill * new Color(1.25f, 1.25f, 1.25f), fill * new Color(0.58f, 0.58f, 0.62f));
+            Color line = edge * new Color(0.85f, 0.85f, 0.85f, 0.55f);
             Quad(vh, new Rect(r.xMin + 28, r.yMax - 11, r.width - 56, 2), line);
             Quad(vh, new Rect(r.xMin + 28, r.yMin + 9, r.width - 56, 2), line);
             if (finish == Finish.Hud)
@@ -132,13 +143,15 @@ namespace PokerDefense.UI
             }
         }
 
+        // x 위치에 세로 구분선과 가운데 마름모를 그림
         static void Divider(VertexHelper vh, float x, Rect r, Color tint)
         {
-            Color line = tint * new Color(1f, 1f, 1f, .48f);
+            Color line = tint * new Color(1f, 1f, 1f, 0.48f);
             Quad(vh, new Rect(x - 1, r.yMin + 26, 2, r.height - 52), line);
             Diamond(vh, x, r.center.y, 6, tint);
         }
 
+        // (x, y)를 중심으로 세로로 조금 긴 마름모를 그림
         static void Diamond(VertexHelper vh, float x, float y, float radius, Color tint)
         {
             int n = vh.currentVertCount;

@@ -16,9 +16,11 @@ namespace PokerDefense.Editor
      *
      * 연결과 조작 영역은 그대로 두고 씬 UI의 외형만 다시 입히는 클래스
      * 메뉴에서 몇 번이든 다시 적용할 수 있음
+     * 패널과 버튼에는 이름·위치에 맞는 마감(ArenaPanelGraphic.Finish)을 입힘
      */
     public static class ArenaUiVisualSetup
     {
+        // 상단 HUD의 배속 버튼과 메뉴·족보·조합·딜미터 버튼에 마감을 입힘 (씬을 새로 만들 때 GameLoopSetup도 씀)
         internal static void StyleHudButton(string name, ArenaPanelGraphic plate)
         {
             switch (name)

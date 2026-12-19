@@ -38,6 +38,28 @@ namespace PokerDefense.UI
         // 제목 금색 - 결과 화면·라운드 결과 제목
         public static readonly Color TitleGold = new Color(0.92f, 0.78f, 0.53f, 1f);
 
+        // 테이블 장식 - 장식선·마름모의 금색과 청동색
+        public static readonly Color TableGold   = new Color32(224, 177, 95, 255);
+        public static readonly Color TableBronze = new Color32(110, 67, 32, 255);
+
+        // 테이블 패널 - 배너 바탕, 확률판 바탕·테두리, 아래 행동 영역 그늘
+        public static readonly Color BannerFill  = new Color32(58, 17, 30, 255);
+        public static readonly Color OddsFill    = new Color32(9, 42, 38, 255);
+        public static readonly Color OddsEdge    = new Color32(166, 134, 79, 255);
+        public static readonly Color FooterShade = new Color32(9, 5, 6, 145);
+
+        // 상단 HUD 버튼 - 메뉴류는 자주, 배속은 초록, 테두리는 밝은 금색
+        public static readonly Color HudButton      = new Color32(68, 24, 38, 255);
+        public static readonly Color HudSpeedButton = new Color32(15, 89, 69, 255);
+        public static readonly Color HudButtonEdge  = new Color32(226, 179, 103, 255);
+
+        // 아래 행동 버튼 - 주 행동은 초록, 보조는 자주, 비활성은 어두운 회색
+        public static readonly Color TableButtonPrimary   = new Color32(13, 102, 75, 255);
+        public static readonly Color TableButtonSecondary = new Color32(119, 32, 53, 255);
+        public static readonly Color TableButtonDisabled  = new Color32(41, 36, 41, 255);
+        public static readonly Color TableButtonEdge      = new Color32(245, 200, 120, 255);
+        public static readonly Color TableButtonEdgeMuted = new Color32(122, 101, 77, 255);
+
         // 글자 크기 네 단계 - 제목 / 행동(버튼) / 본문 / 보조
         public const float TitleSize   = 72f;
         public const float ActionSize  = 40f;
