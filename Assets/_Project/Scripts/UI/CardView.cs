@@ -210,8 +210,8 @@ namespace PokerDefense.UI
             GameObject go = new GameObject("JokerIcon", typeof(RectTransform));
             RectTransform rect = (RectTransform)go.transform;
             rect.SetParent(transform, false);
-            rect.anchorMin = new Vector2(0.04f, 0.1f);
-            rect.anchorMax = new Vector2(0.96f, 0.9f);
+            rect.anchorMin = new Vector2(0.1f, 0.1f);
+            rect.anchorMax = new Vector2(0.9f, 0.9f);
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
             rect.SetSiblingIndex(suitIcon.transform.GetSiblingIndex() + 1);
