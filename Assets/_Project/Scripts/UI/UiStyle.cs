@@ -59,6 +59,11 @@ namespace PokerDefense.UI
         public static readonly Color TableButtonDisabled  = new Color32(41, 36, 41, 255);
         public static readonly Color TableButtonEdge      = new Color32(245, 200, 120, 255);
         public static readonly Color TableButtonEdgeMuted = new Color32(122, 101, 77, 255);
+        public static readonly Color TabIdle = new Color32(31, 53, 52, 255);
+        public static readonly Color TabEdge = new Color32(78, 107, 99, 255);
+        public static readonly Color RowEven = new Color32(15, 41, 40, 255);
+        public static readonly Color RowOdd = new Color32(10, 30, 32, 255);
+        public static readonly Color WindowShade = new Color32(3, 5, 9, 241);
 
         // 글자 크기 네 단계 - 제목 / 행동(버튼) / 본문 / 보조
         public const float TitleSize   = 72f;

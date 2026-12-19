@@ -24,6 +24,23 @@ namespace PokerDefense.UI
         Image image;
         Selectable selectable;
         bool lastOn;
+        bool tab;
+        bool selectedTab;
+
+        public void StyleTab(bool selected)
+        {
+            tab = true;
+            selectedTab = selected;
+            plate.SetFinish(ArenaPanelGraphic.Finish.Tab);
+            Apply();
+        }
+
+        public void StyleAction(bool primary)
+        {
+            role = primary ? Role.Primary : Role.Secondary;
+            plate.SetFinish(ArenaPanelGraphic.Finish.Action);
+            Apply();
+        }
         bool pressed;
 
         public void SetPlate(ArenaPanelGraphic value)
@@ -102,6 +119,10 @@ namespace PokerDefense.UI
             }
 
             Color fill = lastOn ? RoleColor() : UiStyle.ButtonDisabled;
+            if (tab)
+            {
+                fill = selectedTab ? UiStyle.TableButtonPrimary : UiStyle.TabIdle;
+            }
             // 상단 HUD 버튼과 아래 행동 버튼은 테이블 전용 색을 씀
             bool tableButton = plate != null && plate.IsTableButton;
             if (plate != null && plate.IsHudButton && lastOn)
@@ -134,6 +155,10 @@ namespace PokerDefense.UI
                 if (tableButton)
                 {
                     edge = lastOn ? UiStyle.TableButtonEdge : UiStyle.TableButtonEdgeMuted;
+                }
+                if (tab)
+                {
+                    edge = selectedTab ? UiStyle.TableButtonEdge : UiStyle.TabEdge;
                 }
                 plate.Configure(fill, edge, false);
             }

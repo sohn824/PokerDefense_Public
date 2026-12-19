@@ -18,7 +18,7 @@ namespace PokerDefense.UI
         // Hand - 손패 판 양옆 장식만 / Banner - 이번 적 바·족보 설명 판 / Odds - 교체 확률판 / Footer - 아래 행동 영역 그늘
         // Action - 아래 행동 버튼 / Badge - 카드 상태 배지 / Hud - 상단 바
         // Navigation - 상단 메뉴·족보·조합·딜미터 버튼 / Speed - 배속 버튼
-        public enum Finish { Default, Hand, Banner, Odds, Footer, Action, Badge, Hud, Navigation, Speed, Summon, Mythic }
+        public enum Finish { Default, Hand, Banner, Odds, Footer, Action, Badge, Hud, Navigation, Speed, Summon, Mythic, Window, Tab }
 
         float sheen;
 
@@ -71,6 +71,17 @@ namespace PokerDefense.UI
                 return;
             }
 
+            if (finish == Finish.Window)
+            {
+                DrawWindow(vh, r);
+                return;
+            }
+            if (finish == Finish.Tab)
+            {
+                Polygon(vh, r, 13, rim, rim * new Color(.65f, .57f, .48f));
+                Polygon(vh, Inset(r, 3), 11, color, color * new Color(.62f, .67f, .67f));
+                return;
+            }
             if (finish == Finish.Summon || finish == Finish.Mythic)
             {
                 DrawSummonPlate(vh, r);
@@ -106,6 +117,27 @@ namespace PokerDefense.UI
         }
 
         // Default가 아닌 마감을 그림
+        // 제목 띠는 위쪽에 고정하고 목록 길이에 따라 본문만 늘린다.
+        static void DrawWindow(VertexHelper vh, Rect r)
+        {
+            Polygon(vh, r, 38, UiStyle.TableButtonEdge, UiStyle.TableBronze);
+            Polygon(vh, Inset(r, 5), 35, new Color32(35, 20, 17, 255), Color.black);
+            Polygon(vh, Inset(r, 13), 30, UiStyle.OddsEdge, UiStyle.TableBronze);
+            Polygon(vh, Inset(r, 15), 28, new Color32(12, 43, 39, 255), new Color32(5, 16, 20, 255));
+            var band = new Rect(r.xMin + 16, r.yMax - 164, r.width - 32, 148);
+            Polygon(vh, band, 27, new Color32(90, 25, 42, 255), new Color32(42, 12, 25, 255));
+            Quad(vh, new Rect(band.xMin + 27, band.yMin, band.width - 54, 3), UiStyle.OddsEdge);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = r.center.x + side * (r.width / 2 - 84);
+                float y = band.center.y;
+                Quad(vh, new Rect(side < 0 ? x : x - 96, y - 1, 96, 2), UiStyle.TableGold);
+                Diamond(vh, x, y, 14, UiStyle.TableGold);
+                Diamond(vh, x, y, 9, UiStyle.BannerFill);
+                Diamond(vh, x - side * 30, y, 5, UiStyle.TitleGold);
+            }
+        }
+
         void DrawTablePanel(VertexHelper vh, Rect r)
         {
             Color gold = UiStyle.TableGold;

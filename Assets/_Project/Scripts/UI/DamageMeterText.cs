@@ -124,11 +124,22 @@ namespace PokerDefense.UI
         {
             var rect = Rect(text, root, x, y, width, height);
             var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = rect.gameObject.AddComponent<Image>();
-            button.targetGraphic.color = UiStyle.BorderMuted;
+            rect.gameObject.AddComponent<CanvasRenderer>();
+            var surface = rect.gameObject.AddComponent<ArenaPanelGraphic>();
+            surface.SetFinish(ArenaPanelGraphic.Finish.Tab);
+            button.targetGraphic = surface;
+            StyleButton(button, false);
             button.onClick.AddListener(click);
             Label(rect, "Label", 0, 0, width, 31, TextAlignmentOptions.Center).text = text;
             return button;
+        }
+
+        static void StyleButton(Button button, bool selected)
+        {
+            var surface = (ArenaPanelGraphic)button.targetGraphic;
+            surface.Configure(selected ? UiStyle.TableButtonPrimary : UiStyle.TabIdle,
+                selected ? UiStyle.TableButtonEdge : UiStyle.TabEdge, false);
+            surface.raycastTarget = true;
         }
 
         void SelectTab(bool showTotal)
@@ -171,8 +182,8 @@ namespace PokerDefense.UI
                 recentTab.gameObject.SetActive(history);
                 totalTab.gameObject.SetActive(history);
                 recentTab.interactable = recent.HasValue;
-                recentTab.targetGraphic.color = cumulative ? UiStyle.BorderMuted : UiStyle.ButtonPrimary;
-                totalTab.targetGraphic.color = cumulative ? UiStyle.ButtonPrimary : UiStyle.BorderMuted;
+                StyleButton(recentTab, !cumulative);
+                StyleButton(totalTab, cumulative);
                 previous.gameObject.SetActive(history && pages > 1);
                 next.gameObject.SetActive(history && pages > 1);
                 previous.interactable = page > 0;
@@ -269,12 +280,15 @@ namespace PokerDefense.UI
         Row CreateRow(int index)
         {
             var line = Rect("Unit", root, 0, -HeaderHeight - (index + 0.5f) * rowHeight, 880, rowHeight);
+            var stripe = line.gameObject.AddComponent<Image>();
+            stripe.color = index % 2 == 0 ? UiStyle.RowEven : UiStyle.RowOdd;
+            stripe.raycastTarget = false;
             float size = rowHeight - 6f;
             var portrait = Rect("Portrait", line, -410, 0, size, size).gameObject.AddComponent<RawImage>();
             portrait.raycastTarget = false;
-            var track = Rect("Track", line, 41, 0, 234, 12).gameObject.AddComponent<Image>();
+            var track = Rect("Track", line, 41, 0, 224, 15).gameObject.AddComponent<Image>();
             track.raycastTarget = false;
-            track.color = new Color(0.23f, 0.26f, 0.32f);
+            track.color = new Color32(52, 79, 78, 255);
             var fill = Rect("Damage", track.transform, 0, 0, 0, 0);
             fill.anchorMin = fill.pivot = Vector2.zero;
             var accent = fill.gameObject.AddComponent<Image>();

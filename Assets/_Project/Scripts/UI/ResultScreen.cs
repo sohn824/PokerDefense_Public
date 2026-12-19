@@ -36,7 +36,24 @@ namespace PokerDefense.UI
 
         void Awake()
         {
-            titleY = titleLabel.rectTransform.anchoredPosition.y;
+            panel.GetComponent<Image>().color = UiStyle.WindowShade;
+            var frame = panel.transform.Find("ArenaModalFrame").GetComponent<ArenaPanelGraphic>();
+            frame.SetFinish(ArenaPanelGraphic.Finish.Window);
+            frame.rectTransform.anchorMin = frame.rectTransform.anchorMax = new Vector2(.5f, .5f);
+            frame.rectTransform.sizeDelta = new Vector2(980, 1460);
+            titleY = 640f;
+            titleLabel.rectTransform.anchoredPosition = new Vector2(0, titleY);
+            titleLabel.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 580);
+            titleLabel.color = UiStyle.TitleGold;
+            bodyLabel.color = UiStyle.TextBody;
+            restartButton.GetComponent<ButtonSkin>().StyleAction(true);
+            var back = panel.transform.Find("ReturnTitle");
+            if (back != null)
+            {
+                back.GetComponent<ButtonSkin>().StyleAction(false);
+                ((RectTransform)back).sizeDelta = new Vector2(700, 116);
+                ((RectTransform)restartButton.transform).sizeDelta = new Vector2(700, 116);
+            }
             meter = new DamageMeterView(bodyLabel, 52f);
             restartButton.onClick.AddListener(Restart);
             flow.FlowChanged += Refresh;
@@ -154,7 +171,7 @@ namespace PokerDefense.UI
             }
 
             meter.ShowHistory(lastRound, flow.RankedDamage(), MeterRows);
-            bodyLabel.lineSpacing = 0f;
+            bodyLabel.lineSpacing = 6f;
             bodyLabel.text = body.ToString();
             FitResult(challenge);
         }

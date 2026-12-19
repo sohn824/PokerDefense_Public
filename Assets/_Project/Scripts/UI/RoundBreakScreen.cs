@@ -42,16 +42,33 @@ namespace PokerDefense.UI
 
         void Awake()
         {
+            panel.GetComponent<Image>().color = UiStyle.WindowShade;
+            plate.GetComponentInChildren<ArenaPanelGraphic>(true).SetFinish(ArenaPanelGraphic.Finish.Window);
+            titleLabel.color = UiStyle.TitleGold;
+            hintLabel.color = UiStyle.TitleGold;
+            bodyLabel.color = UiStyle.TextBody;
             flow.RoundSettled += OnRoundSettled;
             dismissArea.onClick.AddListener(Proceed);
             panel.SetActive(false);
+
+            // 상단 바로가기 버튼 위에 피해 기록을 띄우고 메뉴와 안내창은 그 위에 둔다.
+            panel.AddComponent<Canvas>();
+            panel.AddComponent<GraphicRaycaster>();
 
             meter = new DamageMeterView(bodyLabel, 62f);
             plateSize = plate.sizeDelta;
             titleY = titleLabel.rectTransform.anchoredPosition.y;
             hintY = hintLabel.rectTransform.anchoredPosition.y;
-            bodyTop = titleY - titleLabel.rectTransform.sizeDelta.y * 0.5f;
+            bodyTop = plateSize.y * .5f - 182f;
             bodyBottom = hintY + hintLabel.rectTransform.sizeDelta.y * 0.5f;
+        }
+
+        void OpenPanel()
+        {
+            panel.SetActive(true);
+            var overlay = panel.GetComponent<Canvas>();
+            overlay.overrideSorting = true;
+            overlay.sortingOrder = 100;
         }
 
         void OnDestroy()
@@ -86,7 +103,7 @@ namespace PokerDefense.UI
             meter.ShowHistory(s, totals, 10);
             hintLabel.text = Loc.T("break.tap_close");
             FitBody();
-            panel.SetActive(true);
+            OpenPanel();
         }
 
         // 직전 전투가 없는 1라운드에 딜미터 버튼을 누르면 기록이 없다는 안내를 띄움
@@ -104,7 +121,7 @@ namespace PokerDefense.UI
             hintLabel.text = Loc.T("break.tap_close");
             FitBody();
 
-            panel.SetActive(true);
+            OpenPanel();
         }
 
         void Show(GameFlowController.RoundSummary s, int meterRows, string hint)
@@ -116,7 +133,7 @@ namespace PokerDefense.UI
             hintLabel.text = hint;
             FitBody();
 
-            panel.SetActive(true);
+            OpenPanel();
         }
 
         // 본문을 제목과 안내 문구 사이에 두고, 넘치면 넘친 만큼 판을 늘려 제목은 위로, 안내 문구는 아래로 밀어냄

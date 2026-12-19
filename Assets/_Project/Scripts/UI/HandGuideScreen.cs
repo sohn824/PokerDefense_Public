@@ -80,11 +80,19 @@ namespace PokerDefense.UI
         // 조합 결과 유닛이 이미 보드에 있을 때 표시하는 색
         const string OwnedColor = "#8FC7FF";
         static readonly Color TabOn = UiStyle.TitleGold;
-        static readonly Color TabOff = UiStyle.TextMuted;
+        static readonly Color TabOff = UiStyle.TextBody;
 
         void Awake()
         {
             flow = FindAnyObjectByType<GameFlowController>();
+            panel.GetComponent<Image>().color = UiStyle.WindowShade;
+            title.transform.parent.GetComponent<ArenaPanelGraphic>().SetFinish(ArenaPanelGraphic.Finish.Window);
+            title.color = UiStyle.TitleGold;
+            title.rectTransform.anchoredPosition = new Vector2(0, 640);
+            description.color = UiStyle.TextBody;
+            scroll.viewport.GetComponent<Image>().color = UiStyle.RowOdd;
+            scroll.verticalScrollbar.targetGraphic.color = UiStyle.TableGold;
+            closeButton.GetComponent<ButtonSkin>().StyleAction(false);
             openButton.onClick.AddListener(Open);
             combinationButton.onClick.AddListener(OpenCombinations);
             closeButton.onClick.AddListener(Close);
@@ -164,8 +172,10 @@ namespace PokerDefense.UI
         void Show(Tab tab)
         {
             bool hands = tab == Tab.Hands;
-            handTabMark.SetActive(hands);
-            combinationTabMark.SetActive(hands == false);
+            handTabMark.SetActive(false);
+            combinationTabMark.SetActive(false);
+            handTab.GetComponent<ButtonSkin>().StyleTab(hands);
+            combinationTab.GetComponent<ButtonSkin>().StyleTab(!hands);
             handTab.GetComponentInChildren<TMP_Text>().color = hands ? TabOn : TabOff;
             combinationTab.GetComponentInChildren<TMP_Text>().color = hands ? TabOff : TabOn;
             title.text = hands ? Loc.T("guide.hands_title") : Loc.T("guide.combos_title");
@@ -228,6 +238,13 @@ namespace PokerDefense.UI
         {
             var row = rows[index];
             var button = row.GetComponent<Button>();
+            var background = row.GetComponent<Image>();
+            if (background == null)
+            {
+                background = row.AddComponent<Image>();
+                row.transform.Find("Divider").GetComponent<Image>().color = UiStyle.TabEdge;
+            }
+            background.color = index % 2 == 0 ? UiStyle.RowEven : UiStyle.RowOdd;
             if (recipe == null || placement == null || GameSession.IsTutorial)
             {
                 if (button != null) button.enabled = false;
@@ -236,15 +253,15 @@ namespace PokerDefense.UI
 
             if (button == null)
             {
-                var background = row.AddComponent<Image>();
-                background.color = Color.clear;
                 button = row.AddComponent<Button>();
                 button.targetGraphic = background;
                 button.navigation = new Navigation { mode = Navigation.Mode.None };
             }
             button.enabled = true;
-            button.targetGraphic.color = placement.Goal == recipe
-                ? new Color(1f, 0.76f, 0.29f, 0.14f) : Color.clear;
+            if (placement.Goal == recipe)
+            {
+                background.color = UiStyle.BannerFill;
+            }
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() =>
             {
@@ -325,8 +342,14 @@ namespace PokerDefense.UI
             float needed = details[index].GetPreferredValues(details[index].text, detail.rect.width, Mathf.Infinity).y;
             float extra = Mathf.Max(0f, needed - detail.rect.height);
             float height = row.rect.height + extra;
+            // 안내 문구가 늘어나도 초상화는 행의 세로 중앙에 둔다.
+            Transform portraitFrame = portraits[index].transform.parent;
             foreach (RectTransform child in row)
             {
+                if (child == portraitFrame)
+                {
+                    continue;
+                }
                 child.anchoredPosition += new Vector2(0f, extra * 0.5f);
             }
             detail.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, detail.rect.height + extra);
@@ -344,11 +367,11 @@ namespace PokerDefense.UI
             titles[index].text = $"<color=#EBC787>{HandCategoryNames.Of(category)}</color>  {NameText(unit, unitName)}";
 
             details[index].text =
-                $"<color=#9AA0B0>{HandCategoryNames.RuleOf(category)}</color>\n" +
+                $"<color=#B3C3C0>{HandCategoryNames.RuleOf(category)}</color>\n" +
                 StatsText(unit);
             if (unit.Special)
             {
-                details[index].text += $"\n<size=70%>{Loc.T("unit.hint_special")}</size>";
+                details[index].text += $"\n<size=82%>{Loc.T("unit.hint_special")}</size>";
             }
             details[index].text += RecipeLines(unit);
         }
@@ -363,7 +386,7 @@ namespace PokerDefense.UI
                 UnitDefinition other = recipe.first == unit ? recipe.second : recipe.second == unit ? recipe.first : null;
                 if (other != null)
                 {
-                    lines += $"\n<size=70%>{self} + {HandCategoryNames.MaterialOf(units, other)} → {recipe.result.DisplayName}</size>";
+                    lines += $"\n<size=82%>{self} + {HandCategoryNames.MaterialOf(units, other)} → {recipe.result.DisplayName}</size>";
                 }
             }
             return lines;
@@ -387,7 +410,7 @@ namespace PokerDefense.UI
                 materials += Loc.F("guide.ready_now", ReadyColor);
             }
 
-            details[index].text = materials + "\n" + StatsText(unit) + $"\n<size=70%>{(unit.CombinationOnly ? Loc.T("unit.hint_combination_only") : Loc.T("unit.hint_special"))}</size>"
+            details[index].text = materials + "\n" + StatsText(unit) + $"\n<size=82%>{(unit.CombinationOnly ? Loc.T("unit.hint_combination_only") : Loc.T("unit.hint_special"))}</size>"
                 + RecipeLines(unit);
         }
 
@@ -401,6 +424,7 @@ namespace PokerDefense.UI
             }
 
             RawImage portrait = portraits[index];
+            portrait.transform.parent.GetComponent<Image>().enabled = false;
             portrait.enabled = visual != null;
             if (visual != null)
             {
@@ -428,7 +452,7 @@ namespace PokerDefense.UI
 
         string MaterialText(UnitDefinition material, bool ready)
         {
-            return $"<color={(ready ? ReadyColor : "#9AA0B0")}>{HandCategoryNames.MaterialOf(units, material)}</color>";
+            return $"<color={(ready ? ReadyColor : "#B3C3C0")}>{HandCategoryNames.MaterialOf(units, material)}</color>";
         }
 
         // 보드에 재료로 쓸 수 있는 material 수 (랭크 있으면 ★3)
