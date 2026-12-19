@@ -19,6 +19,22 @@ namespace PokerDefense.Editor
      */
     public static class ArenaUiVisualSetup
     {
+        internal static void StyleHudButton(string name, ArenaPanelGraphic plate)
+        {
+            switch (name)
+            {
+                case "SpeedButton":
+                    plate.SetFinish(ArenaPanelGraphic.Finish.Speed);
+                    break;
+                case "MenuButton":
+                case "HandGuideButton":
+                case "CombinationGuideButton":
+                case "DamageMeterButton":
+                    plate.SetFinish(ArenaPanelGraphic.Finish.Navigation);
+                    break;
+            }
+        }
+
         [MenuItem("Tools/Poker Defense/Apply Arena UI Visuals")]
         public static void Apply()
         {
@@ -66,6 +82,8 @@ namespace PokerDefense.Editor
                 var surface = Skin(rt, UiStyle.Plate, name == "ThreatBar" ? UiStyle.BorderMuted : UiStyle.Border, true);
                 surface.SetFinish(name switch
                 {
+                    "HudBar" => ArenaPanelGraphic.Finish.Hud,
+                    "ThreatBar" => ArenaPanelGraphic.Finish.Banner,
                     "HandPlate" => ArenaPanelGraphic.Finish.Hand,
                     "DetailPlate" => ArenaPanelGraphic.Finish.Banner,
                     "BottomBarPlate" => ArenaPanelGraphic.Finish.Footer,
@@ -80,6 +98,7 @@ namespace PokerDefense.Editor
                 {
                     plate.SetFinish(ArenaPanelGraphic.Finish.Action);
                 }
+                StyleHudButton(skin.name, plate);
                 skin.SetPlate(plate);
                 Button button = skin.GetComponent<Button>();
 
@@ -118,6 +137,11 @@ namespace PokerDefense.Editor
                 if (name == "Rank" || name == "SuitIcon")
                 {
                     continue;
+                }
+
+                if (name == "WaveLabel")
+                {
+                    text.color = UiStyle.TitleGold;
                 }
 
                 if (name == "CategoryLabel")

@@ -11,7 +11,7 @@ namespace PokerDefense.UI
     [AddComponentMenu("UI/Arena Panel Graphic")]
     public sealed class ArenaPanelGraphic : MaskableGraphic
     {
-        public enum Finish { Default, Hand, Banner, Odds, Footer, Action, Badge }
+        public enum Finish { Default, Hand, Banner, Odds, Footer, Action, Badge, Hud, Navigation, Speed }
         [SerializeField] Finish finish;
 
         public void SetFinish(Finish value)
@@ -21,6 +21,8 @@ namespace PokerDefense.UI
         }
 
         public bool IsTableButton => finish == Finish.Action;
+        public bool IsHudButton => finish == Finish.Navigation || finish == Finish.Speed;
+        public bool IsSpeedButton => finish == Finish.Speed;
         [SerializeField] Color rim = new Color(0.30f, 0.22f, 0.12f, 1f);
         [SerializeField] float corner = 12f;
         [SerializeField] float border = 2f;
@@ -106,22 +108,35 @@ namespace PokerDefense.UI
                 return;
             }
 
-            bool action = finish == Finish.Action;
+            bool action = IsTableButton || IsHudButton;
             bool banner = finish == Finish.Banner;
             Color edge = action ? rim : banner ? gold : new Color32(166, 134, 79, 255);
             Color fill = action ? color : banner ? new Color32(58, 17, 30, 255) : new Color32(9, 42, 38, 255);
-            float cut = action ? 22 : 16;
-            float lip = action ? 5 : 3;
+            float cut = IsTableButton ? 22 : 16;
+            float lip = IsTableButton ? 5 : 3;
             Polygon(vh, r, cut, edge, edge * new Color(.48f, .42f, .38f));
             Polygon(vh, Inset(r, lip), cut - lip, fill * new Color(1.25f, 1.25f, 1.25f), fill * new Color(.58f, .58f, .62f));
             Color line = edge * new Color(.85f, .85f, .85f, .55f);
             Quad(vh, new Rect(r.xMin + 28, r.yMax - 11, r.width - 56, 2), line);
             Quad(vh, new Rect(r.xMin + 28, r.yMin + 9, r.width - 56, 2), line);
+            if (finish == Finish.Hud)
+            {
+                // 조커 카드와 게이지 양쪽 여백에 맞춘 구분선
+                Divider(vh, r.xMin + 174, r, gold);
+                Divider(vh, r.xMin + 592, r, gold);
+            }
             if (banner || (action && r.width > 300))
             {
                 Diamond(vh, r.xMin + 28, r.center.y, 7, edge);
                 Diamond(vh, r.xMax - 28, r.center.y, 7, edge);
             }
+        }
+
+        static void Divider(VertexHelper vh, float x, Rect r, Color tint)
+        {
+            Color line = tint * new Color(1f, 1f, 1f, .48f);
+            Quad(vh, new Rect(x - 1, r.yMin + 26, 2, r.height - 52), line);
+            Diamond(vh, x, r.center.y, 6, tint);
         }
 
         static void Diamond(VertexHelper vh, float x, float y, float radius, Color tint)

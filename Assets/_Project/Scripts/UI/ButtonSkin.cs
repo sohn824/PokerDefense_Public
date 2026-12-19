@@ -103,6 +103,10 @@ namespace PokerDefense.UI
 
             Color fill = lastOn ? RoleColor() : UiStyle.ButtonDisabled;
             bool tableButton = plate != null && plate.IsTableButton;
+            if (plate != null && plate.IsHudButton && lastOn)
+            {
+                fill = plate.IsSpeedButton ? new Color32(15, 89, 69, 255) : new Color32(68, 24, 38, 255);
+            }
             if (tableButton)
             {
                 fill = !lastOn ? new Color32(41, 36, 41, 255)
@@ -122,6 +126,10 @@ namespace PokerDefense.UI
                 Color edge = lastOn == false
                     ? UiStyle.BorderMuted
                     : role == Role.Primary ? UiStyle.BorderPrimary : UiStyle.Border;
+                if (plate.IsHudButton && lastOn)
+                {
+                    edge = new Color32(226, 179, 103, 255);
+                }
                 if (tableButton)
                 {
                     edge = lastOn ? new Color32(245, 200, 120, 255) : new Color32(122, 101, 77, 255);

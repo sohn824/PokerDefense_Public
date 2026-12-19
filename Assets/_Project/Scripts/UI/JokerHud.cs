@@ -30,8 +30,8 @@ namespace PokerDefense.UI
         const float CardScale = 0.46f;
         const float EmptyAlpha = 0.4f;
 
-        static readonly Color FilledColor = new Color(0.48f, 0.18f, 0.95f);
-        static readonly Color EmptyColor = new Color(1f, 1f, 1f, 0.06f);
+        static readonly Color FilledColor = new Color32(214, 170, 255, 255);
+        static readonly Color EmptyColor = new Color32(74, 99, 91, 255);
 
         readonly CanvasGroup card;
         readonly TMP_Text jokerLabel;

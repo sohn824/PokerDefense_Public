@@ -448,6 +448,7 @@ namespace PokerDefense.Editor
             frame.gameObject.AddComponent<CanvasRenderer>();
             ArenaPanelGraphic plate = frame.gameObject.AddComponent<ArenaPanelGraphic>();
             plate.raycastTarget = false;
+            ArenaUiVisualSetup.StyleHudButton(name, plate);
             skin.SetPlate(plate);
             TMP_Text label = Label("Label", rt, text, Vector2.zero, Vector2.zero, UiStyle.ActionSize);
             Stretch(label.rectTransform);
