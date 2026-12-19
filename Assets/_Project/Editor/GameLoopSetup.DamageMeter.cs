@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using PokerDefense.UI;
 using TMPro;
 using UnityEditor;
@@ -22,7 +21,7 @@ namespace PokerDefense.Editor
 
             EditorSceneManager.SaveOpenScenes();
             UnityEngine.SceneManagement.Scene game = EditorSceneManager.OpenScene(Scenes + "Game.unity");
-            font = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include).First(t => t.font != null).font;
+            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BodyFontPath);
             InstallDamageMeterButton();
             EditorSceneManager.SaveScene(game);
         }

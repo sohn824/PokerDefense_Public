@@ -29,8 +29,15 @@ namespace PokerDefense.UI
         Action pending;
         string defaultTitle;
 
+        const float WindowHeight = 1000f;
+
         void Awake()
         {
+            // 메뉴 창과 같은 모양으로 맞춤 (확인은 주 행동, 취소는 탭)
+            panel.GetComponent<Image>().color = UiStyle.WindowShade;
+            MenuScreen.StyleWindow(title.transform.parent.gameObject, WindowHeight);
+            confirm.GetComponent<ButtonSkin>().StyleAction(true);
+            cancel.GetComponent<ButtonSkin>().StyleTab(false);
             defaultTitle = title.text;
             panel.SetActive(false);
             confirm.onClick.AddListener(Confirm);

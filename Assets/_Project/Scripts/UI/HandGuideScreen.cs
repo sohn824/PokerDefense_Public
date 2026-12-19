@@ -69,6 +69,9 @@ namespace PokerDefense.UI
         // 결과 화면이 뜨면 버튼을 숨기려고 봄
         GameFlowController flow;
 
+        // 상세 글 크기 (1080 폭 기준 본문 최소 크기에 맞춤, 작게 붙이는 줄도 26 이상)
+        const float DetailSize = 28f;
+
         // 휠 한 칸에 움직이는 거리 (족보표 한 줄 높이)
         const float WheelStep = 150f;
 
@@ -86,13 +89,19 @@ namespace PokerDefense.UI
         {
             flow = FindAnyObjectByType<GameFlowController>();
             panel.GetComponent<Image>().color = UiStyle.WindowShade;
-            title.transform.parent.GetComponent<ArenaPanelGraphic>().SetFinish(ArenaPanelGraphic.Finish.Window);
+            var window = title.transform.parent.GetComponent<ArenaPanelGraphic>();
+            window.SetFinish(ArenaPanelGraphic.Finish.Window);
+            window.TitleRule = false;
             title.color = UiStyle.TitleGold;
             title.rectTransform.anchoredPosition = new Vector2(0, 640);
             description.color = UiStyle.TextBody;
+            foreach (TMP_Text detail in details)
+            {
+                detail.fontSize = DetailSize;
+            }
             scroll.viewport.GetComponent<Image>().color = UiStyle.RowOdd;
             scroll.verticalScrollbar.targetGraphic.color = UiStyle.TableGold;
-            closeButton.GetComponent<ButtonSkin>().StyleAction(false);
+            closeButton.GetComponent<ButtonSkin>().StyleAction(true);
             openButton.onClick.AddListener(Open);
             combinationButton.onClick.AddListener(OpenCombinations);
             closeButton.onClick.AddListener(Close);
@@ -364,16 +373,16 @@ namespace PokerDefense.UI
         void FillRow(int index, HandCategory category, UnitDefinition unit)
         {
             string unitName = ShowPortrait(index, unit);
-            titles[index].text = $"<color=#EBC787>{HandCategoryNames.Of(category)}</color>  {NameText(unit, unitName)}";
+            titles[index].text = $"<color={UiStyle.GoldHex}>{HandCategoryNames.Of(category)}</color>  {NameText(unit, unitName)}";
 
             details[index].text =
-                $"<color=#B3C3C0>{HandCategoryNames.RuleOf(category)}</color>\n" +
+                $"<color={UiStyle.MutedHex}>{HandCategoryNames.RuleOf(category)}</color>\n" +
                 StatsText(unit);
             if (unit.Special)
             {
-                details[index].text += $"\n<size=82%>{Loc.T("unit.hint_special")}</size>";
+                details[index].text += $"\n<size=93%>{Loc.T("unit.hint_special")}</size>";
             }
-            details[index].text += RecipeLines(unit);
+            // 이 유닛을 재료로 쓰는 조합은 조합표 탭에서 봄 (족보표는 족보 조건과 수치만)
         }
 
         // unit을 재료로 쓰는 레시피를 한 줄씩 (줄마다 앞에 줄바꿈, 없으면 빈 문자열)
@@ -386,7 +395,7 @@ namespace PokerDefense.UI
                 UnitDefinition other = recipe.first == unit ? recipe.second : recipe.second == unit ? recipe.first : null;
                 if (other != null)
                 {
-                    lines += $"\n<size=82%>{self} + {HandCategoryNames.MaterialOf(units, other)} → {recipe.result.DisplayName}</size>";
+                    lines += $"\n<size=93%>{self} + {HandCategoryNames.MaterialOf(units, other)} → {recipe.result.DisplayName}</size>";
                 }
             }
             return lines;
@@ -399,7 +408,7 @@ namespace PokerDefense.UI
             string unitName = ShowPortrait(index, unit);
             int owned = CountOnBoard(unit);
             string ownedText = owned > 1 ? Loc.F("guide.owned_count", OwnedColor, owned) : owned == 1 ? Loc.F("guide.owned", OwnedColor) : "";
-            titles[index].text = $"<color=#EBC787>{(placement != null && placement.Goal == recipe ? Loc.T("guide.goal") : Loc.T("guide.combo"))}</color>  {NameText(unit, unitName)}{ownedText}";
+            titles[index].text = $"<color={UiStyle.GoldHex}>{(placement != null && placement.Goal == recipe ? Loc.T("guide.goal") : Loc.T("guide.combo"))}</color>  {NameText(unit, unitName)}{ownedText}";
 
             // 같은 유닛 두 기를 쓰는 레시피면 두 번째 재료는 두 기째가 있어야 준비됨
             bool firstReady = ReadyOnBoard(recipe.first) >= 1;
@@ -410,7 +419,7 @@ namespace PokerDefense.UI
                 materials += Loc.F("guide.ready_now", ReadyColor);
             }
 
-            details[index].text = materials + "\n" + StatsText(unit) + $"\n<size=82%>{(unit.CombinationOnly ? Loc.T("unit.hint_combination_only") : Loc.T("unit.hint_special"))}</size>"
+            details[index].text = materials + "\n" + StatsText(unit) + $"\n<size=93%>{(unit.CombinationOnly ? Loc.T("unit.hint_combination_only") : Loc.T("unit.hint_special"))}</size>"
                 + RecipeLines(unit);
         }
 
@@ -452,7 +461,7 @@ namespace PokerDefense.UI
 
         string MaterialText(UnitDefinition material, bool ready)
         {
-            return $"<color={(ready ? ReadyColor : "#B3C3C0")}>{HandCategoryNames.MaterialOf(units, material)}</color>";
+            return $"<color={(ready ? ReadyColor : UiStyle.MutedHex)}>{HandCategoryNames.MaterialOf(units, material)}</color>";
         }
 
         // 보드에 재료로 쓸 수 있는 material 수 (랭크 있으면 ★3)

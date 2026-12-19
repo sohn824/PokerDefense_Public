@@ -167,7 +167,7 @@ namespace PokerDefense.UI
             if (lastRound.HasValue)
             {
                 body.AppendLine();
-                body.Append($"<color=#EBC787>{DamageMeterText.Summary(lastRound.Value)}</color>");
+                body.Append($"<color={UiStyle.GoldHex}>{DamageMeterText.Summary(lastRound.Value)}</color>");
             }
 
             meter.ShowHistory(lastRound, flow.RankedDamage(), MeterRows);

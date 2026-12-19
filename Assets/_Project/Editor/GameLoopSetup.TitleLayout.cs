@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using PokerDefense.UI;
 using TMPro;
 using UnityEditor;
@@ -23,7 +22,7 @@ namespace PokerDefense.Editor
 
             EditorSceneManager.SaveOpenScenes();
             UnityEngine.SceneManagement.Scene title = EditorSceneManager.OpenScene(Scenes + "Title.unity");
-            font = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include).First(t => t.font != null).font;
+            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BodyFontPath);
             InstallTitleLayout(UnityEngine.Object.FindAnyObjectByType<MenuScreen>());
             EditorSceneManager.SaveScene(title);
         }
@@ -48,8 +47,13 @@ namespace PokerDefense.Editor
             Stretch(home);
             home.GetComponent<ArenaPanelGraphic>().SetFinish(ArenaPanelGraphic.Finish.TitleShade);
 
+            // 제목과 부제는 굵은 글꼴에 어두운 외곽선·그림자를 넣어 그림 위에서도 읽히게 함
+            TMP_FontAsset bold = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TitleFontPath);
+            Material outlined = TitleTextMaterial(bold);
             TMP_Text titleText = home.Find("Title").GetComponent<TMP_Text>();
             MenuScreen.PlaceTitleItem(titleText.rectTransform, 0f, 249f, 850f, 120f);
+            titleText.font = bold;
+            titleText.fontSharedMaterial = outlined;
             titleText.enableAutoSizing = true;
             titleText.fontSizeMin = 52f;
             titleText.fontSizeMax = 104f;
@@ -58,6 +62,13 @@ namespace PokerDefense.Editor
             titleText.characterSpacing = 3f;
             TMP_Text subtitle = home.Find("Subtitle").GetComponent<TMP_Text>();
             MenuScreen.PlaceTitleItem(subtitle.rectTransform, 0f, 160f, 780f, 62f);
+            subtitle.font = bold;
+            subtitle.fontSharedMaterial = outlined;
+            subtitle.fontSize = 38f;
+            subtitle.enableAutoSizing = true;
+            subtitle.fontSizeMin = 28f;
+            subtitle.fontSizeMax = 38f;
+            subtitle.textWrappingMode = TextWrappingModes.NoWrap;
             subtitle.color = UiStyle.TitleTagline;
             subtitle.characterSpacing = 2f;
 
@@ -83,6 +94,32 @@ namespace PokerDefense.Editor
             menu.ArrangeTitle(false, true);
             EditorUtility.SetDirty(menu);
             EditorSceneManager.MarkSceneDirty(menu.gameObject.scene);
+        }
+
+        const string TitleFontPath = "Assets/_Project/Art/Fonts/Heading SDF.asset";
+        const string TitleMaterialPath = "Assets/_Project/Art/Fonts/Heading SDF - Title.mat";
+
+        // 굵은 글꼴 머티리얼을 복제해 어두운 외곽선과 아래로 번지는 그림자를 켠 타이틀 전용 머티리얼
+        // 일본어 대체 글꼴도 TMP가 이 값을 복사해 같은 모양으로 그림
+        static Material TitleTextMaterial(TMP_FontAsset font)
+        {
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(TitleMaterialPath);
+            if (material == null)
+            {
+                material = new Material(font.material);
+                AssetDatabase.CreateAsset(material, TitleMaterialPath);
+            }
+            // 폰트를 다시 구우면 아틀라스 크기 값이 바뀔 수 있으므로 원본 값부터 다시 받음
+            material.CopyPropertiesFromMaterial(font.material);
+            material.SetColor(ShaderUtilities.ID_OutlineColor, new Color32(38, 18, 8, 255));
+            material.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.16f);
+            material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
+            material.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0f, 0f, 0f, 0.85f));
+            material.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.45f);
+            material.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.35f);
+            material.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.55f);
+            EditorUtility.SetDirty(material);
+            return material;
         }
     }
 }

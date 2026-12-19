@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using PokerDefense.Game;
 using PokerDefense.UI;
 using TMPro;
@@ -23,7 +22,7 @@ namespace PokerDefense.Editor
             EditorSceneManager.SaveOpenScenes();
             UnityEngine.SceneManagement.Scene game = EditorSceneManager.OpenScene(Scenes + "Game.unity");
             // 새로 만드는 글자에 씬에서 쓰는 폰트를 그대로 씀
-            font = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include).First(t => t.font != null).font;
+            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BodyFontPath);
             InstallHandOdds();
 
             // OddsCanvas를 새로 만들어 끊어진 메뉴의 입력 차단 목록을 다시 연결함

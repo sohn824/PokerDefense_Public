@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using PokerDefense.Game;
 using PokerDefense.UI;
 using UnityEditor;
@@ -42,7 +41,7 @@ namespace PokerDefense.Editor
             Set(flow, "saver", saver);
 
             // 메뉴의 타이틀로 가기 창에 "저장하고 타이틀로"를 넣음 (메뉴 전체는 다시 만들지 않음)
-            font = UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsInactive.Include).First(t => t.font != null).font;
+            font = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(BodyFontPath);
             MenuScreen menu = UnityEngine.Object.FindAnyObjectByType<MenuScreen>();
             GameObject abandon = (GameObject)new SerializedObject(menu).FindProperty("abandonPage").objectReferenceValue;
             InstallSaveExitChoice(menu, (RectTransform)abandon.transform, saver);
@@ -81,7 +80,7 @@ namespace PokerDefense.Editor
 
             EditorSceneManager.SaveOpenScenes();
             UnityEngine.SceneManagement.Scene title = EditorSceneManager.OpenScene(Scenes + "Title.unity");
-            font = UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsInactive.Include).First(t => t.font != null).font;
+            font = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(BodyFontPath);
 
             MenuScreen menu = UnityEngine.Object.FindAnyObjectByType<MenuScreen>();
             SerializedObject so = new SerializedObject(menu);

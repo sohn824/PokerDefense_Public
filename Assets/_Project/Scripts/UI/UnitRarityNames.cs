@@ -7,7 +7,7 @@ namespace PokerDefense.UI
      * UnitRarityNames
      *
      * 유닛 희귀도의 이름과 색 (화면 표기용)
-     * 랭크 별의 금색(#FFD76B)과 겹치지 않게 전설은 주황으로 둠
+     * 랭크 별의 샴페인 금색과 겹치지 않게 전설은 주황으로 둠
      */
     public static class UnitRarityNames
     {

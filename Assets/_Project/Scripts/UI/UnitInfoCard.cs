@@ -28,11 +28,15 @@ namespace PokerDefense.UI
         // 족보 설명과 같이 쓰는 뒤판 (카드가 켜져 있는 동안만 유닛 정보판 모양)
         ArenaPanelGraphic detailPlate;
 
+        // 수치 칸 글 크기 (이름표는 이 크기의 87%로 보조 글 최소 크기 26을 지킴)
+        const float BodySize = 30f;
+
         // 초상화 칸의 바탕은 끄고 뒤판의 구분선 왼쪽에 초상화만 보이게 함
         void Awake()
         {
             portrait.transform.parent.GetComponent<Image>().enabled = false;
             bodyLabel.color = UiStyle.TextBody;
+            bodyLabel.fontSize = BodySize;
             detailPlate = transform.parent.Find("DetailPlate").GetComponentInChildren<ArenaPanelGraphic>(true);
         }
 
@@ -89,30 +93,46 @@ namespace PokerDefense.UI
             {
                 source = Loc.F("info.recipe_count", source.Split('/').Length);
             }
-            string prefix = source != null ? $"<color=#EBC787>{source}</color> " : "";
+            string prefix = source != null ? $"<color={UiStyle.GoldHex}>{source}</color> " : "";
             // 이름 ★ 뒤에 공격 방식을 작게 붙임 (특수 수치가 있는 방식은 수치까지)
             string kind = PatternText(definition) + (definition.TargetHighestHp ? Loc.T("info.highest_hp") : "");
             // 이름은 희귀도 색으로 칠하고 공격 방식 앞에 희귀도를 붙임
             // 공격 방식은 이름보다 옅은 청회색으로 둠
             string rarity = UnitRarityNames.HexOf(definition.Rarity);
-            nameLabel.text = $"{prefix}<b><color={rarity}>{displayName}</color></b> <color=#FFD76B>{unit.GradeLabel}</color>  <size=70%>{UnitRarityNames.Tag(definition.Rarity)} <color=#B3C3C0>· {kind}</color></size>";
+            nameLabel.text = $"{prefix}<b><color={rarity}>{displayName}</color></b> <color={UiStyle.GoldHex}>{unit.GradeLabel}</color>  <size=70%>{UnitRarityNames.Tag(definition.Rarity)} <color={UiStyle.MutedHex}>· {kind}</color></size>";
 
             float power = unit.AttackPower;
-            string body = Loc.F("info.body", power, unit.AttacksPerSecond, power * unit.AttacksPerSecond, unit.Range);
+            float rate = unit.AttacksPerSecond;
+            string range = Cell(3, Loc.T("info.cell_range"), $"{unit.Range:0.#}");
+            string body;
 
             if (definition.Pattern == AttackPattern.RoyalSalvo)
-                body = Loc.F("info.body_salvo", power, unit.AttacksPerSecond, power * CombatContext.SalvoSize * unit.AttacksPerSecond, unit.Range);
-
-            if (definition.Pattern == AttackPattern.Shotgun)
-                body = Loc.F("info.body_shotgun", power, unit.AttacksPerSecond, power * definition.MaxPelletsPerTarget * unit.AttacksPerSecond, unit.Range);
+                body = Cell(0, Loc.T("info.cell_per_shot"), $"{power:0.#} × {CombatContext.SalvoSize}")
+                       + Cell(1, Loc.T("info.cell_rate"), Loc.F("info.cell_sets_value", rate))
+                       + Cell(2, Loc.T("info.cell_dps"), $"{power * CombatContext.SalvoSize * rate:0}") + range;
+            else if (definition.Pattern == AttackPattern.Shotgun)
+                body = Cell(0, Loc.T("info.cell_per_shot"), $"{power:0.#}")
+                       + Cell(1, Loc.T("info.cell_rate"), Loc.F("info.cell_rate_value", rate))
+                       + Cell(2, Loc.T("info.cell_max_dps"), $"{power * definition.MaxPelletsPerTarget * rate:0}") + range;
+            else
+                body = Cell(0, Loc.T("info.cell_atk"), $"{power:0.#}")
+                       + Cell(1, Loc.T("info.cell_rate"), Loc.F("info.cell_rate_value", rate))
+                       + Cell(2, Loc.T("info.cell_dps"), $"{power * rate:0}") + range;
 
             if (string.IsNullOrEmpty(hint) == false)
             {
-                body += $"\n<color=#EBC787>{hint}</color>";
+                body += $"\n<color={UiStyle.GoldHex}>{hint}</color>";
             }
 
             bodyLabel.text = body;
             FitHeight();
+        }
+
+        // 수치 한 칸 - 네 칸 중 index번째 자리에 작은 이름표와 굵은 숫자를 둠
+        // 마지막 사거리 칸은 짧아 앞 세 칸을 조금 넓게 둠
+        static string Cell(int index, string label, string value)
+        {
+            return $"<pos={index * 26}%><size=87%><color={UiStyle.MutedHex}>{label}</color></size> <b><color=#FFFFFF>{value}</color></b>";
         }
 
         // 처음 켜질 때는 Show 뒤에 레이아웃이 폭을 정하므로 그때 높이를 다시 맞춤

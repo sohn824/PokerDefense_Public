@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using PokerDefense.Game;
 using PokerDefense.UI;
 using TMPro;
@@ -22,7 +21,7 @@ namespace PokerDefense.Editor
             }
             EditorSceneManager.SaveOpenScenes();
             var game = EditorSceneManager.OpenScene(Scenes + "Game.unity");
-            font = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include).First(t => t.font != null).font;
+            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BodyFontPath);
             InstallSummonCutIn();
             EditorSceneManager.SaveScene(game);
         }

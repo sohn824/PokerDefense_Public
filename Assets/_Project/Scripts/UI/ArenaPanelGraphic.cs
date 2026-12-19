@@ -7,6 +7,7 @@ namespace PokerDefense.UI
      * ArenaPanelGraphic
      *
      * 모서리를 비스듬히 깎은 패널을 텍스처 없이 메시로 그리는 UI 컴포넌트 (해상도에 영향 받지 않음)
+     * 면은 그라데이션 없이 평평하게, 테두리는 1~2px 얇은 선으로 그림 (소환 이름판만 금속 장식을 씀)
      *
      * 마감(Finish)이 Default면 기본 팔각형 패널을 그림
      * 그 밖의 마감은 테이블 UI용 모양으로 그림 (손패 판 장식, 배너, 확률판, 버튼, 배지 등)
@@ -15,15 +16,16 @@ namespace PokerDefense.UI
     public sealed class ArenaPanelGraphic : MaskableGraphic
     {
         // 패널을 그리는 모양 (마감)
-        // Hand - 손패 판 양옆 장식만 / Banner - 이번 적 바·족보 설명 판 / Odds - 교체 확률판 / Footer - 아래 행동 영역 그늘
+        // Hand - 손패 판 (아무것도 그리지 않음) / Banner - 이번 적 바·족보 설명 판 / Odds - 교체 확률판 / Footer - 아래 행동 영역 그늘
         // Action - 아래 행동 버튼 / Badge - 카드 상태 배지 / Hud - 상단 바
         // Navigation - 상단 메뉴·족보·조합·딜미터 버튼 / Speed - 배속 버튼
         // Summon - 소환 이름판 / Mythic - 빛이 지나가는 신화 소환 이름판
         // Window - 메뉴 창 / Tab - 탭·보조 버튼 / UnitInfo - 유닛 정보판 / TitleShade - 타이틀 버튼 뒤 그늘
         public enum Finish { Default, Hand, Banner, Odds, Footer, Action, Badge, Hud, Navigation, Speed, Summon, Mythic, Window, Tab, UnitInfo, TitleShade }
 
-        // 타이틀 그늘 윗선 - 타이틀 기준선에서 위로 떨어진 거리
-        const float TitleShadeTop = 272f;
+        // 타이틀 그늘 윗선 - 타이틀 기준선에서 위로 떨어진 거리, 그 위로 투명해지는 길이
+        const float TitleShadeTop = 340f;
+        const float TitleShadeFade = 150f;
 
         float sheen;
 
@@ -44,6 +46,17 @@ namespace PokerDefense.UI
         {
             finish = value;
             SetVerticesDirty();
+        }
+
+        // 창 제목 아래 구분선을 그릴지 (제목 바로 아래 탭이 있는 창은 탭이 구분을 대신해 끔)
+        bool titleRule = true;
+        public bool TitleRule
+        {
+            set
+            {
+                titleRule = value;
+                SetVerticesDirty();
+            }
         }
 
         // ButtonSkin이 버튼 종류에 맞는 색을 고를 때 씀
@@ -78,32 +91,31 @@ namespace PokerDefense.UI
 
             if (finish == Finish.TitleShade)
             {
-                // 그늘 윗선은 타이틀 기준선에서 제목(기준선 위 249)보다 조금 위
-                // 그 위 95는 위로 갈수록 투명해지고, 아래는 바닥 쪽으로 옅어짐
+                // 그늘 윗선은 제목(기준선 위 249, 높이 120) 위쪽 끝보다 조금 위라 제목 전체가 진한 그늘 위에 놓임
+                // 윗선 위는 위로 갈수록 투명해지고, 아래는 바닥 쪽으로 옅어짐
                 float y = r.yMin + r.height * MenuScreen.TitleAnchorY + TitleShadeTop;
-                Polygon(vh, Rect.MinMaxRect(r.xMin, y, r.xMax, y + 95), 0, Color.clear, UiStyle.TitleShade);
+                Polygon(vh, Rect.MinMaxRect(r.xMin, y, r.xMax, y + TitleShadeFade), 0, Color.clear, UiStyle.TitleShade);
                 Polygon(vh, Rect.MinMaxRect(r.xMin, r.yMin, r.xMax, y), 0, UiStyle.TitleShade, UiStyle.TitleShadeBase);
                 return;
             }
             if (finish == Finish.Window)
             {
-                DrawWindow(vh, r);
+                DrawWindow(vh, r, titleRule);
                 return;
             }
             if (finish == Finish.UnitInfo)
             {
-                Polygon(vh, r, 18, UiStyle.TableGold, UiStyle.TableBronze);
-                Polygon(vh, Inset(r, 3), 16, UiStyle.RowEven, new Color32(5, 16, 20, 255));
+                Polygon(vh, r, 12, UiStyle.OddsEdge, UiStyle.OddsEdge);
+                Polygon(vh, Inset(r, 2), 10, UiStyle.BannerFill, UiStyle.BannerFill);
                 // 왼쪽 초상화 칸과 본문 사이 구분선
                 float x = r.xMin + 153;
-                Quad(vh, new Rect(x - 1, r.yMin + 8, 2, r.height - 16), UiStyle.TableBronze);
-                Diamond(vh, x, r.center.y, 6, UiStyle.TitleGold);
+                Quad(vh, new Rect(x - 1, r.yMin + 14, 1, r.height - 28), UiStyle.Border);
                 return;
             }
             if (finish == Finish.Tab)
             {
-                Polygon(vh, r, 13, rim, rim * new Color(.65f, .57f, .48f));
-                Polygon(vh, Inset(r, 3), 11, color, color * new Color(.62f, .67f, .67f));
+                Polygon(vh, r, 8, rim, rim);
+                Polygon(vh, Inset(r, 2), 6, color, color);
                 return;
             }
             if (finish == Finish.Summon || finish == Finish.Mythic)
@@ -117,67 +129,33 @@ namespace PokerDefense.UI
                 return;
             }
 
-            // 바깥 팔각형 만들기
-            Polygon(vh, r, corner, rim, rim * new Color(0.48f, 0.48f, 0.48f, 1f));
-
-            // 안쪽 채우기
+            // 바깥 팔각형은 테두리 색, 그 안을 border만큼 줄여 채움 (가장자리에 테두리만 남음)
+            Polygon(vh, r, corner, rim, rim);
             Rect inner = Inset(r, border);
             Polygon(vh, inner, Mathf.Max(0f, corner - border), color, color);
-
-            if (ornaments == false || r.width < 100f || r.height < 48f)
-            {
-                return;
-            }
-
-            // 상하단의 얇은 장식
-            Color dim = rim * new Color(0.55f, 0.55f, 0.55f, 0.8f);
-            Quad(vh, new Rect(r.xMin + 22f, r.yMax - 8f, r.width - 44f, 1f), dim);
-            Quad(vh, new Rect(r.xMin + 22f, r.yMin + 7f, r.width - 44f, 1f), dim);
-
-            // 상단 좌우의 짧은 선
-            float span = Mathf.Min(42f, r.width * 0.08f);
-            Quad(vh, new Rect(r.xMin + 22f, r.yMax - 3f, span, 2f), rim);
-            Quad(vh, new Rect(r.xMax - 22f - span, r.yMax - 3f, span, 2f), rim);
         }
 
         // Default가 아닌 마감을 그림
-        // 제목 띠는 위쪽에 고정하고 목록 길이에 따라 본문만 늘림
-        static void DrawWindow(VertexHelper vh, Rect r)
+        // 바탕 위 위쪽 164 안에 제목을 두고, 제목 아래에 짧은 샴페인 선 하나로 본문과 나눔
+        static void DrawWindow(VertexHelper vh, Rect r, bool rule)
         {
-            Polygon(vh, r, 38, UiStyle.TableButtonEdge, UiStyle.TableBronze);
-            Polygon(vh, Inset(r, 5), 35, new Color32(35, 20, 17, 255), Color.black);
-            Polygon(vh, Inset(r, 13), 30, UiStyle.OddsEdge, UiStyle.TableBronze);
-            Polygon(vh, Inset(r, 15), 28, new Color32(12, 43, 39, 255), new Color32(5, 16, 20, 255));
-            var band = new Rect(r.xMin + 16, r.yMax - 164, r.width - 32, 148);
-            Polygon(vh, band, 27, new Color32(90, 25, 42, 255), new Color32(42, 12, 25, 255));
-            Quad(vh, new Rect(band.xMin + 27, band.yMin, band.width - 54, 3), UiStyle.OddsEdge);
-            for (int side = -1; side <= 1; side += 2)
+            Polygon(vh, r, 24, UiStyle.OddsEdge, UiStyle.OddsEdge);
+            Polygon(vh, Inset(r, 2), 22, UiStyle.PanelBg, UiStyle.PanelBg);
+            if (rule == false)
             {
-                float x = r.center.x + side * (r.width / 2 - 84);
-                float y = band.center.y;
-                Quad(vh, new Rect(side < 0 ? x : x - 96, y - 1, 96, 2), UiStyle.TableGold);
-                Diamond(vh, x, y, 14, UiStyle.TableGold);
-                Diamond(vh, x, y, 9, UiStyle.BannerFill);
-                Diamond(vh, x - side * 30, y, 5, UiStyle.TitleGold);
+                return;
             }
+            float y = r.yMax - 164;
+            Quad(vh, new Rect(r.xMin + 60, y, r.width - 120, 1), UiStyle.Border);
+            Quad(vh, new Rect(r.center.x - 60, y - 1, 120, 3), UiStyle.Champagne);
         }
 
         void DrawTablePanel(VertexHelper vh, Rect r)
         {
             Color gold = UiStyle.TableGold;
-            Color bronze = UiStyle.TableBronze;
             if (finish == Finish.Hand)
             {
-                // 가운데는 비워 테이블 펠트가 그대로 보이게 함
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    float x = r.center.x + side * (r.width * 0.5f - 47f);
-                    float y = r.center.y;
-                    Quad(vh, new Rect(x - 1, y - 82, 2, 58), bronze);
-                    Quad(vh, new Rect(x - 1, y + 24, 2, 58), bronze);
-                    Diamond(vh, x, y, 10, gold);
-                    Diamond(vh, x, y, 5, bronze);
-                }
+                // 테이블 펠트가 그대로 보이게 아무것도 그리지 않음
                 return;
             }
             if (finish == Finish.Footer)
@@ -187,32 +165,24 @@ namespace PokerDefense.UI
             }
             if (finish == Finish.Badge)
             {
-                Polygon(vh, r, 8, rim, bronze);
+                Polygon(vh, r, 8, rim, rim);
                 Polygon(vh, Inset(r, 2), 6, color, color);
                 return;
             }
 
             bool action = IsTableButton || IsHudButton;
             bool banner = finish == Finish.Banner;
-            Color edge = action ? rim : banner ? gold : UiStyle.OddsEdge;
+            Color edge = action ? rim : UiStyle.OddsEdge;
             Color fill = action ? color : banner ? UiStyle.BannerFill : UiStyle.OddsFill;
-            float cut = IsTableButton ? 22 : 16;
-            float lip = IsTableButton ? 5 : 3;
-            Polygon(vh, r, cut, edge, edge * new Color(0.48f, 0.42f, 0.38f));
-            Polygon(vh, Inset(r, lip), cut - lip, fill * new Color(1.25f, 1.25f, 1.25f), fill * new Color(0.58f, 0.58f, 0.62f));
-            Color line = edge * new Color(0.85f, 0.85f, 0.85f, 0.55f);
-            Quad(vh, new Rect(r.xMin + 28, r.yMax - 11, r.width - 56, 2), line);
-            Quad(vh, new Rect(r.xMin + 28, r.yMin + 9, r.width - 56, 2), line);
+            float cut = IsTableButton ? 12 : 10;
+            const float lip = 2;
+            Polygon(vh, r, cut, edge, edge);
+            Polygon(vh, Inset(r, lip), cut - lip, fill, fill);
             if (finish == Finish.Hud)
             {
                 // 조커 카드와 게이지 양쪽 여백에 맞춘 구분선
                 Divider(vh, r.xMin + 174, r, gold);
                 Divider(vh, r.xMin + 592, r, gold);
-            }
-            if (banner || (action && r.width > 300))
-            {
-                Diamond(vh, r.xMin + 28, r.center.y, 7, edge);
-                Diamond(vh, r.xMax - 28, r.center.y, 7, edge);
             }
         }
 

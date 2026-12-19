@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
@@ -8,7 +9,8 @@ namespace PokerDefense.UI
      * ButtonSkin
      *
      * 버튼 역할에 맞는 공통 배경색을 입히는 클래스
-     * 비활성일 때는 배경만 어둡게 하고 라벨은 그대로 둠
+     * 샴페인으로 채운 주 행동 버튼은 라벨을 어두운 글(Ink)로 바꾸고, 채움이 바뀌면 원래 라벨 색으로 되돌림
+     * 비활성일 때는 배경만 어둡게 함
      */
     [RequireComponent(typeof(Image))]
     public sealed class ButtonSkin : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
@@ -23,6 +25,11 @@ namespace PokerDefense.UI
 
         Image image;
         Selectable selectable;
+
+        // 라벨과 어두운 글로 바꾸기 전 색, 지금 어두운 글인지
+        TMP_Text[] labels;
+        Color[] labelColors;
+        bool inked;
         bool lastOn;
 
         // 탭 모양 여부 - 씬에 미리 탭으로 맞춘 버튼(타이틀 아래 줄)도 실행 때 그대로 유지됨
@@ -77,10 +84,24 @@ namespace PokerDefense.UI
             pressed = false;
         }
 
+        const float HudLabelMargin = 14f;
+
         void Awake()
         {
             image = GetComponent<Image>();
             selectable = GetComponent<Selectable>();
+            // 상단 HUD 버튼은 폭이 좁아 긴 번역(일본어 등)은 테두리 안쪽 여백까지 두고 줄임
+            if (plate != null && plate.IsHudButton)
+            {
+                foreach (TMP_Text label in GetComponentsInChildren<TMP_Text>(true))
+                {
+                    label.margin = new Vector4(HudLabelMargin, 0f, HudLabelMargin, 0f);
+                    label.textWrappingMode = TextWrappingModes.NoWrap;
+                    label.fontSizeMax = label.fontSize;
+                    label.fontSizeMin = label.fontSize * 0.7f;
+                    label.enableAutoSizing = true;
+                }
+            }
             Apply();
         }
 
@@ -123,7 +144,7 @@ namespace PokerDefense.UI
             Color fill = lastOn ? RoleColor() : UiStyle.ButtonDisabled;
             if (tab)
             {
-                fill = selectedTab ? UiStyle.TableButtonPrimary : UiStyle.TabIdle;
+                fill = selectedTab ? UiStyle.TabSelected : UiStyle.TabIdle;
             }
             // 상단 HUD 버튼과 아래 행동 버튼은 테이블 전용 색을 씀
             bool tableButton = plate != null && plate.IsTableButton;
@@ -137,6 +158,9 @@ namespace PokerDefense.UI
                     : role == Role.Primary ? UiStyle.TableButtonPrimary
                     : UiStyle.TableButtonSecondary;
             }
+
+            // 샴페인 채움 위에는 밝은 글이 묻히므로 어두운 글로 바꿈 (누를 때 밝아지기 전 색으로 판단)
+            SetLabelInk(lastOn && fill == UiStyle.Champagne);
 
             // 누르는 동안 살짝 밝게
             if (pressed && lastOn)
@@ -154,9 +178,10 @@ namespace PokerDefense.UI
                 {
                     edge = UiStyle.HudButtonEdge;
                 }
+                // 아래 행동 버튼은 주 행동만 금테, 보조는 어두운 테두리
                 if (tableButton)
                 {
-                    edge = lastOn ? UiStyle.TableButtonEdge : UiStyle.TableButtonEdgeMuted;
+                    edge = lastOn && role == Role.Primary ? UiStyle.TableButtonEdge : UiStyle.TableButtonEdgeMuted;
                 }
                 if (tab)
                 {
@@ -167,6 +192,31 @@ namespace PokerDefense.UI
             else
             {
                 image.color = fill;
+            }
+        }
+
+        // 어두운 글로 바꿀 때 그 순간의 라벨 색을 기억해 두고, 풀 때 되돌림 (다른 코드가 정한 라벨 색은 건드리지 않음)
+        void SetLabelInk(bool ink)
+        {
+            if (ink == inked)
+            {
+                return;
+            }
+            inked = ink;
+            labels ??= GetComponentsInChildren<TMP_Text>(true);
+            labelColors ??= new Color[labels.Length];
+            for (int i = 0; i < labels.Length; i++)
+            {
+                if (ink)
+                {
+                    labelColors[i] = labels[i].color;
+                    // 둘째 줄부터는 보조 글이라 조금 옅게
+                    labels[i].color = i == 0 ? UiStyle.Ink : new Color(UiStyle.Ink.r, UiStyle.Ink.g, UiStyle.Ink.b, 0.72f);
+                }
+                else
+                {
+                    labels[i].color = labelColors[i];
+                }
             }
         }
 

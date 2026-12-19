@@ -1,0 +1,390 @@
+using System.Collections.Generic;
+using PokerDefense.Game;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace PokerDefense.UI
+{
+    /**
+     * PhaseInfoPanel
+     *
+     * 손패가 없는 배치·전투 단계에 아래 펠트의 빈 자리를 채우는 정보판
+     * 배치 단계 - 이번 웨이브의 적 종류별 수와 특성, 제한 시간
+     * 전투 단계 - 남은 시간 막대, 남은 적 수, 유닛별 피해(상위 몇 기)를 실시간으로 보여줌
+     * 위는 상황 카드 아래에 붙이고, 높이는 내용만큼이되 행동 버튼 위를 넘지 않음 (상황 카드는 유닛 정보에 따라 길어짐)
+     * 줄과 글은 Awake에서 코드로 만듦 (씬에는 루트와 참조만 둠)
+     */
+    public sealed class PhaseInfoPanel : MonoBehaviour
+    {
+        [SerializeField] StageController stage;
+        [SerializeField] RoundController round;
+        [SerializeField] CombatController combat;
+        [SerializeField] GameFlowController flow;
+
+        [Tooltip("유닛 이름·초상화를 읽는 데 씀")]
+        [SerializeField] UnitInfoCard info;
+
+        [Tooltip("이 아래부터 판을 그림")]
+        [SerializeField] RectTransform situationCard;
+
+        [Tooltip("이 위까지 판을 그림")]
+        [SerializeField] RectTransform bottomArea;
+
+        [Tooltip("글꼴을 빌려 올 글")]
+        [SerializeField] TMP_Text template;
+
+        // 판 바깥 여백과 안쪽 여백
+        const float Gap = 22f;
+        const float Pad = 30f;
+
+        // 이보다 낮으면 판을 숨김 (상황 카드가 길게 늘어난 경우)
+        const float MinHeight = 220f;
+
+        // 머리 줄, 시간 막대, 줄 높이
+        const float HeaderHeight = 52f;
+        const float BarHeight = 22f;
+        const float RowHeight = 76f;
+        const float PortraitSize = 62f;
+
+        // 본문·보조 글 크기 (1080 폭 기준 최소 크기 규칙)
+        const float BodySize = 30f;
+        const float CaptionSize = 26f;
+
+        // 피해 줄을 다시 셀 간격 (CollectDamage가 목록을 새로 만들므로 매 프레임 부르지 않음)
+        const float DamageRefresh = 0.25f;
+
+        // 적 종류 표시 순서 (보스는 항상 끝)
+        static readonly EnemyType[] Order =
+        {
+            EnemyType.Normal, EnemyType.Swarm, EnemyType.Runner, EnemyType.Tank, EnemyType.Boss,
+        };
+
+        sealed class Row
+        {
+            public RectTransform Root;
+            public Image Icon;
+            public RawImage Portrait;
+            public TMP_Text Name;
+            public TMP_Text Note;
+            public RectTransform Fill;
+            public Image Track;
+        }
+
+        RectTransform rect;
+        ArenaPanelGraphic plate;
+        TMP_Text header;
+        TMP_Text headerRight;
+        RectTransform timeTrack;
+        RectTransform timeFill;
+        readonly List<Row> rows = new List<Row>();
+
+        float nextDamage;
+        int damageRows;
+        bool lastFighting;
+
+        readonly int[] count = new int[System.Enum.GetValues(typeof(EnemyType)).Length];
+        readonly EnemyDefinition[] sample = new EnemyDefinition[System.Enum.GetValues(typeof(EnemyType)).Length];
+
+        void Awake()
+        {
+            rect = (RectTransform)transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 1f);
+
+            gameObject.AddComponent<CanvasRenderer>();
+            plate = gameObject.AddComponent<ArenaPanelGraphic>();
+            plate.SetFinish(ArenaPanelGraphic.Finish.Odds);
+            plate.raycastTarget = false;
+
+            header = Text("Header", BodySize, TextAlignmentOptions.Left);
+            header.color = UiStyle.TitleGold;
+            header.fontStyle = FontStyles.Bold;
+            headerRight = Text("HeaderRight", CaptionSize, TextAlignmentOptions.Right);
+            headerRight.color = UiStyle.TextBody;
+            Place(header.rectTransform, Pad, -Pad, -Pad * 2f, HeaderHeight);
+            Place(headerRight.rectTransform, Pad, -Pad, -Pad * 2f, HeaderHeight);
+
+            timeTrack = Bar("TimeTrack", rect, out timeFill, UiStyle.SliderFill);
+            Place(timeTrack, Pad, -Pad - HeaderHeight - 6f, -Pad * 2f, BarHeight);
+        }
+
+        void Update()
+        {
+            StageContext s = stage.Stage;
+            WaveDefinition wave = s.CurrentWave;
+            bool fighting = combat.IsFighting;
+            bool show = wave != null && flow.IsFinished == false && s.IsGameOver == false
+                        && (fighting || round.Phase != RoundPhase.Exchange);
+
+            if (show && Layout() == false)
+            {
+                show = false;
+            }
+
+            plate.enabled = show;
+            for (int i = 0; i < transform.childCount; i++)
+            {
+                GameObject child = transform.GetChild(i).gameObject;
+                if (show == false && child.activeSelf)
+                {
+                    child.SetActive(false);
+                }
+            }
+
+            if (show == false)
+            {
+                lastFighting = false;
+                return;
+            }
+
+            header.gameObject.SetActive(true);
+            headerRight.gameObject.SetActive(true);
+
+            if (fighting)
+            {
+                // 전투가 막 시작했으면 피해 줄을 바로 채움
+                if (lastFighting == false)
+                {
+                    nextDamage = 0f;
+                }
+                ShowCombat(combat.LatestCombatContext);
+            }
+            else
+            {
+                ShowWave(wave);
+            }
+            lastFighting = fighting;
+        }
+
+        // 상황 카드 아래부터 행동 버튼 위까지로 판 높이를 맞춤 (너무 낮으면 false)
+        bool Layout()
+        {
+            RectTransform parent = (RectTransform)rect.parent;
+            float top = LocalY(situationCard, situationCard.rect.yMin, parent) - Gap;
+            float bottom = LocalY(bottomArea, bottomArea.rect.yMax, parent) + Gap;
+            float height = top - bottom;
+            if (height < MinHeight)
+            {
+                return false;
+            }
+
+            rect.anchoredPosition = new Vector2(0f, top);
+            rect.sizeDelta = new Vector2(situationCard.rect.width - Gap * 2f, height);
+            return true;
+        }
+
+        // other 안의 y 위치를 parent 기준 y로 바꿈
+        static float LocalY(RectTransform other, float y, RectTransform parent)
+        {
+            Vector3 world = other.TransformPoint(new Vector3(0f, y, 0f));
+            return parent.InverseTransformPoint(world).y - parent.rect.center.y;
+        }
+
+        // 배치 단계 - 적 종류마다 그림, 이름 × 수, 특성
+        void ShowWave(WaveDefinition wave)
+        {
+            timeTrack.gameObject.SetActive(false);
+            header.text = Loc.T("phase.wave_enemies");
+            headerRight.text = Loc.F("phase.time_limit", wave.TimeLimit);
+
+            System.Array.Clear(count, 0, count.Length);
+            System.Array.Clear(sample, 0, sample.Length);
+            foreach (WaveDefinition.SpawnEntry e in wave.Entries)
+            {
+                if (e.enemy != null && e.count > 0)
+                {
+                    int type = (int)e.enemy.Type;
+                    count[type] += e.count;
+                    sample[type] ??= e.enemy;
+                }
+            }
+
+            int shown = 0;
+            int capacity = Capacity(HeaderHeight);
+            foreach (EnemyType type in Order)
+            {
+                int n = count[(int)type];
+                if (n == 0 || shown >= capacity)
+                {
+                    continue;
+                }
+
+                Row row = RowAt(shown++, HeaderHeight);
+                Sprite art = sample[(int)type].ArtFor(AimDirection.Down);
+                row.Icon.gameObject.SetActive(art != null);
+                row.Icon.sprite = art;
+                row.Portrait.gameObject.SetActive(false);
+                row.Track.gameObject.SetActive(false);
+                string name = type == EnemyType.Boss ? $"<color=#E8894F>{EnemyTypeNames.Of(type)}</color>" : EnemyTypeNames.Of(type);
+                row.Name.text = $"<b>{name}</b> × {n}";
+                row.Note.text = EnemyTypeNames.TraitOf(type);
+            }
+            HideRowsFrom(shown);
+            FitTo(HeaderHeight + shown * RowHeight);
+        }
+
+        // 전투 단계 - 남은 시간 막대와 유닛별 피해
+        void ShowCombat(CombatContext context)
+        {
+            float limit = context.Wave.TimeLimit;
+            float left = Mathf.Max(0f, limit - context.ElapsedTime);
+            int total = 0;
+            foreach (WaveDefinition.SpawnEntry e in context.Wave.Entries)
+            {
+                total += e.enemy != null ? e.count : 0;
+            }
+
+            header.text = Loc.F("phase.time_left", left);
+            headerRight.text = Loc.F("phase.enemies_left", context.UnresolvedEnemies, total);
+            timeTrack.gameObject.SetActive(true);
+            timeFill.anchorMax = new Vector2(limit > 0f ? left / limit : 0f, 1f);
+
+            float top = HeaderHeight + BarHeight + 20f;
+            if (Time.unscaledTime < nextDamage)
+            {
+                FitTo(top + damageRows * RowHeight);
+                return;
+            }
+            nextDamage = Time.unscaledTime + DamageRefresh;
+
+            List<CombatContext.UnitDamage> damage = context.CollectDamage();
+            float best = damage.Count > 0 ? Mathf.Max(1f, damage[0].Amount) : 1f;
+            int shown = Mathf.Min(damage.Count, Capacity(top));
+            for (int i = 0; i < shown; i++)
+            {
+                CombatContext.UnitDamage d = damage[i];
+                Row row = RowAt(i, top);
+                row.Icon.gameObject.SetActive(false);
+                SummonVisualTable.Entry visual = info.VisualOf(d.Unit.Definition);
+                row.Portrait.gameObject.SetActive(visual != null);
+                if (visual != null)
+                {
+                    row.Portrait.texture = visual.portrait.texture;
+                    row.Portrait.uvRect = visual.FaceUv();
+                }
+                string grade = d.Unit.HasStars ? $" <color={UiStyle.GoldHex}>{d.Unit.GradeLabel}</color>" : "";
+                string many = d.Count > 1 ? $" <size=80%>×{d.Count}</size>" : "";
+                row.Name.text = $"<color={UnitRarityNames.HexOf(d.Unit.Definition.Rarity)}>{info.ShortNameOf(d.Unit.Definition)}</color>{grade}{many}";
+                row.Note.text = $"{d.Amount:N0}";
+                row.Track.gameObject.SetActive(true);
+                row.Fill.anchorMax = new Vector2(d.Amount / best, 1f);
+            }
+            HideRowsFrom(shown);
+            damageRows = shown;
+            FitTo(top + shown * RowHeight);
+        }
+
+        // 판 높이를 내용(머리 포함 높이 content)에 맞춰 줄임 (Layout이 정한 최대 높이는 넘지 않음)
+        void FitTo(float content)
+        {
+            rect.sizeDelta = new Vector2(rect.sizeDelta.x, Mathf.Min(rect.sizeDelta.y, content + Pad * 2f));
+        }
+
+        // 머리 아래 top부터 판 안에 들어가는 줄 수
+        int Capacity(float top)
+        {
+            return Mathf.Max(0, Mathf.FloorToInt((rect.rect.height - Pad * 2f - top) / RowHeight));
+        }
+
+        void HideRowsFrom(int index)
+        {
+            for (int i = index; i < rows.Count; i++)
+            {
+                if (rows[i].Root.gameObject.activeSelf)
+                {
+                    rows[i].Root.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        // index번째 줄을 top 아래에 놓고 켬 (없으면 만듦)
+        Row RowAt(int index, float top)
+        {
+            while (rows.Count <= index)
+            {
+                rows.Add(CreateRow(rows.Count));
+            }
+
+            Row row = rows[index];
+            row.Root.gameObject.SetActive(true);
+            Place(row.Root, Pad, -Pad - top - index * RowHeight, -Pad * 2f, RowHeight);
+            return row;
+        }
+
+        // 왼쪽 그림(적 아이콘 또는 유닛 초상화), 이름, 오른쪽 보조 글, 이름 아래 피해 막대
+        Row CreateRow(int index)
+        {
+            Row row = new Row();
+            row.Root = NewRect("Row" + index, rect);
+
+            row.Icon = NewRect("Icon", row.Root).gameObject.AddComponent<Image>();
+            row.Icon.preserveAspect = true;
+            row.Icon.raycastTarget = false;
+            Place(row.Icon.rectTransform, 0f, -(RowHeight - PortraitSize) * 0.5f, PortraitSize, PortraitSize, false);
+
+            row.Portrait = NewRect("Portrait", row.Root).gameObject.AddComponent<RawImage>();
+            row.Portrait.raycastTarget = false;
+            Place(row.Portrait.rectTransform, 0f, -(RowHeight - PortraitSize) * 0.5f, PortraitSize, PortraitSize, false);
+
+            float textLeft = PortraitSize + 20f;
+            row.Name = Text("Name", BodySize, TextAlignmentOptions.Left, row.Root);
+            Place(row.Name.rectTransform, textLeft, -4f, -textLeft - 300f, 42f);
+
+            row.Note = Text("Note", CaptionSize, TextAlignmentOptions.Right, row.Root);
+            row.Note.color = UiStyle.TextMuted;
+            Place(row.Note.rectTransform, textLeft, -4f, -textLeft, 42f);
+
+            row.Track = Bar("Track", row.Root, out row.Fill, UiStyle.TableGold).GetComponent<Image>();
+            Place(row.Track.rectTransform, textLeft, -50f, -textLeft, 10f);
+            return row;
+        }
+
+        // 바탕 막대와 그 안을 왼쪽부터 채우는 막대 (채움 비율은 fill.anchorMax.x)
+        static RectTransform Bar(string name, RectTransform parent, out RectTransform fill, Color tint)
+        {
+            RectTransform track = NewRect(name, parent);
+            Image back = track.gameObject.AddComponent<Image>();
+            back.color = new Color(0f, 0f, 0f, 0.45f);
+            back.raycastTarget = false;
+            fill = NewRect("Fill", track);
+            fill.anchorMin = Vector2.zero;
+            fill.anchorMax = Vector2.one;
+            fill.offsetMin = fill.offsetMax = Vector2.zero;
+            Image front = fill.gameObject.AddComponent<Image>();
+            front.color = tint;
+            front.raycastTarget = false;
+            return track;
+        }
+
+        TMP_Text Text(string name, float size, TextAlignmentOptions alignment, RectTransform parent = null)
+        {
+            TextMeshProUGUI text = NewRect(name, parent != null ? parent : rect).gameObject.AddComponent<TextMeshProUGUI>();
+            text.font = template.font;
+            text.fontSize = size;
+            text.color = UiStyle.TextPrimary;
+            text.alignment = alignment;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.overflowMode = TextOverflowModes.Overflow;
+            text.raycastTarget = false;
+            return text;
+        }
+
+        static RectTransform NewRect(string name, RectTransform parent)
+        {
+            RectTransform rt = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            return rt;
+        }
+
+        // 부모 왼쪽 위 기준으로 놓음 (stretch면 width는 부모 폭에 더할 값, 아니면 고정 폭)
+        static void Place(RectTransform rt, float left, float top, float width, float height, bool stretch = true)
+        {
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(stretch ? 1f : 0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(left, top);
+            rt.sizeDelta = new Vector2(width, height);
+        }
+    }
+}

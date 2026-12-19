@@ -71,7 +71,7 @@ namespace PokerDefense.UI
                 string tag = boardTag(entry.Category);
                 rows[i].text = HandCategoryNames.Of(entry.Category)
                     + (entry.Category == current ? Loc.T("odds.current_tag") : "") + "   " + HandOddsText.Percent(entry.Count, entry.Total)
-                    + "\n<size=26><color=#9AA0B0>"
+                    + "\n<size=26><color=" + UiStyle.MutedHex + ">"
                     + Loc.F("odds.count", entry.Count.ToString("N0", CultureInfo.InvariantCulture), entry.Total.ToString("N0", CultureInfo.InvariantCulture)) + "</color>"
                     + (tag == null ? "" : " · <color=#6FD08C>" + tag + "</color>") + "</size>";
                 rows[i].color = entry.Category == current ? UiStyle.Accent : UiStyle.TextPrimary;

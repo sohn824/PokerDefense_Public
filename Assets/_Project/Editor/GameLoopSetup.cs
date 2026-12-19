@@ -27,6 +27,9 @@ namespace PokerDefense.Editor
         const string Scenes = "Assets/_Project/Scenes/";
         static TMP_FontAsset font;
 
+        // 설치하는 글에 쓰는 본문 글꼴 (씬에는 제목 글꼴 글도 있어 씬에서 찾지 않고 에셋을 바로 읽음)
+        const string BodyFontPath = "Assets/_Project/Art/Fonts/Body SDF.asset";
+
         [MenuItem("Tools/Poker Defense/Install Game Loop")]
         public static void Apply()
         {
@@ -39,7 +42,7 @@ namespace PokerDefense.Editor
                 EditorSceneManager.SaveOpenScenes();
             }
             Scene game = EditorSceneManager.OpenScene(Scenes + "Game.unity");
-            font = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include).First(t => t.font != null).font;
+            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BodyFontPath);
             InstallActionBar();
             InstallHandLoop();
             InstallHandOdds();
@@ -79,7 +82,7 @@ namespace PokerDefense.Editor
             }
             EditorSceneManager.SaveOpenScenes();
             Scene game = EditorSceneManager.OpenScene(Scenes + "Game.unity");
-            font = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include).First(t => t.font != null).font;
+            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BodyFontPath);
             InstallActionBar();
             InstallHandLoop();
             InstallHandOdds();
@@ -311,7 +314,7 @@ namespace PokerDefense.Editor
             if (title)
             {
                 Label("Title", home, "포커 디펜스", new Vector2(0f, 370f), new Vector2(780f, 130f), 80f);
-                Label("Subtitle", home, "패를 맞추고, 투기장을 지켜라", new Vector2(0f, 250f), new Vector2(780f, 80f), UiStyle.BodySize);
+                Label("Subtitle", home, "최고의 패로 끝까지 버텨라", new Vector2(0f, 250f), new Vector2(780f, 80f), UiStyle.BodySize);
                 Set(menu, "startButton", Button("Start", home, "게임 시작", 70f, UiStyle.ButtonPrimary));
             }
             else
@@ -356,7 +359,7 @@ namespace PokerDefense.Editor
             Set(menu, "volumeLabel", Label("Volumes", options, "", new Vector2(0f, -390f), new Vector2(800f, 70f), UiStyle.CaptionSize));
             Set(menu, "resetButton", Button("Reset", options, "기본값 복원", -500f, UiStyle.ButtonSecondary));
 
-            Label("Title", help, "투기장 안내", new Vector2(0f, 450f), new Vector2(780f, 110f), UiStyle.TitleSize);
+            Label("Title", help, "게임 방법", new Vector2(0f, 450f), new Vector2(780f, 110f), UiStyle.TitleSize);
             TMP_Text body = Label("Body", help,
                 HelpText,
                 new Vector2(0f, -40f), new Vector2(760f, 820f), UiStyle.BodySize);

@@ -137,7 +137,7 @@ namespace PokerDefense.UI
         static void StyleButton(Button button, bool selected)
         {
             var surface = (ArenaPanelGraphic)button.targetGraphic;
-            surface.Configure(selected ? UiStyle.TableButtonPrimary : UiStyle.TabIdle,
+            surface.Configure(selected ? UiStyle.TabSelected : UiStyle.TabIdle,
                 selected ? UiStyle.TableButtonEdge : UiStyle.TabEdge, false);
             surface.raycastTarget = true;
         }
@@ -236,7 +236,7 @@ namespace PokerDefense.UI
                 {
                     var entry = damage[offset + i];
                     var unit = entry.Unit;
-                    string star = unit.HasStars ? $" <color=#FFD76B>★{unit.Star}</color>" : "";
+                    string star = unit.HasStars ? $" <color={UiStyle.GoldHex}>★{unit.Star}</color>" : "";
                     string copies = entry.Count > 1 ? $" ×{entry.Count}" : "";
                     SetRow(row, unit.Definition, unit.Definition.DisplayName, entry.Amount, total, star + copies);
                 }

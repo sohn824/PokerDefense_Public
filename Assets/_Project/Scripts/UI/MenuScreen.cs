@@ -248,7 +248,7 @@ namespace PokerDefense.UI
             opacityValue = SetupValue(Instantiate(volumeLabel, optionsPage.transform), opacity);
         }
 
-        // 슬라이더 이름과 같은 줄 오른쪽 끝에 금색 값 글을 놓음
+        // 슬라이더 이름과 같은 줄 오른쪽 끝에 값 글을 놓음 (금색은 제목·주 행동에만 씀)
         static TMP_Text SetupValue(TMP_Text value, Slider slider)
         {
             value.name = slider.name + "Value";
@@ -256,14 +256,39 @@ namespace PokerDefense.UI
             value.rectTransform.anchoredPosition = SliderLabel(slider).rectTransform.anchoredPosition;
             value.rectTransform.sizeDelta = new Vector2(720, 70);
             value.fontSize = 36;
-            value.color = UiStyle.TitleGold;
+            value.color = UiStyle.TextBody;
             value.raycastTarget = false;
             return value;
         }
 
         // 창 크기·모양과 제목을 맞추고 안의 버튼을 탭(보조)이나 행동(주)으로 칠함
-        // 돌아가기·취소처럼 물러나는 버튼은 탭, 계속하기·확인처럼 나아가는 버튼은 행동 모양
+        // 돌아가기·취소·종료처럼 물러나는 버튼은 탭, 계속하기·확인처럼 나아가는 버튼은 행동 모양
         void StylePage(GameObject page, float height)
+        {
+            StyleWindow(page, height);
+            foreach (var button in page.GetComponentsInChildren<Button>(true))
+            {
+                var skin = button.GetComponent<ButtonSkin>();
+                if (skin == null)
+                {
+                    continue;
+                }
+                if (button == optionsButton || button == helpButton || button == resetButton ||
+                    button == languageButton || button == voiceButton || button == titleButton ||
+                    button == cancelButton || button == newGameCancelButton || button == quitButton || button.name == "Cancel")
+                {
+                    skin.StyleTab(false);
+                }
+                else
+                {
+                    skin.StyleAction(button == resumeButton || button == saveTitleButton || button.name == "LanguageConfirmButton");
+                }
+            }
+        }
+
+        // 메뉴 창 공통 모양 - 폭 940, 위쪽 제목 띠에 금색 제목 (길면 줄여 넣음)
+        // 다른 확인 창도 같은 모양을 쓰도록 공개함
+        public static void StyleWindow(GameObject page, float height)
         {
             var rect = (RectTransform)page.transform;
             rect.sizeDelta = new Vector2(940, height);
@@ -275,24 +300,6 @@ namespace PokerDefense.UI
             title.fontSizeMax = title.fontSize;
             title.fontSizeMin = 30;
             title.enableAutoSizing = true;
-            foreach (var button in page.GetComponentsInChildren<Button>(true))
-            {
-                var skin = button.GetComponent<ButtonSkin>();
-                if (skin == null)
-                {
-                    continue;
-                }
-                if (button == optionsButton || button == helpButton || button == resetButton ||
-                    button == languageButton || button == voiceButton || button == titleButton ||
-                    button == cancelButton || button == newGameCancelButton || button.name == "Cancel")
-                {
-                    skin.StyleTab(false);
-                }
-                else
-                {
-                    skin.StyleAction(button == resumeButton || button == saveTitleButton || button.name == "LanguageConfirmButton");
-                }
-            }
         }
 
         Button languageButton;

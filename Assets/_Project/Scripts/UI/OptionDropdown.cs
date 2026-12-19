@@ -18,7 +18,7 @@ namespace PokerDefense.UI
     {
         const float ItemHeight = 90f;
         const float ItemGap = 6f;
-        const string SelectedColor = "#EBC787";
+        const string SelectedColor = UiStyle.GoldHex;
 
         readonly RectTransform root;
         readonly RectTransform panel;
