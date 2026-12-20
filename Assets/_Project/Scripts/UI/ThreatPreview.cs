@@ -165,7 +165,8 @@ namespace PokerDefense.UI
                 return;
             }
 
-            string title = $"<color={UiStyle.GoldHex}>{Loc.F("threat.house_rule", rule.Name)}</color>";
+            // 강화판은 난이도 급상승 경고와 같은 붉은색으로 구분함
+            string title = $"<color={(rule.Raised ? UiStyle.WarningHex : UiStyle.GoldHex)}>{Loc.F("threat.house_rule", rule.Name)}</color>";
             label.text = detail.Length > 0 ? title + "\n" + detail : title;
         }
     }

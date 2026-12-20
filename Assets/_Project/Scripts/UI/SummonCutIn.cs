@@ -130,7 +130,7 @@ namespace PokerDefense.UI
             bool legendary = unit.Rarity == UnitRarity.Legendary;
             // 배경과 같은 계열의 등급 글자는 작은 화면에서도 읽히도록 밝게 조정한다.
             Color ink = Color.Lerp(UnitRarityNames.ColorOf(unit.Rarity), Color.white, .38f);
-            categoryLabel.text = $"<color=#{ColorUtility.ToHtmlStringRGB(ink)}>{UnitRarityNames.Of(unit.Rarity)}</color> · {category}";
+            categoryLabel.text = $"<color=#{ColorUtility.ToHtmlStringRGB(ink)}>{UnitRarityNames.Of(unit.Rarity)}</color>  {category}";
             categoryLabel.color = new Color32(255, 241, 212, 255);
             nameLabel.text = string.IsNullOrWhiteSpace(current.DisplayName) ? unit.DisplayName : current.DisplayName;
             subtitleLabel.text = current.Subtitle;

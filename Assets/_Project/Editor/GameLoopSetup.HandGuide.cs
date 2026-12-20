@@ -81,7 +81,7 @@ namespace PokerDefense.Editor
             Button handTab = GuideTab("HandTab", page, "족보표", -210f, out GameObject handTabMark);
             Button combinationTab = GuideTab("CombinationTab", page, "조합표", 210f, out GameObject combinationTabMark);
 
-            TMP_Text description = Label("Description", page, "족보마다 소환되는 유닛 · 수치는 ★1 기준", new Vector2(0f, 455f), new Vector2(840f, 44f), 28f);
+            TMP_Text description = Label("Description", page, "족보마다 소환되는 유닛 (수치는 ★1 기준)", new Vector2(0f, 455f), new Vector2(840f, 44f), 28f);
             description.color = UiStyle.TextMuted;
 
             // 세로로만 움직이는 스크롤 영역

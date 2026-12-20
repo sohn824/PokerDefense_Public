@@ -99,7 +99,7 @@ namespace PokerDefense.UI
             // 이름은 희귀도 색으로 칠하고 공격 방식 앞에 희귀도를 붙임
             // 공격 방식은 이름보다 옅은 청회색으로 둠
             string rarity = UnitRarityNames.HexOf(definition.Rarity);
-            nameLabel.text = $"{prefix}<b><color={rarity}>{displayName}</color></b> <color={UiStyle.GoldHex}>{unit.GradeLabel}</color>  <size=70%>{UnitRarityNames.Tag(definition.Rarity)} <color={UiStyle.MutedHex}>· {kind}</color></size>";
+            nameLabel.text = $"{prefix}<b><color={rarity}>{displayName}</color></b> <color={UiStyle.GoldHex}>{unit.GradeLabel}</color>  <size=70%>{UnitRarityNames.Tag(definition.Rarity)} <color={UiStyle.MutedHex}>{kind}</color></size>";
 
             float power = unit.AttackPower;
             float rate = unit.AttacksPerSecond;

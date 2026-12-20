@@ -212,7 +212,7 @@ namespace PokerDefense.UI
             }
 
             string star = unit.HasStars ? $" {unit.GradeLabel}" : "";
-            return $"{unit.Definition.DisplayName}{star} · {UnitRarityNames.Tag(unit.Definition.Rarity)}";
+            return $"{unit.Definition.DisplayName}{star} ({UnitRarityNames.Tag(unit.Definition.Rarity)})";
         }
 
         static string Duration(float seconds)

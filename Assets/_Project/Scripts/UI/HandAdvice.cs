@@ -160,7 +160,7 @@ namespace PokerDefense.UI
 
             string grade = merged && ready ? Loc.T("advice.star3_done") : merged ? Loc.F("advice.merge_to", star) : null;
             string use = material == null ? null : Loc.F("advice.material_of", material.result.DisplayName);
-            return grade != null && use != null ? grade + " · " + use : grade ?? use;
+            return grade != null && use != null ? grade + ", " + use : grade ?? use;
         }
 
         // 보드에서 가장 가까운 조합 목표 한 줄 (노릴 수 있는 레시피가 없으면 null)
@@ -231,7 +231,7 @@ namespace PokerDefense.UI
         static string RecipeProgress(GridBoard board, HandUnitTable table, HandUnitTable.Combination recipe)
         {
             return Copies(recipe) == 2 ? Progress(board, table, recipe.first, 2)
-                : $"{Progress(board, table, recipe.first)} · {Progress(board, table, recipe.second)}";
+                : $"{Progress(board, table, recipe.first)}, {Progress(board, table, recipe.second)}";
         }
 
         // 재료 copies기를 갖추려면 같은 유닛을 몇 번 더 소환해야 하는지 (★3 = ★1 네 기)

@@ -113,7 +113,7 @@ namespace PokerDefense.Editor
             Set(screen, "panel", overlay.gameObject);
             Set(screen, "round", UnityEngine.Object.FindAnyObjectByType<RoundController>());
             Set(screen, "closeButton", Button("Close", page, "돌아가기", -620f, UiStyle.ButtonSecondary));
-            Label("ScrollHint", page, "위아래로 스크롤 · 나오는 경우 / 전체 경우의 수", new Vector2(0f, -500f), new Vector2(840f, 50f), 26f);
+            Label("ScrollHint", page, "위아래로 스크롤 (나오는 경우 / 전체 경우의 수)", new Vector2(0f, -500f), new Vector2(840f, 50f), 26f);
             // 창이 열려 있는 동안 막을 입력
             SetArray(screen, "inputGroups", new UnityEngine.Object[]
             {

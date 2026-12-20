@@ -23,6 +23,7 @@ namespace PokerDefense.UI
         // TMP 서식 태그용 - 강조 글(제목·족보·랭크)과 흐린 보조 글
         public const string GoldHex  = "#E6CF9F";
         public const string MutedHex = "#9A958C";
+        public const string WarningHex = "#FF6B5A";
 
         // 패널 - 검정에 가까운 무채색 바탕
         public static readonly Color PanelBg = new Color32(18, 19, 21, 255);    // 창·패널 바탕

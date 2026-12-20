@@ -73,7 +73,7 @@ namespace PokerDefense.UI
                     + (entry.Category == current ? Loc.T("odds.current_tag") : "") + "   " + HandOddsText.Percent(entry.Count, entry.Total)
                     + "\n<size=26><color=" + UiStyle.MutedHex + ">"
                     + Loc.F("odds.count", entry.Count.ToString("N0", CultureInfo.InvariantCulture), entry.Total.ToString("N0", CultureInfo.InvariantCulture)) + "</color>"
-                    + (tag == null ? "" : " · <color=#6FD08C>" + tag + "</color>") + "</size>";
+                    + (tag == null ? "" : ", <color=#6FD08C>" + tag + "</color>") + "</size>";
                 rows[i].color = entry.Category == current ? UiStyle.Accent : UiStyle.TextPrimary;
                 bars[i].anchorMax = new Vector2(entry.Probability, 1f);
             }

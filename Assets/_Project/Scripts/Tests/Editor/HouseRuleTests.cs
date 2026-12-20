@@ -11,9 +11,13 @@ namespace PokerDefense.Tests
      *
      * 하우스 룰 프로토타입의 규칙 순서와 규칙 4장이 전투 값에 주는 효과를 확인함
      * 유닛·적 에셋은 그대로 두고 CombatContext가 배율을 곱하는지 봄
+     * 난이도 급상승 웨이브부터 강화판으로 바뀌는지도 봄
      */
     public class HouseRuleTests
     {
+        // Stage_1과 같은 난이도 급상승 웨이브 (강화판이 시작됨)
+        const int Surge = 51;
+
         readonly TestAssets assets = new TestAssets();
 
         [TearDown]
@@ -62,13 +66,13 @@ namespace PokerDefense.Tests
         [Test]
         public void 규칙은_11웨이브부터_ACT마다_정해진_순서로_붙는다()
         {
-            Assert.IsNull(HouseRule.ForWave(10));
-            Assert.AreEqual("pair_table", HouseRule.ForWave(11).Id);
-            Assert.AreEqual("pair_table", HouseRule.ForWave(20).Id);
-            Assert.AreEqual("spread_season", HouseRule.ForWave(21).Id);
-            Assert.AreEqual("swarm_night", HouseRule.ForWave(31).Id);
-            Assert.AreEqual("blood_bet", HouseRule.ForWave(50).Id);
-            Assert.AreEqual("pair_table", HouseRule.ForWave(51).Id);
+            Assert.IsNull(HouseRule.ForWave(10, Surge));
+            Assert.AreEqual("pair_table", HouseRule.ForWave(11, Surge).Id);
+            Assert.AreEqual("pair_table", HouseRule.ForWave(20, Surge).Id);
+            Assert.AreEqual("spread_season", HouseRule.ForWave(21, Surge).Id);
+            Assert.AreEqual("swarm_night", HouseRule.ForWave(31, Surge).Id);
+            Assert.AreEqual("blood_bet", HouseRule.ForWave(50, Surge).Id);
+            Assert.AreEqual("pair_table", HouseRule.ForWave(51, Surge).Id);
 
             Assert.IsTrue(HouseRule.StartsAt(21));
             Assert.IsFalse(HouseRule.StartsAt(22));
@@ -93,7 +97,7 @@ namespace PokerDefense.Tests
             entries.GetArrayElementAtIndex(1).FindPropertyRelative("unit").objectReferenceValue = straight;
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            HouseRule rule = HouseRule.ForWave(11, table);
+            HouseRule rule = HouseRule.ForWave(11, Surge, table);
 
             Assert.AreEqual(1.5f, rule.PowerOf(pair), 0.0001f);
             Assert.AreEqual(0.75f, rule.PowerOf(straight), 0.0001f);
@@ -113,13 +117,13 @@ namespace PokerDefense.Tests
             WaveDefinition wave = WaveOf(21, 0, 100f, (assets.Enemy(1000f, 0f), 5));
 
             var classic = new CombatContext(BoardWith(new UnitInstance(multi)), wave);
-            var spread = new CombatContext(BoardWith(new UnitInstance(multi)), wave, null, HouseRule.ForWave(21));
+            var spread = new CombatContext(BoardWith(new UnitInstance(multi)), wave, null, HouseRule.ForWave(21, Surge));
             classic.Tick(0.1f);
             spread.Tick(0.1f);
 
             Assert.AreEqual(2, classic.RecentHits.Count);
             Assert.AreEqual(4, spread.RecentHits.Count);
-            Assert.AreEqual(0.8f, HouseRule.ForWave(21).PowerOf(assets.Unit(10f)), 0.0001f);
+            Assert.AreEqual(0.8f, HouseRule.ForWave(21, Surge).PowerOf(assets.Unit(10f)), 0.0001f);
         }
 
         [Test]
@@ -127,7 +131,7 @@ namespace PokerDefense.Tests
         {
             WaveDefinition wave = WaveOf(31, 0, 100f, (assets.Enemy(100f, 0f), 3), (Boss(1000f), 1));
 
-            var combat = new CombatContext(new GridBoard(), wave, null, HouseRule.ForWave(31));
+            var combat = new CombatContext(new GridBoard(), wave, null, HouseRule.ForWave(31, Surge));
             var pending = combat.PendingEnemies().ToList();
 
             Assert.AreEqual(6, pending.Count(p => p.enemy.Type != EnemyType.Boss));
@@ -143,7 +147,7 @@ namespace PokerDefense.Tests
             WaveDefinition last = WaveOf(50, 1, 0.5f, (enemy, 3));
 
             var classic = new CombatContext(new GridBoard(), last);
-            var blood = new CombatContext(new GridBoard(), last, null, HouseRule.ForWave(50));
+            var blood = new CombatContext(new GridBoard(), last, null, HouseRule.ForWave(50, Surge));
             TestAssets.Run(classic, 1f);
             TestAssets.Run(blood, 1f);
 
@@ -153,7 +157,36 @@ namespace PokerDefense.Tests
 
             Assert.AreEqual(1, classic.JokerReward);
             Assert.AreEqual(3, blood.JokerReward);
-            Assert.AreEqual(1, new CombatContext(new GridBoard(), WaveOf(49, 1, 0.5f, (enemy, 3)), null, HouseRule.ForWave(49)).JokerReward);
+            Assert.AreEqual(1, new CombatContext(new GridBoard(), WaveOf(49, 1, 0.5f, (enemy, 3)), null, HouseRule.ForWave(49, Surge)).JokerReward);
+        }
+
+        [Test]
+        public void 난이도_급상승_웨이브부터는_좋은_면과_나쁜_면을_함께_키운_강화판이_붙는다()
+        {
+            Assert.IsFalse(HouseRule.ForWave(50, Surge).Raised);
+            Assert.IsTrue(HouseRule.ForWave(51, Surge).Raised);
+            Assert.IsFalse(HouseRule.ForWave(51, 0).Raised, "급상승 웨이브가 없으면 강화판도 없다");
+
+            HouseRule pair = HouseRule.ForWave(51, Surge);
+            Assert.AreEqual(1.8f, pair.PairPower, 0.0001f);
+            Assert.AreEqual(0.6f, pair.StraightFlushPower, 0.0001f);
+
+            HouseRule spread = HouseRule.ForWave(61, Surge);
+            Assert.AreEqual(4, spread.MultiTargetsBonus);
+            Assert.AreEqual(0.65f, spread.SingleTargetPower, 0.0001f);
+
+            // 스웜 나이트+ - 적 4마리가 10마리, 체력 100이 45
+            WaveDefinition swarmWave = WaveOf(71, 0, 100f, (assets.Enemy(100f, 0f), 4));
+            var swarm = new CombatContext(new GridBoard(), swarmWave, null, HouseRule.ForWave(71, Surge)).PendingEnemies().ToList();
+            Assert.AreEqual(10, swarm.Count);
+            Assert.IsTrue(swarm.All(p => System.Math.Abs(p.hp - 45f) < 0.001f));
+
+            // 블러드 베트+ - 라이프 피해 3이 2.5배(올림 8), ACT 마지막 웨이브 클리어 조커 +3
+            WaveDefinition bloodWave = WaveOf(90, 1, 0.5f, (assets.Enemy(100f, 0f), 3));
+            var blood = new CombatContext(new GridBoard(), bloodWave, null, HouseRule.ForWave(90, Surge));
+            TestAssets.Run(blood, 1f);
+            Assert.AreEqual(8, blood.LifeDamage);
+            Assert.AreEqual(4, blood.JokerReward);
         }
     }
 }

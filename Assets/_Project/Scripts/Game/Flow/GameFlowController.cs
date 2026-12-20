@@ -22,10 +22,10 @@ namespace PokerDefense.Game
         // 전투 한 판을 마친 직후의 요약 (라운드 결과 화면이 사용)
         public readonly struct RoundSummary
         {
-            public RoundSummary(int wave, int lifeLost, int nextAct, CombatContext combat, bool surgeAhead = false)
+            public RoundSummary(int wave, int lifeLost, int nextAct, CombatContext combat, int surgeWave = 0)
             {
                 Wave = wave;
-                SurgeAhead = surgeAhead;
+                SurgeWave = surgeWave;
                 Cleared = combat.Outcome == CombatOutcome.Cleared;
                 EnemiesLeft = combat.UnresolvedEnemies;
                 LifeLost = lifeLost;
@@ -81,8 +81,11 @@ namespace PokerDefense.Game
             // (Act = 10웨이브씩 나눈 구간, 각 Act는 보스 웨이브로 끝남, 예고는 Act 5까지)
             public int NextAct { get; }
 
-            // 다음 라운드부터 난이도가 급격히 오르는지 (StageContext.SurgeWave 바로 앞 웨이브)
-            public bool SurgeAhead { get; }
+            // 난이도가 급격히 오르기 시작하는 웨이브 번호 (StageContext.SurgeWave, 없으면 0)
+            public int SurgeWave { get; }
+
+            // 다음 라운드부터 난이도가 급격히 오르는지 (SurgeWave 바로 앞 웨이브)
+            public bool SurgeAhead => SurgeWave > 0 && Wave + 1 == SurgeWave;
 
             // 이번 웨이브에서 처리하지 못한 보스 수 (아직 나오지 않은 보스 포함)
             public int BossLeft { get; }
@@ -229,8 +232,7 @@ namespace PokerDefense.Game
             int next = RoundNumber + 1;
             int nextAct = next == 11 || next == 21 || next == 31 || next == 41 ? next / 10 + 1 : 0;
 
-            bool surgeAhead = next == stage.Stage.SurgeWave;
-            return new RoundSummary(RoundNumber, stage.Stage.LastLifeLost, nextAct, combat.LatestCombatContext, surgeAhead);
+            return new RoundSummary(RoundNumber, stage.Stage.LastLifeLost, nextAct, combat.LatestCombatContext, stage.Stage.SurgeWave);
         }
 
         // DismissBreak - 라운드 결과 화면이 닫혔다는 신호, 대기를 풀고 다음 라운드로 넘김

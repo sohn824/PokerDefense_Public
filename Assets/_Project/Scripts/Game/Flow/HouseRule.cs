@@ -13,6 +13,7 @@ namespace PokerDefense.Game
      *
      * 순서 - Act 1(1~10웨이브)은 규칙 없음, Act 2부터 페어 테이블·산탄 시즌·스웜 나이트·블러드 베트
      * 51웨이브부터도 10웨이브마다 같은 순서를 되풀이함
+     * 난이도 급상승 웨이브(StageContext.SurgeWave)부터는 강화판을 씀 (이름 뒤에 +, 좋은 면과 나쁜 면을 함께 키움)
      */
     public sealed class HouseRule
     {
@@ -25,8 +26,11 @@ namespace PokerDefense.Game
         static readonly string[] Order = { "pair_table", "spread_season", "swarm_night", "blood_bet" };
 
         public string Id { get; }
-        public string Name => Loc.T($"house.{Id}.name");
-        public string Description => Loc.T($"house.{Id}.desc");
+        public string Name => Raised ? Loc.T($"house.{Id}.name") + "+" : Loc.T($"house.{Id}.name");
+        public string Description => Loc.T(Raised ? $"house.{Id}.desc_raised" : $"house.{Id}.desc");
+
+        // 강화판인지 (난이도 급상승 웨이브부터)
+        public bool Raised { get; }
 
         // 페어 계열 족보 유닛의 공격력 배율
         public float PairPower { get; private set; } = 1f;
@@ -53,9 +57,10 @@ namespace PokerDefense.Game
         // 족보 유닛이 어느 족보에서 나오는지 (조합 전용 유닛은 없음, 표가 없으면 비어 있음)
         readonly Dictionary<UnitDefinition, HandCategory> handOf = new Dictionary<UnitDefinition, HandCategory>();
 
-        HouseRule(string id, HandUnitTable table)
+        HouseRule(string id, bool raised, HandUnitTable table)
         {
             Id = id;
+            Raised = raised;
 
             if (table == null)
             {
@@ -72,8 +77,9 @@ namespace PokerDefense.Game
         }
 
         // waveNumber 웨이브에 붙는 규칙 (없으면 null)
+        // surgeWave - 강화판이 시작되는 웨이브 (StageContext.SurgeWave, 0이면 강화판 없음)
         // 유닛 배율을 쓰려면 table을 넘김 (이름·설명만 보여줄 때는 생략)
-        public static HouseRule ForWave(int waveNumber, HandUnitTable table = null)
+        public static HouseRule ForWave(int waveNumber, int surgeWave, HandUnitTable table = null)
         {
             if (waveNumber < FirstWave)
             {
@@ -81,25 +87,26 @@ namespace PokerDefense.Game
             }
 
             int index = (waveNumber - FirstWave) / WavesPerRule % Order.Length;
-            var rule = new HouseRule(Order[index], table);
+            bool raised = surgeWave > 0 && waveNumber >= surgeWave;
+            var rule = new HouseRule(Order[index], raised, table);
 
             switch (rule.Id)
             {
                 case "pair_table":
-                    rule.PairPower = 1.5f;
-                    rule.StraightFlushPower = 0.75f;
+                    rule.PairPower = raised ? 1.8f : 1.5f;
+                    rule.StraightFlushPower = raised ? 0.6f : 0.75f;
                     break;
                 case "spread_season":
-                    rule.MultiTargetsBonus = 2;
-                    rule.SingleTargetPower = 0.8f;
+                    rule.MultiTargetsBonus = raised ? 4 : 2;
+                    rule.SingleTargetPower = raised ? 0.65f : 0.8f;
                     break;
                 case "swarm_night":
-                    rule.EnemyCount = 2f;
-                    rule.EnemyHp = 0.5f;
+                    rule.EnemyCount = raised ? 2.5f : 2f;
+                    rule.EnemyHp = raised ? 0.45f : 0.5f;
                     break;
                 case "blood_bet":
-                    rule.LifeDamage = 2f;
-                    rule.ActClearJokers = 2;
+                    rule.LifeDamage = raised ? 2.5f : 2f;
+                    rule.ActClearJokers = raised ? 3 : 2;
                     break;
             }
 

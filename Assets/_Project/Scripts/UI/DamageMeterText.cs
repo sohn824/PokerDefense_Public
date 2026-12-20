@@ -199,7 +199,7 @@ namespace PokerDefense.UI
             header.rectTransform.anchoredPosition = new Vector2(0, -inset - HeaderHeight / 2);
             header.rectTransform.sizeDelta = new Vector2(history && pages > 1 ? 598 : 880, 44);
             string title = cumulative ? Loc.T("meter.title_total") : Loc.T("meter.title_recent");
-            string suffix = history && pages > 1 ? $"   ·   {page + 1} / {pages}" : "";
+            string suffix = history && pages > 1 ? $"    ({page + 1} / {pages})" : "";
             if (!history && count < length)
             {
                 suffix = Loc.F("meter.top", count);

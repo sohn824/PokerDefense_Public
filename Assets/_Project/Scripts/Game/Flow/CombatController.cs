@@ -50,7 +50,7 @@ namespace PokerDefense.Game
                 if (cachedRuleWave != wave.WaveNumber)
                 {
                     cachedRuleWave = wave.WaveNumber;
-                    cachedRule = HouseRule.ForWave(wave.WaveNumber, placement.UnitTable);
+                    cachedRule = HouseRule.ForWave(wave.WaveNumber, Stage.SurgeWave, placement.UnitTable);
                 }
 
                 return cachedRule;
