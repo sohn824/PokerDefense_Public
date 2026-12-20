@@ -79,9 +79,12 @@ namespace PokerDefense.Game
         [SerializeField] Combination[] combinations = Array.Empty<Combination>();
         public System.Collections.Generic.IReadOnlyList<Combination> Combinations => combinations;
 
-        // 결과 유닛 희귀도 오름차순의 레시피 (같은 희귀도는 등록 순서, 조합표 화면·치트 창용)
+        // 결과 유닛 희귀도 오름차순의 레시피 (조합표 화면·치트 창용)
+        // 같은 희귀도는 패로 바로 만드는 유닛을 앞에, 조합 전용 유닛을 뒤에 둠
+        // 그 안에서는 등록 순서
         public List<Combination> CombinationsByRarity() =>
-            combinations.OrderBy(recipe => recipe.result == null ? UnitRarity.Common : recipe.result.Rarity).ToList();
+            combinations.OrderBy(recipe => recipe.result == null ? UnitRarity.Common : recipe.result.Rarity)
+                .ThenBy(recipe => recipe.result != null && recipe.result.CombinationOnly).ToList();
 
         // 두 재료에 맞는 첫 레시피를 반환함 (없으면 null)
         public Combination FindCombination(UnitInstance a, UnitInstance b)
