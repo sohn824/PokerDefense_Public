@@ -33,6 +33,13 @@ namespace PokerDefense.UI
         // 스트레이트 이상인 경우 배너 이미지를 불러오지 못했을 때 쓰는 글자색
         static readonly Color RankUpStrongColor = new Color(1f, 0.84f, 0.28f);
 
+        // 하우스 룰 시작 배너 표시 시간과 사라지기 시작하는 시점 (초)
+        const float RuleBannerSeconds = 3.2f;
+        const float RuleBannerFadeStart = 2.6f;
+        // 족보 배너와 겹치지 않도록 보드 가운데에 띄움
+        static readonly Vector2 RuleBannerPosition = new Vector2(0f, 420f);
+        static readonly Vector2 RuleBannerSize = new Vector2(900f, 230f);
+
         [SerializeField] RoundController controller;
 
         // 고른 카드를 교체할 때의 확률 요약 (이름은 예전 목표 족보 표시 기능에서 남음)
@@ -99,6 +106,13 @@ namespace PokerDefense.UI
         // 배너 연출이 끝나면 복원할 족보명의 글자색
         Color categoryColor;
 
+        // 하우스 룰 시작 배너 (새 규칙이 붙는 웨이브의 교체 단계에 한 번 띄움)
+        CanvasGroup ruleBanner;
+        TextMeshProUGUI ruleLabel;
+        // 배너 경과 시간 (초, 꺼져 있으면 -1)과 마지막으로 배너를 띄운 웨이브
+        float ruleElapsed = -1f;
+        int ruleBannerWave;
+
         // 튜토리얼이 누를 곳을 가리키고 그 밖의 입력을 막을 때 씀
         public IReadOnlyList<CardView> Cards => cardViews;
         public Button ExchangeButton => exchangeButton;
@@ -109,6 +123,7 @@ namespace PokerDefense.UI
         {
             categoryColor = categoryLabel.color;
             BuildRankUpBanner();
+            BuildRuleBanner();
             var layer = new GameObject("HandCelebration", typeof(RectTransform), typeof(HandCelebration));
             celebration = layer.GetComponent<HandCelebration>();
             celebration.raycastTarget = false;
@@ -143,6 +158,7 @@ namespace PokerDefense.UI
             controller.CancelOdds();
             goalPanel.SetActive(false);
             StopRankUp();
+            StopRuleBanner();
         }
 
         void OnEnable()
@@ -178,6 +194,8 @@ namespace PokerDefense.UI
 
                 // 바로 이어서 오는 ShowHand는 새 손패라 Burn 연출을 하지 않음
                 dealing = true;
+
+                ShowRuleBannerIfNew();
             }
             else
             {
@@ -335,10 +353,104 @@ namespace PokerDefense.UI
 
         void Update()
         {
-            if (rankUpElapsed < 0f || GameSession.IsPaused)
+            if (GameSession.IsPaused)
                 return;
-            rankUpElapsed += Time.unscaledDeltaTime;
-            ApplyRankUp();
+
+            if (rankUpElapsed >= 0f)
+            {
+                rankUpElapsed += Time.unscaledDeltaTime;
+                ApplyRankUp();
+            }
+
+            if (ruleElapsed >= 0f)
+            {
+                ruleElapsed += Time.unscaledDeltaTime;
+                ApplyRuleBanner();
+            }
+        }
+
+        // 족보 배너와 같은 판에 글자만 얹음, 클릭은 받지 않음
+        void BuildRuleBanner()
+        {
+            GameObject banner = new GameObject("RuleBanner", typeof(RectTransform), typeof(CanvasGroup), typeof(Image));
+            RectTransform rect = (RectTransform)banner.transform;
+            rect.SetParent(transform, false);
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = RuleBannerPosition;
+            rect.sizeDelta = RuleBannerSize;
+
+            Image plate = banner.GetComponent<Image>();
+            plate.color = RankUpPlateColor;
+            plate.raycastTarget = false;
+
+            ruleBanner = banner.GetComponent<CanvasGroup>();
+            ruleBanner.blocksRaycasts = false;
+            ruleBanner.interactable = false;
+
+            GameObject text = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            RectTransform textRect = (RectTransform)text.transform;
+            textRect.SetParent(rect, false);
+            textRect.anchorMin = Vector2.zero;
+            textRect.anchorMax = Vector2.one;
+            textRect.offsetMin = new Vector2(32f, 16f);
+            textRect.offsetMax = new Vector2(-32f, -16f);
+
+            ruleLabel = text.GetComponent<TextMeshProUGUI>();
+            ruleLabel.font = categoryLabel.font;
+            ruleLabel.fontSharedMaterial = categoryLabel.fontSharedMaterial;
+            ruleLabel.fontSize = 28f;
+            ruleLabel.color = categoryColor;
+            ruleLabel.alignment = TextAlignmentOptions.Center;
+            ruleLabel.textWrappingMode = TextWrappingModes.Normal;
+            ruleLabel.raycastTarget = false;
+
+            banner.SetActive(false);
+        }
+
+        // 하우스 룰 판에서 새 규칙이 붙는 웨이브의 교체 단계에 들어서면 배너로 알림 (웨이브마다 한 번)
+        void ShowRuleBannerIfNew()
+        {
+            StageContext s = stage.Stage;
+            WaveDefinition wave = s.CurrentWave;
+
+            if (GameSession.IsHouseRules == false || wave == null
+                || HouseRule.StartsAt(wave.WaveNumber) == false || wave.WaveNumber == ruleBannerWave)
+            {
+                return;
+            }
+
+            HouseRule rule = HouseRule.ForWave(wave.WaveNumber, s.SurgeWave);
+            // Act는 10웨이브씩이라 규칙 하나가 Act 하나와 같음
+            int act = (wave.WaveNumber - 1) / HouseRule.WavesPerRule + 1;
+            string color = rule.Raised ? UiStyle.WarningHex : UiStyle.GoldHex;
+
+            ruleBannerWave = wave.WaveNumber;
+            ruleLabel.text = $"{Loc.F("house.banner", act)}\n<size=50><color={color}>{rule.Name}</color></size>\n{rule.Description}";
+            ruleBanner.transform.SetAsLastSibling();
+            ruleBanner.gameObject.SetActive(true);
+            ruleElapsed = 0f;
+            ApplyRuleBanner();
+            AudioManager.Instance?.Play(AudioManager.Sfx.HandMid);
+        }
+
+        // 짧게 나타나 머물다가 서서히 사라짐
+        void ApplyRuleBanner()
+        {
+            if (ruleElapsed >= RuleBannerSeconds)
+            {
+                StopRuleBanner();
+                return;
+            }
+
+            float fade = Mathf.Clamp01((ruleElapsed - RuleBannerFadeStart) / (RuleBannerSeconds - RuleBannerFadeStart));
+            ruleBanner.alpha = Mathf.Clamp01(ruleElapsed / .15f) * (1f - fade);
+        }
+
+        void StopRuleBanner()
+        {
+            ruleElapsed = -1f;
+            ruleBanner.gameObject.SetActive(false);
         }
 
         // 배너 장식만 좌우로 펼치고 마지막에 배너 전체를 서서히 숨김

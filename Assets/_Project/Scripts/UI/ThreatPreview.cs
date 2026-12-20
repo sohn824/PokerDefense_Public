@@ -44,8 +44,15 @@ namespace PokerDefense.UI
         [Tooltip("바를 탭하면 특성 상세를 펼치고 접음")]
         [SerializeField] Button toggle;
 
+        // 트랙 무늬 위에서도 읽히도록 라벨 뒤에 까는 반투명 판
+        static readonly Color PlateColor = new Color(0.04f, 0.05f, 0.07f, 0.82f);
+        const float PlatePadding = 8f;
+
         // 특성 상세를 펼친 상태인지
         bool expanded;
+
+        // 라벨 뒤 판 (라벨이 비면 숨김)
+        Image plate;
 
         // 종류별 적 수와, 칩에 그릴 그 종류의 첫 번째 적 (Update마다 다시 셈)
         readonly int[] count = new int[TypeCount];
@@ -56,6 +63,45 @@ namespace PokerDefense.UI
             toggle.onClick.AddListener(Toggle);
             // 하우스 룰 설명이 바 폭보다 길어 줄을 바꿔 보여줌
             label.textWrappingMode = TextWrappingModes.Normal;
+            BuildPlate();
+        }
+
+        // 라벨과 같은 폭으로 바 아래에 붙이고 높이는 SetLabel이 글 높이에 맞춤
+        void BuildPlate()
+        {
+            var go = new GameObject("LabelPlate", typeof(RectTransform), typeof(Image));
+            RectTransform rect = (RectTransform)go.transform;
+            RectTransform labelRect = label.rectTransform;
+            rect.SetParent(labelRect.parent, false);
+            rect.SetSiblingIndex(labelRect.GetSiblingIndex());
+            rect.anchorMin = labelRect.anchorMin;
+            rect.anchorMax = labelRect.anchorMax;
+            rect.pivot = labelRect.pivot;
+            rect.anchoredPosition = labelRect.anchoredPosition + new Vector2(0f, PlatePadding);
+            rect.sizeDelta = new Vector2(labelRect.sizeDelta.x + PlatePadding * 2f, 0f);
+
+            plate = go.GetComponent<Image>();
+            plate.color = PlateColor;
+            plate.raycastTarget = false;
+            plate.enabled = false;
+        }
+
+        // 글이 바뀔 때만 판 높이를 다시 잼 (Render가 매 프레임 불림)
+        void SetLabel(string text)
+        {
+            if (label.text == text)
+            {
+                return;
+            }
+
+            label.text = text;
+            plate.enabled = text.Length > 0;
+
+            if (plate.enabled)
+            {
+                RectTransform rect = plate.rectTransform;
+                rect.sizeDelta = new Vector2(rect.sizeDelta.x, label.preferredHeight + PlatePadding * 2f);
+            }
         }
 
         void Toggle()
@@ -86,7 +132,7 @@ namespace PokerDefense.UI
 
         // 종류별로 수를 묶어 칩을 채우고, 펼친 상태면 특수 적의 특성을 한 줄씩 보여줌
         // 하우스 룰이 붙은 웨이브는 규칙이 바꾼 적 수로 셈
-        // 규칙 이름은 접어도 바 아래에 늘 보이고, 펼치면 규칙 설명과 특성을 이어서 보여줌
+        // 규칙 이름과 효과는 접어도 바 아래에 늘 보이고, 펼치면 특성을 이어서 보여줌
         void Render(WaveDefinition wave, HouseRule rule)
         {
             System.Array.Clear(count, 0, count.Length);
@@ -110,14 +156,9 @@ namespace PokerDefense.UI
                 }
             }
 
-            // 특성을 펼칠 만한 특수 적이나 하우스 룰이 있는지
-            bool hasDetail = rule != null;
+            // 특성을 펼칠 만한 특수 적이 있는지
+            bool hasDetail = false;
             StringBuilder traits = new StringBuilder();
-
-            if (rule != null)
-            {
-                traits.Append(rule.Description);
-            }
 
             for (int i = 0; i < Order.Length; i++)
             {
@@ -161,13 +202,14 @@ namespace PokerDefense.UI
 
             if (rule == null)
             {
-                label.text = detail;
+                SetLabel(detail);
                 return;
             }
 
             // 강화판은 난이도 급상승 경고와 같은 붉은색으로 구분함
             string title = $"<color={(rule.Raised ? UiStyle.WarningHex : UiStyle.GoldHex)}>{Loc.F("threat.house_rule", rule.Name)}</color>";
-            label.text = detail.Length > 0 ? title + "\n" + detail : title;
+            string effect = $"{title}\n{rule.Description}";
+            SetLabel(detail.Length > 0 ? effect + "\n" + detail : effect);
         }
     }
 }
