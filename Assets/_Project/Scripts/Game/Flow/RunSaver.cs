@@ -210,6 +210,7 @@ namespace PokerDefense.Game
                 waveIndex = context.WaveIndex,
                 roundNumber = flow.RoundNumber,
                 elapsedSeconds = flow.CurrentElapsedSeconds,
+                houseRules = GameSession.IsHouseRules,
                 inCombat = combat.IsFighting,
                 waitingForBreak = flow.IsWaitingForBreak,
                 roundSeed = round.LastSeed,
@@ -355,6 +356,7 @@ namespace PokerDefense.Game
 
             // 2. 되돌림 - 여기부터 실패하면 TryResume이 씬을 다시 엶 (Restore가 보내는 이벤트에서 화면 쪽 예외가 날 수 있음)
             restoreStarted = true;
+            GameSession.RestoreHouseRules(data.houseRules);
             stage.Restore(data.life, data.jokers, data.waveIndex, data.summons, bestHand, bestUnit, data.combinations, data.retirePoints);
             placement.Restore(slots, pending);
             stage.Stats.RestoreHighlights(data.firstMythicWave, data.damageTotals);

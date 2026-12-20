@@ -30,7 +30,7 @@ namespace PokerDefense.Game
          * 다른 컴포넌트가 자기 Awake에서 Stage를 읽을 수 있는데,
          * 컴포넌트 간 Awake 호출 순서는 보장되지 않음
          * 그래서 StageController.Awake에서 미리 만들지 않고 처음 접근하는 쪽에서 만들게 함
-         * 튜토리얼 판이면 본편 앞 TutorialWaves웨이브만 라이프 TutorialLife로 진행함
+         * 튜토리얼 판이면 앞 TutorialWaves웨이브만 라이프 TutorialLife로 진행함
          */
         public StageContext Stage => stage ?? (stage = new StageContext(GameSession.IsTutorial
             ? StageDefinition.CreateTutorial(definition, TutorialWaves, TutorialLife) : definition));
@@ -85,9 +85,9 @@ namespace PokerDefense.Game
             Changed?.Invoke();
         }
 
-        public void ApplyCombatResult(CombatOutcome outcome, int lifeDamage, int unresolvedBosses)
+        public void ApplyCombatResult(CombatOutcome outcome, int lifeDamage, int unresolvedBosses, int bonusJokers = 0)
         {
-            Stage.ApplyResult(outcome, lifeDamage, unresolvedBosses);
+            Stage.ApplyResult(outcome, lifeDamage, unresolvedBosses, bonusJokers);
             Changed?.Invoke();
         }
     }

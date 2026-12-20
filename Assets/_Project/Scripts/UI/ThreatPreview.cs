@@ -54,6 +54,8 @@ namespace PokerDefense.UI
         void Awake()
         {
             toggle.onClick.AddListener(Toggle);
+            // 하우스 룰 설명이 바 폭보다 길어 줄을 바꿔 보여줌
+            label.textWrappingMode = TextWrappingModes.Normal;
         }
 
         void Toggle()
@@ -78,12 +80,14 @@ namespace PokerDefense.UI
 
             if (show)
             {
-                Render(wave);
+                Render(wave, combat.CurrentRule);
             }
         }
 
         // 종류별로 수를 묶어 칩을 채우고, 펼친 상태면 특수 적의 특성을 한 줄씩 보여줌
-        void Render(WaveDefinition wave)
+        // 하우스 룰이 붙은 웨이브는 규칙이 바꾼 적 수로 셈
+        // 규칙 이름은 접어도 바 아래에 늘 보이고, 펼치면 규칙 설명과 특성을 이어서 보여줌
+        void Render(WaveDefinition wave, HouseRule rule)
         {
             System.Array.Clear(count, 0, count.Length);
             System.Array.Clear(sample, 0, sample.Length);
@@ -97,7 +101,8 @@ namespace PokerDefense.UI
                 if (e.enemy != null && e.count > 0)
                 {
                     int type = (int)e.enemy.Type;
-                    count[type] += e.count;
+                    bool scaled = rule != null && e.enemy.Type != EnemyType.Boss;
+                    count[type] += scaled ? Mathf.Max(1, Mathf.RoundToInt(e.count * rule.EnemyCount)) : e.count;
                     if (sample[type] == null)
                     {
                         sample[type] = e.enemy;
@@ -105,9 +110,14 @@ namespace PokerDefense.UI
                 }
             }
 
-            // 특성을 펼칠 만한 특수 적이 웨이브에 있는지
-            bool hasDetail = false;
+            // 특성을 펼칠 만한 특수 적이나 하우스 룰이 있는지
+            bool hasDetail = rule != null;
             StringBuilder traits = new StringBuilder();
+
+            if (rule != null)
+            {
+                traits.Append(rule.Description);
+            }
 
             for (int i = 0; i < Order.Length; i++)
             {
@@ -147,7 +157,16 @@ namespace PokerDefense.UI
             }
 
             arrow.text = hasDetail ? (expanded ? "▲" : "▼") : string.Empty;
-            label.text = hasDetail && expanded ? traits.ToString() : string.Empty;
+            string detail = hasDetail && expanded ? traits.ToString() : string.Empty;
+
+            if (rule == null)
+            {
+                label.text = detail;
+                return;
+            }
+
+            string title = $"<color={UiStyle.GoldHex}>{Loc.F("threat.house_rule", rule.Name)}</color>";
+            label.text = detail.Length > 0 ? title + "\n" + detail : title;
         }
     }
 }

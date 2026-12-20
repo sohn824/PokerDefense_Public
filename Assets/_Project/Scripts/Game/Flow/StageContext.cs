@@ -8,7 +8,7 @@ namespace PokerDefense.Game
      * 한 Run의 웨이브 진행(WaveIndex)과 라이프·보유 조커 카드 수를 소유함
      * 조커는 웨이브 클리어 보상이나 퇴장 점수로 받고 손패에 넣어 씀 (넣는 동작은 RoundContext)
      * 손패와 교체 상태는 라운드마다 새로 만드는 RoundContext가 소유함
-     * 본편(MainWaves)을 깨면 스테이지 클리어이고, 남은 웨이브(계속 도전)는 TotalWaves까지 이어짐
+     * TotalWaves웨이브를 모두 치르고 라이프가 남으면 스테이지 클리어
      */
     public sealed class StageContext
     {
@@ -31,8 +31,8 @@ namespace PokerDefense.Game
         public int WaveIndex { get; private set; }
         public int TotalWaves => definition.Waves.Count;
 
-        // 본편 웨이브 수 (계속 도전이 없으면 TotalWaves와 같음)
-        public int MainWaves => definition.MainWaves;
+        // 난이도가 급격히 오르기 시작하는 웨이브 번호 (없으면 0)
+        public int SurgeWave => definition.SurgeWave;
 
         // 라이프 위험 기준 (CombatScreen의 Vignette 기준)
         public int DangerLife => definition.DangerLife;
@@ -43,14 +43,15 @@ namespace PokerDefense.Game
         public bool IsGameOver => Life <= 0;
         public bool IsAllWavesCleared => WaveIndex >= TotalWaves;
 
-        // 스테이지 클리어 - 본편 웨이브를 모두 치르고 라이프가 남음 (계속 도전에서 져도 클리어로 남음)
-        // 본편 마지막 웨이브에서 라이프가 0이 되면(보스를 놓친 경우 포함) 모든 웨이브를 치렀어도 패배
-        public bool IsCleared => WaveIndex > MainWaves || (WaveIndex == MainWaves && IsGameOver == false);
+        // 스테이지 클리어 - 모든 웨이브를 치르고 라이프가 남음
+        // 마지막 웨이브에서 라이프가 0이 되면(보스를 놓친 경우 포함) 모든 웨이브를 치렀어도 패배
+        public bool IsCleared => IsAllWavesCleared && IsGameOver == false;
         public WaveDefinition CurrentWave => IsAllWavesCleared ? null : definition.Waves[WaveIndex];
 
         // 시간 초과면 라이프를 깎고, 클리어면 조커 보상을 줌 (어느 쪽이든 다음 웨이브로 넘어감)
         // 깎는 라이프 - lifeDamage(CombatContext.LifeDamage)만큼 (상한 없음), 보스가 하나라도 남으면 남은 라이프 전부 (패배)
-        public void ApplyResult(CombatOutcome outcome, int lifeDamage, int unresolvedBosses)
+        // bonusJokers - 클리어했을 때 웨이브 보상에 더 얹는 조커 (하우스 룰의 Act 마무리 보상)
+        public void ApplyResult(CombatOutcome outcome, int lifeDamage, int unresolvedBosses, int bonusJokers = 0)
         {
             if (outcome == CombatOutcome.InProgress || IsGameOver || IsAllWavesCleared)
             {
@@ -68,7 +69,7 @@ namespace PokerDefense.Game
             else
             {
                 LastLifeLost = 0;
-                Jokers += CurrentWave.JokerReward;
+                Jokers += CurrentWave.JokerReward + bonusJokers;
             }
             WaveIndex++;
         }

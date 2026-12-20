@@ -8,7 +8,7 @@ namespace PokerDefense.Game
      * StageDefinition
      *
      * 한 Run의 진행 설정을 담는 ScriptableObject (Data/Stage_1.asset)
-     * 담는 값 - 시작 라이프, 웨이브 순서, 본편 웨이브 수, 라이프 위험 기준
+     * 담는 값 - 시작 라이프, 웨이브 순서, 난이도 급상승 웨이브, 라이프 위험 기준
      */
     [CreateAssetMenu(menuName = "PokerDefense/Stage Definition", fileName = "Stage_")]
     public sealed class StageDefinition : ScriptableObject
@@ -24,13 +24,13 @@ namespace PokerDefense.Game
         // 배열 순서가 곧 진행 순서이고, StageContext가 WaveIndex 번째 웨이브를 꺼내 씀
         [SerializeField] WaveDefinition[] waves;
 
-        [Tooltip("본편 웨이브 수 (이 웨이브를 깨면 스테이지 클리어, 남은 웨이브는 계속 도전으로 이어 감)\n0이면 모든 웨이브가 본편")]
-        [SerializeField] int mainWaves;
+        [Tooltip("난이도가 급격히 오르기 시작하는 웨이브 번호 (바로 앞 웨이브의 결과 화면과 이 웨이브 시작 때 경고함)\n0이면 경고 없음")]
+        [SerializeField] int surgeWave;
 
         public int StartingLife => startingLife;
         public int DangerLife => dangerLife;
         public IReadOnlyList<WaveDefinition> Waves => waves;
-        public int MainWaves => mainWaves > 0 && mainWaves < waves.Length ? mainWaves : waves.Length;
+        public int SurgeWave => surgeWave > 1 && surgeWave <= waves.Length ? surgeWave : 0;
 
         // 튜토리얼 판의 정의 - source의 앞 waveCount웨이브만 쓰고 라이프는 life로 시작함 (에셋으로 저장하지 않음)
         public static StageDefinition CreateTutorial(StageDefinition source, int waveCount, int life)
@@ -51,7 +51,7 @@ namespace PokerDefense.Game
             tutorial.dangerLife = source.dangerLife;
             tutorial.waves = new WaveDefinition[waveCount];
             System.Array.Copy(source.waves, tutorial.waves, waveCount);
-            tutorial.mainWaves = 0;
+            tutorial.surgeWave = 0;
             return tutorial;
         }
     }

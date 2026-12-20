@@ -25,6 +25,9 @@ namespace PokerDefense.Game
         // 튜토리얼 판은 이어하기 저장·플레이 기록·결과 제출·가이드 진행을 건드리지 않음
         public static bool IsTutorial { get; private set; }
 
+        // 지금 Game 씬이 하우스 룰 판인지 (LoadHouseRules로 켜고, 이어하기는 저장에 적힌 값으로 되돌림)
+        public static bool IsHouseRules { get; private set; }
+
         // 플레이를 시작할 때마다 static 멤버를 초기값으로 되돌림 (도메인 리로드를 꺼도 이전 플레이 값이 남지 않게)
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Reset()
@@ -34,6 +37,7 @@ namespace PokerDefense.Game
             Speed = 1f;
             continueRequested = false;
             IsTutorial = false;
+            IsHouseRules = false;
             SetPaused(false);
         }
 
@@ -48,6 +52,18 @@ namespace PokerDefense.Game
         public static void LoadTutorial()
         {
             Load(GameScene, true);
+        }
+
+        // 하우스 룰 판으로 Game 씬을 엶
+        public static void LoadHouseRules()
+        {
+            Load(GameScene, false, true);
+        }
+
+        // 이어하기 - 저장한 판의 모드로 되돌림 (호출부는 RunSaver)
+        public static void RestoreHouseRules(bool houseRules)
+        {
+            IsHouseRules = houseRules;
         }
 
         // 이어하기 요청을 읽고 지움 (한 번만 true)
@@ -81,7 +97,7 @@ namespace PokerDefense.Game
             Load(scene, false);
         }
 
-        static void Load(string scene, bool tutorial)
+        static void Load(string scene, bool tutorial, bool houseRules = false)
         {
             if (IsLoading)
             {
@@ -90,6 +106,7 @@ namespace PokerDefense.Game
 
             IsLoading = true;
             IsTutorial = tutorial;
+            IsHouseRules = houseRules;
             Speed = 1f;
             SetPaused(false);
             SceneManager.sceneLoaded += OnLoaded;

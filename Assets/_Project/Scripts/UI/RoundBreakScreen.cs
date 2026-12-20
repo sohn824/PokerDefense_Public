@@ -126,8 +126,7 @@ namespace PokerDefense.UI
 
         void Show(GameFlowController.RoundSummary s, int meterRows, string hint)
         {
-            titleLabel.text = s.OpensChallenge ? Loc.T("break.main_clear")
-                : s.Cleared ? Loc.F("break.wave_clear", s.Wave) : Loc.F("break.wave_timeout", s.Wave);
+            titleLabel.text = s.Cleared ? Loc.F("break.wave_clear", s.Wave) : Loc.F("break.wave_timeout", s.Wave);
             bodyLabel.text = BodyText(s);
             meter.Show(s, meterRows);
             hintLabel.text = hint;
@@ -151,7 +150,7 @@ namespace PokerDefense.UI
             hintLabel.rectTransform.anchoredPosition = new Vector2(hintLabel.rectTransform.anchoredPosition.x, hintY - extra * 0.5f);
         }
 
-        // 라운드 결과 화면의 본문 문구를 만듦 (전투 결과 요약, 다음 Act 예고, 계속 도전 경고)
+        // 라운드 결과 화면의 본문 문구를 만듦 (전투 결과 요약, 다음 Act 예고, 난이도 급상승 경고)
         static string BodyText(GameFlowController.RoundSummary s)
         {
             string line;
@@ -179,9 +178,16 @@ namespace PokerDefense.UI
                 line += Loc.F("break.next_act", s.NextAct, ActSubtitle(s.NextAct));
             }
 
-            if (s.OpensChallenge)
+            // 하우스 룰 판에서 다음 웨이브부터 새 규칙이 붙으면 미리 알려 줌
+            if (GameSession.IsHouseRules && HouseRule.StartsAt(s.Wave + 1))
             {
-                line += Loc.F("break.challenge_warning", s.Wave + 1);
+                HouseRule next = HouseRule.ForWave(s.Wave + 1);
+                line += Loc.F("break.house_rule", next.Name, next.Description);
+            }
+
+            if (s.SurgeAhead)
+            {
+                line += Loc.F("break.surge_warning", s.Wave + 1);
             }
 
             return line;

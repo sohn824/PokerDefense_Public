@@ -39,6 +39,16 @@ namespace PokerDefense.UI
         [SerializeField] Button tutorialButton;
         [SerializeField] Button newGameConfirmButton;
         [SerializeField] Button newGameCancelButton;
+
+        [Tooltip("새 게임 창의 모드 선택 버튼 (타이틀에만 있음)")]
+        [SerializeField] Button classicModeButton;
+        [SerializeField] Button houseModeButton;
+
+        [Tooltip("새 게임 창에서 고른 모드의 설명")]
+        [SerializeField] TMP_Text modeDescription;
+
+        [Tooltip("새 게임 창에서 이어할 저장이 있을 때만 보이는 경고")]
+        [SerializeField] TMP_Text newGameWarning;
         [SerializeField] Button menuButton;
         [SerializeField] Button resumeButton;
         [SerializeField] Button optionsButton;
@@ -61,6 +71,9 @@ namespace PokerDefense.UI
 
         Toggle shakeToggle;
         Slider opacity;
+
+        // 새 게임 창에서 하우스 룰을 골랐는지
+        bool houseRulesSelected;
         TMP_Text opacityLabel;
 
         void BuildEffectOptions()
@@ -166,9 +179,16 @@ namespace PokerDefense.UI
                 newGameConfirmButton.onClick.AddListener(() =>
                 {
                     new RunSaveStore(RunSaver.SaveDirectory).Delete();
-                    GameSession.Load(GameSession.GameScene);
+                    LoadNewGame(houseRulesSelected);
                 });
                 newGameCancelButton.onClick.AddListener(Close);
+            }
+            if (classicModeButton != null)
+            {
+                classicModeButton.onClick.AddListener(() => SelectMode(false));
+                houseModeButton.onClick.AddListener(() => SelectMode(true));
+                classicModeButton.GetComponentInChildren<TMP_Text>().text = Loc.T("menu.mode_classic");
+                houseModeButton.GetComponentInChildren<TMP_Text>().text = Loc.T("menu.house_rules");
             }
             if (menuButton != null)
             {
@@ -227,6 +247,9 @@ namespace PokerDefense.UI
         TMP_Text effectsValue;
         TMP_Text opacityValue;
 
+        // 새 게임 창 높이 (모드 선택 버튼과 설명이 들어감, 에디터 배치 도구도 이 값을 씀)
+        public const float NewGamePageHeight = 1000f;
+
         // 메뉴 창들을 같은 창 모양으로 맞추고 슬라이더 값 글을 만듦
         // 높이는 창마다 내용에 맞춘 값
         void StyleMenu()
@@ -239,7 +262,7 @@ namespace PokerDefense.UI
             StylePage(languagePage, 860f);
             if (newGamePage != null)
             {
-                StylePage(newGamePage, 1000f);
+                StylePage(newGamePage, NewGamePageHeight);
             }
             backButton.GetComponent<ButtonSkin>().StyleAction(true);
             SetupValue(volumeLabel, master);
@@ -281,7 +304,8 @@ namespace PokerDefense.UI
                 }
                 else
                 {
-                    skin.StyleAction(button == resumeButton || button == saveTitleButton || button.name == "LanguageConfirmButton");
+                    skin.StyleAction(button == resumeButton || button == saveTitleButton || button == newGameConfirmButton
+                        || button.name == "LanguageConfirmButton");
                 }
             }
         }
@@ -537,12 +561,35 @@ namespace PokerDefense.UI
             rect.sizeDelta = new Vector2(width, height);
         }
 
-        // 이어할 저장이 있으면 사라진다고 확인받고, 없으면 바로 새 게임 시작
+        // 새 게임 창을 열어 클래식·하우스 룰 중 하나를 고르게 함 (처음에는 클래식)
+        // 이어할 저장이 있으면 사라진다는 경고도 함께 보여줌
         void StartNewGame()
         {
-            if (newGamePage != null && new RunSaveStore(RunSaver.SaveDirectory).Exists)
+            if (newGamePage == null)
             {
-                Show(newGamePage);
+                LoadNewGame(false);
+                return;
+            }
+
+            newGameWarning.gameObject.SetActive(new RunSaveStore(RunSaver.SaveDirectory).Exists);
+            SelectMode(false);
+            Show(newGamePage);
+        }
+
+        // 고른 모드를 탭 모양으로 강조하고 그 모드의 설명을 보여줌
+        void SelectMode(bool houseRules)
+        {
+            houseRulesSelected = houseRules;
+            classicModeButton.GetComponent<ButtonSkin>().StyleTab(houseRules == false);
+            houseModeButton.GetComponent<ButtonSkin>().StyleTab(houseRules);
+            modeDescription.text = Loc.T(houseRules ? "menu.mode_house_desc" : "menu.mode_classic_desc");
+        }
+
+        static void LoadNewGame(bool houseRules)
+        {
+            if (houseRules)
+            {
+                GameSession.LoadHouseRules();
                 return;
             }
 

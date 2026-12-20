@@ -10,8 +10,7 @@ namespace PokerDefense.UI
      * ResultScreen
      *
      * 게임이 끝나면(클리어 또는 게임 오버) 이번 판 결과를 보여주고, 재시작 버튼으로 새 판을 시작함
-     * 본편을 깨면 계속 도전 버튼도 보여 주고, 누르면 다음 웨이브부터 이어 감 (버튼은 Awake에서 재시작 버튼을 복제해 만듦)
-     * 계속 도전이 끝나면 도전 기록(도달 웨이브)을 보여 줌
+     * 도달 웨이브는 이 기기의 최고 기록과 비교해 보여 줌
      *
      * 재시작하면 이번 판의 진행 상태(웨이브·라이프·덱·보드의 유닛과 적 등)를 하나씩 되돌리지 않고
      * Game 씬을 다시 로드해 통째로 새로 만듦 (상태가 늘어날 때 초기화 누락 방지)
@@ -67,7 +66,8 @@ namespace PokerDefense.UI
 
         int? priorBest;
 
-        string ChallengeRecord(int wave)
+        // 도달 웨이브를 이 기기의 최고 기록과 비교한 문구 (처음 부를 때 최고 기록을 갱신함)
+        string WaveRecord(int wave)
         {
 #if UNITY_EDITOR
             if (flow.UsedDevSkip)
@@ -75,7 +75,8 @@ namespace PokerDefense.UI
 #endif
             if (GameSession.IsTutorial)
                 return Loc.T("result.practice");
-            const string key = "challenge.best." + RunResult.CurrentRuleset;
+            // 하우스 룰 판은 규칙이 달라 클래식 기록과 따로 셈
+            string key = "wave.best." + RunResult.CurrentRuleset + (GameSession.IsHouseRules ? ".house" : "");
             if (!priorBest.HasValue)
             {
                 priorBest = PlayerPrefs.GetInt(key, 0);
@@ -103,57 +104,38 @@ namespace PokerDefense.UI
             StageContext context = stage.Stage;
             RunStats stats = stage.Stats;
             bool cleared = context.IsCleared;
-            bool challenge = context.WaveIndex > context.MainWaves;
 
-            titleLabel.text = challenge ? (context.IsAllWavesCleared && context.IsGameOver == false ? Loc.T("result.challenge_done") : Loc.T("result.challenge_end"))
-                : cleared ? Loc.T("result.stage_clear") : Loc.T("result.game_over");
+            titleLabel.text = cleared ? Loc.T("result.stage_clear") : Loc.T("result.game_over");
 
             StringBuilder body = new StringBuilder();
-            if (challenge)
+            body.AppendLine(Loc.F("result.reached", context.WaveIndex, context.TotalWaves, WaveRecord(context.WaveIndex)));
+            if (context.IsGameOver && flow.LastRound.HasValue)
             {
-                body.AppendLine(Loc.F("result.challenge_line", context.WaveIndex, context.TotalWaves, ChallengeRecord(context.WaveIndex)));
-                if (context.IsGameOver && flow.LastRound.HasValue)
-                {
-                    var last = flow.LastRound.Value;
-                    string left = EnemyTypeNames.Unresolved(last.Unresolved);
-                    body.Append(Loc.F("result.fail_line", last.BossLeft > 0 ? Loc.T("result.boss_alive") : Loc.T("result.life_out"), last.EnemiesLeft));
-                    if (flow.RemainingBossRatio.HasValue)
-                        body.Append(Loc.F("result.boss_hp", Mathf.CeilToInt(flow.RemainingBossRatio.Value * 100)));
-                    body.AppendLine("</color>");
-                    if (!string.IsNullOrEmpty(left)) body.AppendLine($"<size=80%>{left}</size>");
-                }
-                var mvp = stats.Mvp;
-                if (mvp.amount > 0) body.AppendLine(Loc.F("result.mvp", mvp.name, mvp.amount));
-                string first = stats.FirstMythicWave > 0 ? Loc.F("result.wave_short", stats.FirstMythicWave) : Loc.T("result.no_record");
-                body.AppendLine(Loc.F("result.main_clear", context.MainWaves, first));
+                var last = flow.LastRound.Value;
+                string left = EnemyTypeNames.Unresolved(last.Unresolved);
+                body.Append(Loc.F("result.fail_line", last.BossLeft > 0 ? Loc.T("result.boss_alive") : Loc.T("result.life_out"), last.EnemiesLeft));
+                if (flow.RemainingBossRatio.HasValue)
+                    body.Append(Loc.F("result.boss_hp", Mathf.CeilToInt(flow.RemainingBossRatio.Value * 100)));
+                body.AppendLine("</color>");
+                if (!string.IsNullOrEmpty(left)) body.AppendLine($"<size=80%>{left}</size>");
             }
-            else
-            {
-                body.AppendLine(Loc.F("result.reached", context.WaveIndex, context.MainWaves));
-            }
+            var mvp = stats.Mvp;
+            if (mvp.amount > 0) body.AppendLine(Loc.F("result.mvp", mvp.name, mvp.amount));
+            string first = stats.FirstMythicWave > 0 ? Loc.F("result.wave_short", stats.FirstMythicWave) : Loc.T("result.no_record");
+            body.AppendLine(Loc.F("result.first_mythic", first));
             body.AppendLine(Loc.F("result.best_hand", BestHand(stats)));
             body.AppendLine(Loc.F("result.best_unit", BestUnit(stats)));
             body.AppendLine(Loc.F("result.summons", stats.Summons, stats.Combinations));
             body.Append(Loc.F("result.life", context.Life));
 
-            if (challenge)
-            {
-                body.Append(Loc.F("result.play_time", Duration(flow.ElapsedSeconds)));
-            }
-            else if (cleared)
+            if (cleared)
             {
                 body.AppendLine();
                 body.Append(Loc.F("result.clear_time", Duration(flow.ElapsedSeconds)));
             }
-            else if (flow.LastRound.HasValue)
+            else
             {
-                string left = EnemyTypeNames.Unresolved(flow.LastRound.Value.Unresolved);
-
-                if (string.IsNullOrEmpty(left) == false)
-                {
-                    body.AppendLine();
-                    body.Append(Loc.F("result.last_wave_left", left));
-                }
+                body.Append(Loc.F("result.play_time", Duration(flow.ElapsedSeconds)));
             }
 
             string ranking = RankingLine();
@@ -173,11 +155,11 @@ namespace PokerDefense.UI
             meter.ShowHistory(lastRound, flow.RankedDamage(), MeterRows);
             bodyLabel.lineSpacing = 6f;
             bodyLabel.text = body.ToString();
-            FitResult(challenge);
+            FitResult();
         }
 
         // 버튼 위에 딜미터 공간을 먼저 확보하고 남은 높이에 결과 요약을 맞춘다.
-        void FitResult(bool challenge)
+        void FitResult()
         {
             RectTransform body = bodyLabel.rectTransform;
             RectTransform button = (RectTransform)restartButton.transform;
@@ -186,7 +168,7 @@ namespace PokerDefense.UI
             float available = top - bottom - meter.Height;
             bodyLabel.enableAutoSizing = true;
             bodyLabel.fontSizeMin = 22f;
-            bodyLabel.fontSizeMax = challenge ? 33f : 38f;
+            bodyLabel.fontSizeMax = 33f;
             body.sizeDelta = new Vector2(body.sizeDelta.x, available);
             body.anchoredPosition = new Vector2(0f, top - available * 0.5f);
             meter.SetTop(bottom + meter.Height);

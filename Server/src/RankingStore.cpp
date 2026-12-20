@@ -200,7 +200,7 @@ namespace rank
 
     // ToLine - 기록 하나를 파일에 쓸 텍스트 한 줄로 만듦 (필드 사이는 공백 한 칸)
     //   순서: runId ruleset wave totalWaves cleared life summons bestHand elapsedMs  (각 이름 자리에 그 값이 들어감)
-    //   예:   000102030405060708090a0b0c0d0e0f hand-loop-v2 37 50 0 0 37 7 812345
+    //   예:   000102030405060708090a0b0c0d0e0f hand-loop-v7 37 100 0 0 37 7 812345
     //   끝에 줄바꿈은 안 붙임 (파일에 쓸 때 Append가 붙이기 때문)
     std::string ToLine(const RunRecord& record)
     {
@@ -239,7 +239,7 @@ namespace rank
 
         // 9개 뒤에 더 읽히는 게 있으면 실패 (두 줄이 한 줄로 합쳐졌거나 다른 형식의 줄)
         // 그다음 runId 형식(ParseHex), 각 값이 들어갈 타입 범위(uint16_t·uint8_t·uint32_t 최대값), cleared는 0·1만
-        // (아래에서 작은 타입으로 줄이기 전에 확인해야 함 - 예: wave 65586을 uint16_t로 줄이면 50이 되어 Validate를 통과해 버림)
+        // (아래에서 작은 타입으로 줄이기 전에 확인해야 함 - 예: wave 65636을 uint16_t로 줄이면 100이 되어 Validate를 통과해 버림)
         std::string rest;
         if ((in >> rest) || ParseHex(id, parsed.runId) == false
             || wave > 0xFFFF || totalWaves > 0xFFFF || cleared > 1 || life > 0xFFFF

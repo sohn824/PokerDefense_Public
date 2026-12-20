@@ -207,7 +207,8 @@ namespace PokerDefense.Game
         // 트랙이 비어서 남은 시각표를 앞당긴 시간(초)
         float scheduleShift;
 
-        public CombatContext(GridBoard board, WaveDefinition wave, CombatContext previousCombat = null)
+        // rule - 하우스 룰 모드에서 이번 웨이브에 붙은 규칙 (클래식은 null)
+        public CombatContext(GridBoard board, WaveDefinition wave, CombatContext previousCombat = null, HouseRule rule = null)
         {
             if (board == null)
             {
@@ -236,12 +237,19 @@ namespace PokerDefense.Game
                 }
             }
             Wave = wave;
+            Rule = rule;
 
             // 웨이브 데이터로 적이 나올 시각표를 미리 만들어 둠
             BuildSchedule(wave);
         }
 
         public WaveDefinition Wave { get; }
+
+        // 이번 웨이브에 붙은 하우스 룰 (없으면 null)
+        public HouseRule Rule { get; }
+
+        // 클리어했을 때 받는 조커 (웨이브 보상 + 하우스 룰의 Act 마무리 보상)
+        public int JokerReward => Wave.JokerReward + (Rule != null && HouseRule.EndsAt(Wave.WaveNumber) ? Rule.ActClearJokers : 0);
 
         public CombatOutcome Outcome { get; private set; } = CombatOutcome.InProgress;
 
@@ -276,7 +284,8 @@ namespace PokerDefense.Game
                 }
 
                 // 부동소수 오차로 3.0001이 4가 되지 않게 소수 셋째 자리에서 반올림
-                return Mathf.Max(1, Mathf.CeilToInt((float)Math.Round(ratio, 3)));
+                int damage = Mathf.Max(1, Mathf.CeilToInt((float)Math.Round(ratio, 3)));
+                return Rule == null ? damage : Mathf.CeilToInt(damage * Rule.LifeDamage);
             }
         }
 
@@ -428,13 +437,19 @@ namespace PokerDefense.Game
 
                 int pack = entry.PackSize;
 
-                for (int n = 0; n < entry.count; n++)
+                // 하우스 룰이 보스가 아닌 적의 수·체력을 바꾸면 늘어난 수가 같은 시간 안에 나오도록 간격을 줄임
+                bool scaled = Rule != null && entry.enemy.Type != EnemyType.Boss;
+                int count = scaled ? Mathf.Max(1, Mathf.RoundToInt(entry.count * Rule.EnemyCount)) : entry.count;
+                float interval = scaled ? entry.interval / Rule.EnemyCount : entry.interval;
+                float hp = scaled ? entry.HpMultiplier * Rule.EnemyHp : entry.HpMultiplier;
+
+                for (int n = 0; n < count; n++)
                 {
                     waveSchedule.Add(new ScheduledSpawn
                     {
-                        Time = entry.startDelay + entry.interval * (n / pack) + PackSpacing * (n % pack),
+                        Time = entry.startDelay + interval * (n / pack) + PackSpacing * (n % pack),
                         Enemy = entry.enemy,
-                        HpMultiplier = entry.HpMultiplier,
+                        HpMultiplier = hp,
                     });
                 }
             }
@@ -709,7 +724,7 @@ namespace PokerDefense.Game
                     break;
             }
 
-            float power = unit.AttackPower;
+            float power = Rule == null ? unit.AttackPower : unit.AttackPower * Rule.PowerOf(unit.Definition);
             float dealt = 0f;
 
             for (int i = 0; i < shotTargets.Count; i++)
@@ -863,7 +878,7 @@ namespace PokerDefense.Game
 
             shotTargets.Sort(ByProgressDescending);
 
-            int limit = Mathf.Max(1, unit.Definition.MultiTargets);
+            int limit = Mathf.Max(1, unit.Definition.MultiTargets + (Rule == null ? 0 : Rule.MultiTargetsBonus));
 
             if (shotTargets.Count > limit)
             {

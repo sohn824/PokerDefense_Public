@@ -96,6 +96,73 @@ namespace PokerDefense.Editor
             EditorSceneManager.MarkSceneDirty(menu.gameObject.scene);
         }
 
+        // Install New Game Modes - Title 씬 새 게임 창에 클래식·하우스 룰 선택 버튼과 설명 글을 배치함
+        // 여러 번 실행해도 됨 (이미 있으면 지우고 다시 만듦)
+        [MenuItem("Tools/Poker Defense/Install New Game Modes")]
+        public static void InstallNewGameModesMenu()
+        {
+            if (Application.isPlaying)
+            {
+                throw new InvalidOperationException("Stop Play Mode first.");
+            }
+
+            EditorSceneManager.SaveOpenScenes();
+            UnityEngine.SceneManagement.Scene title = EditorSceneManager.OpenScene(Scenes + "Title.unity");
+            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BodyFontPath);
+            InstallNewGameModes(UnityEngine.Object.FindAnyObjectByType<MenuScreen>());
+            EditorSceneManager.SaveScene(title);
+        }
+
+        // 위에서부터 제목, 모드 버튼 둘, 모드 설명, 저장 경고, 시작·돌아가기 순서로 놓음
+        // 창 높이·제목 위치는 실행 중에 MenuScreen.StylePage가 같은 값으로 다시 잡음
+        static void InstallNewGameModes(MenuScreen menu)
+        {
+            SerializedObject so = new SerializedObject(menu);
+            RectTransform page = (RectTransform)((GameObject)so.FindProperty("newGamePage").objectReferenceValue).transform;
+
+            foreach (string name in new[] { "ClassicMode", "HouseMode", "ModeDescription" })
+            {
+                Transform old = page.Find(name);
+                if (old != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(old.gameObject);
+                }
+            }
+
+            MenuScreen.StyleWindow(page.gameObject, MenuScreen.NewGamePageHeight);
+
+            Button classic = Button("ClassicMode", page, "클래식", 0f, UiStyle.ButtonSecondary);
+            Button house = Button("HouseMode", page, "하우스 룰", 0f, UiStyle.ButtonSecondary);
+            Place(classic.transform, new Vector2(-180f, 270f), new Vector2(340f, 110f));
+            Place(house.transform, new Vector2(180f, 270f), new Vector2(340f, 110f));
+            classic.GetComponent<ButtonSkin>().StyleTab(true);
+            house.GetComponent<ButtonSkin>().StyleTab(false);
+
+            TMP_Text description = Label("ModeDescription", page, "기본 규칙으로 진행합니다.", new Vector2(0f, 120f), new Vector2(800f, 170f), UiStyle.BodySize);
+            description.color = UiStyle.TextBody;
+            description.textWrappingMode = TextWrappingModes.Normal;
+
+            TMP_Text warning = page.Find("Body").GetComponent<TMP_Text>();
+            Place(warning.transform, new Vector2(0f, -15f), new Vector2(780f, 100f));
+            warning.color = UiStyle.TextMuted;
+            Place(page.Find("NewGameConfirm"), new Vector2(0f, -160f), new Vector2(700f, 116f));
+            Place(page.Find("NewGameCancel"), new Vector2(0f, -310f), new Vector2(700f, 116f));
+
+            Set(menu, "classicModeButton", classic);
+            Set(menu, "houseModeButton", house);
+            Set(menu, "modeDescription", description);
+            Set(menu, "newGameWarning", warning);
+            EditorUtility.SetDirty(menu);
+            EditorSceneManager.MarkSceneDirty(menu.gameObject.scene);
+        }
+
+        static void Place(Transform item, Vector2 position, Vector2 size)
+        {
+            var rect = (RectTransform)item;
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+        }
+
         const string TitleFontPath = "Assets/_Project/Art/Fonts/Heading SDF.asset";
         const string TitleMaterialPath = "Assets/_Project/Art/Fonts/Heading SDF - Title.mat";
 

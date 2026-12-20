@@ -32,6 +32,8 @@ namespace PokerDefense.Game
         public int roundNumber;
         public float elapsedSeconds;
         public bool usedDevSkip;
+        // 하우스 룰 판인지 (이 값이 없던 저장은 false로 읽혀 클래식으로 이어짐)
+        public bool houseRules;
         public bool inCombat;
         // 라운드 결과 화면을 띄운 채 저장했는지 (전투 결과는 이미 반영됨, 이어하면 다음 손패부터 시작)
         public bool waitingForBreak;

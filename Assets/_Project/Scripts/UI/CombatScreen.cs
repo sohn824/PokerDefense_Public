@@ -506,8 +506,8 @@ namespace PokerDefense.UI
 
             bossWarned = false;
 
-            // 계속 도전 첫 웨이브는 보스 등장과 같은 경고 연출로 난이도 급상승을 알림
-            if (combat.Wave.WaveNumber == controller.Stage.MainWaves + 1)
+            // 난이도가 급격히 오르는 첫 웨이브는 보스 등장과 같은 경고 연출로 알림
+            if (combat.Wave.WaveNumber == controller.Stage.SurgeWave)
             {
                 AudioManager.Instance?.Play(AudioManager.Sfx.BossAppear);
                 shake.Add(ShakeBossAppear, ShakeBossAppearSeconds);
@@ -1370,13 +1370,9 @@ namespace PokerDefense.UI
             {
                 waveLabel.text = Loc.T("combat.stage_clear");
             }
-            else if (stage.CurrentWave.WaveNumber > stage.MainWaves)
-            {
-                waveLabel.text = Loc.F("combat.challenge_wave", stage.CurrentWave.WaveNumber, stage.TotalWaves);
-            }
             else
             {
-                waveLabel.text = Loc.F("combat.round", stage.CurrentWave.WaveNumber, stage.MainWaves);
+                waveLabel.text = Loc.F("combat.round", stage.CurrentWave.WaveNumber, stage.TotalWaves);
             }
 
             startButton.interactable = controller.CanStart;

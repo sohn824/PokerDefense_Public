@@ -623,7 +623,7 @@ namespace PokerDefense.EditorTools
 
             string best = stageCtrl.Stats.BestUnit != null ? stageCtrl.Stats.BestUnit.ToString() : "none";
             File.AppendAllText(logPath + ".summary.txt",
-                $"{runId},{strategy},{reason},wave={stage.WaveIndex}/{stage.TotalWaves},life={stage.Life},summons={stageCtrl.Stats.Summons},bestHand={stageCtrl.Stats.BestHand},bestUnit={best},combos={combos},firstLegendary={firstLegendaryWave},firstMythic={firstMythicWave},mainCleared={stage.IsCleared},made={string.Join(";", madeTotal.OrderBy(m => m.Key).Select(m => m.Key + ":" + m.Value))}\n");
+                $"{runId},{strategy},{reason},wave={stage.WaveIndex}/{stage.TotalWaves},life={stage.Life},summons={stageCtrl.Stats.Summons},bestHand={stageCtrl.Stats.BestHand},bestUnit={best},combos={combos},firstLegendary={firstLegendaryWave},firstMythic={firstMythicWave},cleared={stage.IsCleared},made={string.Join(";", madeTotal.OrderBy(m => m.Key).Select(m => m.Key + ":" + m.Value))}\n");
 
             GameSession.SetSpeed(1f);
             SessionState.SetBool(ActiveKey, false);

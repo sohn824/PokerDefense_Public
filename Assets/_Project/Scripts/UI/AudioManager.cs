@@ -478,7 +478,7 @@ namespace PokerDefense.UI
             {
                 Play(Sfx.GameOver);
             }
-            else if (combat.Stage.IsAllWavesCleared || combat.Stage.WaveIndex == combat.Stage.MainWaves)
+            else if (combat.Stage.IsAllWavesCleared)
             {
                 Play(Sfx.StageClear);
             }
