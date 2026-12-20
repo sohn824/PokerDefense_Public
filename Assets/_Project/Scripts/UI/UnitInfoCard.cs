@@ -12,7 +12,7 @@ namespace PokerDefense.UI
      * 초상화는 소환 원화에서 얼굴 부분만 잘라 씀 (SummonVisualTable의 faceCenter·faceSize)
      * 켜고 끄는 것은 ActionBarController가, 내용은 BoardScreen이 정함
      * 본문이 기본 높이를 넘으면 카드 높이를 늘림 (부모 SituationCard가 자식 높이에 맞춰 커짐)
-     * 하우스 룰이 붙은 웨이브는 규칙을 적용한 공격력·DPS·동시 타격 수를 보여 주고 공격력 변동분을 덧붙임
+     * 하우스 룰이 붙은 웨이브는 규칙을 적용한 공격력·DPS·동시 타격 수를 보여 주고 공격력 뒤에 기본값과 변동분을 덧붙임
      */
     public sealed class UnitInfoCard : MonoBehaviour
     {
@@ -36,9 +36,9 @@ namespace PokerDefense.UI
         const string BuffHex = "#6FD08C";
 
         // 수치 네 칸의 시작 위치 (%) - 마지막 사거리 칸은 짧아 앞 세 칸을 조금 넓게 둠
-        // 공격력에 변동분이 붙으면 첫 칸이 길어져 뒤 칸들을 오른쪽으로 밂
+        // 공격력에 기본값과 변동분이 붙으면 첫 칸이 길어져 뒤 칸들을 오른쪽으로 밂
         static readonly int[] Stops = { 0, 26, 52, 78 };
-        static readonly int[] WideStops = { 0, 35, 60, 83 };
+        static readonly int[] WideStops = { 0, 41, 63, 84 };
 
         // 이보다 작은 공격력 변동은 표시하지 않음 (소수 한 자리로 보여 주므로)
         const float MinShownDiff = 0.05f;
@@ -149,17 +149,20 @@ namespace PokerDefense.UI
             return rule == null ? unit.AttackPower : unit.AttackPower * rule.PowerOf(unit.Definition);
         }
 
-        // 공격력이 규칙으로 바뀌었으면 최종값 뒤에 변동분을 붙임 (예: 31.2 (+10.4))
+        // 공격력이 규칙으로 바뀌었으면 최종값 뒤에 기본값과 변동분을 붙임 (예: 31.2 (20.8+10.4))
+        // 변동분은 반올림한 두 값의 차로 구해 괄호 안 합이 최종값과 맞게 함
         static string PowerText(float basePower, float power)
         {
-            float diff = power - basePower;
-            if (Mathf.Abs(diff) < MinShownDiff)
+            if (Mathf.Abs(power - basePower) < MinShownDiff)
             {
                 return $"{power:0.#}";
             }
 
+            float shownBase = Mathf.Round(basePower * 10f) / 10f;
+            float shownPower = Mathf.Round(power * 10f) / 10f;
+            float diff = shownPower - shownBase;
             string color = diff > 0f ? BuffHex : UiStyle.WarningHex;
-            return $"{power:0.#} <size=80%><color={color}>({diff:+0.#;-0.#})</color></size>";
+            return $"{shownPower:0.#} <size=80%>({shownBase:0.#}<color={color}>{diff:+0.#;-0.#}</color>)</size>";
         }
 
         // 수치 한 칸 - 네 칸 중 index번째 자리(stops)에 작은 이름표와 굵은 숫자를 둠
