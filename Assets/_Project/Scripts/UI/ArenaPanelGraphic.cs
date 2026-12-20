@@ -69,8 +69,11 @@ namespace PokerDefense.UI
         [SerializeField] float border = 2f;
         [SerializeField] bool ornaments = true;
 
-        public void Configure(Color fill, Color edge, bool decorate)
+        bool champagneButton;
+
+        public void Configure(Color fill, Color edge, bool decorate, bool champagne = false)
         {
+            champagneButton = champagne;
             color = fill;
             rim = edge;
             ornaments = decorate;
@@ -132,7 +135,24 @@ namespace PokerDefense.UI
             // 바깥 팔각형은 테두리 색, 그 안을 border만큼 줄여 채움 (가장자리에 테두리만 남음)
             Polygon(vh, r, corner, rim, rim);
             Rect inner = Inset(r, border);
-            Polygon(vh, inner, Mathf.Max(0f, corner - border), color, color);
+            DrawFill(vh, inner, Mathf.Max(0f, corner - border), color);
+        }
+
+        void DrawFill(VertexHelper vh, Rect rect, float cut, Color fill)
+        {
+            if (!champagneButton)
+            {
+                Polygon(vh, rect, cut, fill, fill);
+                return;
+            }
+
+            // 누를 때 밝아지는 정도를 위아래 색에도 똑같이 반영한다.
+            Color delta = fill - UiStyle.Champagne;
+            Polygon(vh, rect, cut, UiStyle.ChampagneTop + delta, UiStyle.ChampagneBottom + delta);
+            if (rect.width > cut * 2 && rect.height > 2)
+            {
+                Quad(vh, new Rect(rect.xMin + cut, rect.yMax - 2, rect.width - 2 * cut, 2), UiStyle.ChampagneHighlight);
+            }
         }
 
         // Default가 아닌 마감을 그림
@@ -177,7 +197,7 @@ namespace PokerDefense.UI
             float cut = IsTableButton ? 12 : 10;
             const float lip = 2;
             Polygon(vh, r, cut, edge, edge);
-            Polygon(vh, Inset(r, lip), cut - lip, fill, fill);
+            DrawFill(vh, Inset(r, lip), cut - lip, fill);
             if (finish == Finish.Hud)
             {
                 // 조커 카드와 게이지 양쪽 여백에 맞춘 구분선

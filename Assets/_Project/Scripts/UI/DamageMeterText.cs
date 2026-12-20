@@ -142,6 +142,12 @@ namespace PokerDefense.UI
             surface.raycastTarget = true;
         }
 
+        void SetAvailable(Button button, bool available)
+        {
+            button.interactable = available;
+            button.GetComponentInChildren<TMP_Text>(true).color = available ? template.color : UiStyle.TextDisabled;
+        }
+
         void SelectTab(bool showTotal)
         {
             cumulative = showTotal;
@@ -181,13 +187,13 @@ namespace PokerDefense.UI
             {
                 recentTab.gameObject.SetActive(history);
                 totalTab.gameObject.SetActive(history);
-                recentTab.interactable = recent.HasValue;
+                SetAvailable(recentTab, recent.HasValue);
                 StyleButton(recentTab, !cumulative);
                 StyleButton(totalTab, cumulative);
                 previous.gameObject.SetActive(history && pages > 1);
                 next.gameObject.SetActive(history && pages > 1);
-                previous.interactable = page > 0;
-                next.interactable = page + 1 < pages;
+                SetAvailable(previous, page > 0);
+                SetAvailable(next, page + 1 < pages);
             }
 
             header.rectTransform.anchoredPosition = new Vector2(0, -inset - HeaderHeight / 2);

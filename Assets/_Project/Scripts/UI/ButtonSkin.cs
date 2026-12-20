@@ -10,7 +10,7 @@ namespace PokerDefense.UI
      *
      * 버튼 역할에 맞는 공통 배경색을 입히는 클래스
      * 샴페인으로 채운 주 행동 버튼은 라벨을 어두운 글(Ink)로 바꾸고, 채움이 바뀌면 원래 라벨 색으로 되돌림
-     * 비활성일 때는 배경만 어둡게 함
+     * 비활성 버튼은 글자를 회색으로 표시함
      */
     [RequireComponent(typeof(Image))]
     public sealed class ButtonSkin : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
@@ -26,10 +26,10 @@ namespace PokerDefense.UI
         Image image;
         Selectable selectable;
 
-        // 라벨과 어두운 글로 바꾸기 전 색, 지금 어두운 글인지
+        enum LabelTone { Original, Ink, Disabled }
         TMP_Text[] labels;
         Color[] labelColors;
-        bool inked;
+        LabelTone labelTone;
         bool lastOn;
 
         // 탭 모양 여부 - 씬에 미리 탭으로 맞춘 버튼(타이틀 아래 줄)도 실행 때 그대로 유지됨
@@ -160,7 +160,8 @@ namespace PokerDefense.UI
             }
 
             // 샴페인 채움 위에는 밝은 글이 묻히므로 어두운 글로 바꿈 (누를 때 밝아지기 전 색으로 판단)
-            SetLabelInk(lastOn && fill == UiStyle.Champagne);
+            bool champagne = lastOn && fill == UiStyle.Champagne;
+            SetLabelTone(!lastOn ? LabelTone.Disabled : champagne ? LabelTone.Ink : LabelTone.Original);
 
             // 누르는 동안 살짝 밝게
             if (pressed && lastOn)
@@ -187,7 +188,7 @@ namespace PokerDefense.UI
                 {
                     edge = selectedTab ? UiStyle.TableButtonEdge : UiStyle.TabEdge;
                 }
-                plate.Configure(fill, edge, false);
+                plate.Configure(fill, edge, false, champagne);
             }
             else
             {
@@ -195,21 +196,27 @@ namespace PokerDefense.UI
             }
         }
 
-        // 어두운 글로 바꿀 때 그 순간의 라벨 색을 기억해 두고, 풀 때 되돌림 (다른 코드가 정한 라벨 색은 건드리지 않음)
-        void SetLabelInk(bool ink)
+        // 비활성과 샴페인 버튼 사이를 오갈 때 원래 글자색을 덮어쓰지 않는다.
+        void SetLabelTone(LabelTone tone)
         {
-            if (ink == inked)
+            if (tone == labelTone)
             {
                 return;
             }
-            inked = ink;
             labels ??= GetComponentsInChildren<TMP_Text>(true);
             labelColors ??= new Color[labels.Length];
             for (int i = 0; i < labels.Length; i++)
             {
-                if (ink)
+                if (labelTone == LabelTone.Original)
                 {
                     labelColors[i] = labels[i].color;
+                }
+                if (tone == LabelTone.Disabled)
+                {
+                    labels[i].color = UiStyle.TextDisabled;
+                }
+                else if (tone == LabelTone.Ink)
+                {
                     // 둘째 줄부터는 보조 글이라 조금 옅게
                     labels[i].color = i == 0 ? UiStyle.Ink : new Color(UiStyle.Ink.r, UiStyle.Ink.g, UiStyle.Ink.b, 0.72f);
                 }
@@ -218,6 +225,7 @@ namespace PokerDefense.UI
                     labels[i].color = labelColors[i];
                 }
             }
+            labelTone = tone;
         }
 
         Color RoleColor()

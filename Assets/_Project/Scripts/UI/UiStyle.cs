@@ -12,6 +12,10 @@ namespace PokerDefense.UI
         // 강조색 - 샴페인 골드 한 가지 (주 행동 채움·테두리·장식선), 밝은 단계는 제목·강조 글
         public static readonly Color Champagne      = new Color32(210, 181, 122, 255);
         public static readonly Color ChampagneLight = new Color32(230, 207, 159, 255);
+        public static readonly Color ChampagneTop = new Color32(228, 205, 155, 255);
+        public static readonly Color ChampagneBottom = new Color32(194, 164, 102, 255);
+        public static readonly Color ChampagneHighlight = new Color32(255, 242, 203, 255);
+        public static readonly Color TextDisabled = new Color32(147, 145, 141, 255);
 
         // 샴페인 채움 위에 쓰는 어두운 글
         public static readonly Color Ink = new Color32(28, 21, 8, 255);
