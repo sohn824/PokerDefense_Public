@@ -102,7 +102,8 @@ namespace PokerDefense.UI
             LayoutToggle(mute, -offset);
             LayoutToggle(shakeToggle, DisplayPreferences.IsSupported ? 0f : offset);
             LayoutToggle(fullscreen, offset);
-            shakeToggle.onValueChanged.AddListener(DisplayPreferences.SetShake);
+            // 체크하면 흔들림을 끄는 "끄기" 칸이라 설정값과 반대로 연결함
+            shakeToggle.onValueChanged.AddListener(off => DisplayPreferences.SetShake(!off));
         }
 
         static TMP_Text SliderLabel(Slider slider)
@@ -750,7 +751,7 @@ namespace PokerDefense.UI
             music.SetValueWithoutNotify(AudioPreferences.Music);
             effects.SetValueWithoutNotify(AudioPreferences.Effects);
             mute.SetIsOnWithoutNotify(AudioPreferences.Muted);
-            shakeToggle.SetIsOnWithoutNotify(DisplayPreferences.ShakeEnabled);
+            shakeToggle.SetIsOnWithoutNotify(!DisplayPreferences.ShakeEnabled);
             opacity.SetValueWithoutNotify(DisplayPreferences.EffectOpacity);
             RefreshOpacityLabel();
             fullscreen.SetIsOnWithoutNotify(DisplayPreferences.Fullscreen);
