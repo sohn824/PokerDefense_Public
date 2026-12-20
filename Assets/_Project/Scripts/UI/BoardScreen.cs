@@ -627,25 +627,25 @@ namespace PokerDefense.UI
                     {
                         var old = placement.Board[inspected];
                         unitCard.ShowComparison(old, pending, combat?.LatestCombatContext?.DamageShareOf(old),
-                            placement.IsGoalMaterial(old.Definition), IsCombineMaterial(inspected));
+                            placement.IsGoalMaterial(old.Definition), IsCombineMaterial(inspected), combat?.CurrentRule);
                         return;
                     }
                     string note = IsCombineMaterial(inspected) == false ? Loc.T("board.note_place")
                         : Loc.T("board.note_combine");
-                    unitCard.Show(placement.Board[inspected], note);
+                    unitCard.Show(placement.Board[inspected], note, combat?.CurrentRule);
                     return;
                 }
 
                 unitCard.Show(pending, pending.HasStars == false
                     ? placement.CombinationHint(pending)
-                    : Loc.F("board.merge_place", pending.Star + 1));
+                    : Loc.F("board.merge_place", pending.Star + 1), combat?.CurrentRule);
                 return;
             }
 
             if (selected != NoSelection)
             {
                 sellLabel.text = Loc.T("board.retire_hold");
-                unitCard.Show(placement.Board[selected], MergeHintFor(selected));
+                unitCard.Show(placement.Board[selected], MergeHintFor(selected), combat?.CurrentRule);
                 return;
             }
 
