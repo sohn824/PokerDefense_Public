@@ -265,6 +265,9 @@ namespace PokerDefense.Game
         // 처치하지 못한 적 수 (살아 있는 적 + 아직 안 나온 적)
         public int UnresolvedEnemies => enemies.Count + (waveSchedule.Count - nextSpawnIndex);
 
+        // 이번 웨이브에 나오는 적 전체 수 (하우스 룰이 바꾼 수)
+        public int TotalEnemies => waveSchedule.Count;
+
         // 시간 초과 시 깎을 라이프 (남은 적마다 남은 체력 비율을 더해 올림, 아직 안 나온 적은 1)
         // 처치하지 못한 적이 있으면 최소 1
         public int LifeDamage
@@ -439,7 +442,7 @@ namespace PokerDefense.Game
 
                 // 하우스 룰이 보스가 아닌 적의 수·체력을 바꾸면 늘어난 수가 같은 시간 안에 나오도록 간격을 줄임
                 bool scaled = Rule != null && entry.enemy.Type != EnemyType.Boss;
-                int count = scaled ? Mathf.Max(1, Mathf.RoundToInt(entry.count * Rule.EnemyCount)) : entry.count;
+                int count = HouseRule.CountOf(entry, Rule);
                 float interval = scaled ? entry.interval / Rule.EnemyCount : entry.interval;
                 float hp = scaled ? entry.HpMultiplier * Rule.EnemyHp : entry.HpMultiplier;
 
@@ -816,11 +819,12 @@ namespace PokerDefense.Game
             Vector2 forward = (target.Position - origin).normalized;
             if (forward.sqrMagnitude < 0.0001f) forward = Vector2.up;
             float radius = definition.PelletHitRadius;
-            for (int p = 0; p < definition.PelletCount; p++)
+            int pelletCount = definition.PelletCount + (Rule == null ? 0 : Rule.PelletBonus);
+            for (int p = 0; p < pelletCount; p++)
             {
-                float angle = definition.PelletCount == 1 ? 0f
+                float angle = pelletCount == 1 ? 0f
                     : Mathf.Lerp(-definition.ConeAngle * 0.5f, definition.ConeAngle * 0.5f,
-                        p / (float)(definition.PelletCount - 1));
+                        p / (float)(pelletCount - 1));
                 float radians = angle * Mathf.Deg2Rad;
                 Vector2 ray = new Vector2(forward.x * Mathf.Cos(radians) - forward.y * Mathf.Sin(radians),
                     forward.x * Mathf.Sin(radians) + forward.y * Mathf.Cos(radians));

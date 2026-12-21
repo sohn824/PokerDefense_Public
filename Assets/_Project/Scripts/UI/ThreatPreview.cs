@@ -147,8 +147,7 @@ namespace PokerDefense.UI
                 if (e.enemy != null && e.count > 0)
                 {
                     int type = (int)e.enemy.Type;
-                    bool scaled = rule != null && e.enemy.Type != EnemyType.Boss;
-                    count[type] += scaled ? Mathf.Max(1, Mathf.RoundToInt(e.count * rule.EnemyCount)) : e.count;
+                    count[type] += HouseRule.CountOf(e, rule);
                     if (sample[type] == null)
                     {
                         sample[type] = e.enemy;

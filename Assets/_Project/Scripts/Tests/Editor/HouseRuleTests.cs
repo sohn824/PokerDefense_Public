@@ -81,26 +81,30 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 페어_테이블은_페어_족보_유닛을_올리고_스트레이트_족보_유닛을_낮춘다()
+        public void 페어_테이블은_원페어와_투페어만_올리고_스트레이트_족보_유닛을_낮춘다()
         {
             UnitDefinition pair = assets.Unit(10f, range: 100f, id: "pair");
             UnitDefinition straight = assets.Unit(10f, id: "straight");
+            UnitDefinition triple = assets.Unit(10f, id: "triple");
             UnitDefinition combination = assets.Unit(10f, id: "combination");
 
             var table = assets.Make<HandUnitTable>();
             var so = new SerializedObject(table);
             var entries = so.FindProperty("entries");
-            entries.arraySize = 2;
+            entries.arraySize = 3;
             entries.GetArrayElementAtIndex(0).FindPropertyRelative("category").enumValueIndex = (int)HandCategory.OnePair;
             entries.GetArrayElementAtIndex(0).FindPropertyRelative("unit").objectReferenceValue = pair;
             entries.GetArrayElementAtIndex(1).FindPropertyRelative("category").enumValueIndex = (int)HandCategory.Straight;
             entries.GetArrayElementAtIndex(1).FindPropertyRelative("unit").objectReferenceValue = straight;
+            entries.GetArrayElementAtIndex(2).FindPropertyRelative("category").enumValueIndex = (int)HandCategory.ThreeOfAKind;
+            entries.GetArrayElementAtIndex(2).FindPropertyRelative("unit").objectReferenceValue = triple;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             HouseRule rule = HouseRule.ForWave(11, Surge, table);
 
             Assert.AreEqual(1.5f, rule.PowerOf(pair), 0.0001f);
             Assert.AreEqual(0.75f, rule.PowerOf(straight), 0.0001f);
+            Assert.AreEqual(1f, rule.PowerOf(triple), 0.0001f);
             Assert.AreEqual(1f, rule.PowerOf(combination), 0.0001f);
 
             // 첫 발이 실제로 1.5배 피해를 넣음
@@ -127,6 +131,23 @@ namespace PokerDefense.Tests
         }
 
         [Test]
+        public void 산탄_시즌은_산탄을_2발_더_쏘지만_한_적에게_맞는_최대_탄_수는_그대로다()
+        {
+            UnitDefinition shotgun = assets.Unit(10f, range: 100f, pattern: AttackPattern.Shotgun);
+            WaveDefinition wave = WaveOf(21, 0, 100f, (assets.Enemy(1000f, 0f), 1));
+
+            var classic = new CombatContext(BoardWith(new UnitInstance(shotgun)), wave);
+            var spread = new CombatContext(BoardWith(new UnitInstance(shotgun)), wave, null, HouseRule.ForWave(21, Surge));
+            classic.Tick(0.1f);
+            spread.Tick(0.1f);
+
+            Assert.AreEqual(shotgun.PelletCount, classic.RecentPellets.Count);
+            Assert.AreEqual(shotgun.PelletCount + 2, spread.RecentPellets.Count);
+            Assert.LessOrEqual(spread.TotalDamage, 10f * shotgun.MaxPelletsPerTarget + 0.0001f);
+            Assert.GreaterOrEqual(spread.TotalDamage, classic.TotalDamage);
+        }
+
+        [Test]
         public void 스웜_나이트는_보스가_아닌_적만_두_배로_늘리고_체력을_절반으로_만든다()
         {
             WaveDefinition wave = WaveOf(31, 0, 100f, (assets.Enemy(100f, 0f), 3), (Boss(1000f), 1));
@@ -135,6 +156,7 @@ namespace PokerDefense.Tests
             var pending = combat.PendingEnemies().ToList();
 
             Assert.AreEqual(6, pending.Count(p => p.enemy.Type != EnemyType.Boss));
+            Assert.AreEqual(7, combat.TotalEnemies, "남은 적 표시의 전체 수도 늘어난 수로 센다");
             Assert.IsTrue(pending.Where(p => p.enemy.Type != EnemyType.Boss).All(p => p.hp == 50f));
             Assert.AreEqual(1, pending.Count(p => p.enemy.Type == EnemyType.Boss));
             Assert.AreEqual(1000f, pending.Single(p => p.enemy.Type == EnemyType.Boss).hp, 0.0001f);
@@ -173,6 +195,7 @@ namespace PokerDefense.Tests
 
             HouseRule spread = HouseRule.ForWave(61, Surge);
             Assert.AreEqual(4, spread.MultiTargetsBonus);
+            Assert.AreEqual(4, spread.PelletBonus);
             Assert.AreEqual(0.65f, spread.SingleTargetPower, 0.0001f);
 
             // 스웜 나이트+ - 적 4마리가 10마리, 체력 100이 45

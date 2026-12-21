@@ -45,6 +45,9 @@ namespace PokerDefense.UI
         const float HeaderHeight = 52f;
         const float BarHeight = 22f;
         const float RowHeight = 76f;
+
+        // 유닛을 골라 판이 낮아졌을 때 피해 줄을 좁히는 최소 높이 (이보다 더 좁혀야 하면 줄 수를 줄임)
+        const float MinRowHeight = 54f;
         const float PortraitSize = 62f;
 
         // 본문·보조 글 크기 (1080 폭 기준 최소 크기 규칙)
@@ -81,6 +84,10 @@ namespace PokerDefense.UI
 
         float nextDamage;
         int damageRows;
+
+        // 이번 전투에서 판에 들어간 최대 줄 수 (판이 낮아져도 이만큼은 줄을 좁혀서 보여 줌)
+        int combatCapacity;
+        CombatContext shownCombat;
         bool lastFighting;
 
         readonly int[] count = new int[System.Enum.GetValues(typeof(EnemyType)).Length];
@@ -195,7 +202,7 @@ namespace PokerDefense.UI
                 if (e.enemy != null && e.count > 0)
                 {
                     int type = (int)e.enemy.Type;
-                    count[type] += e.count;
+                    count[type] += HouseRule.CountOf(e, combat.CurrentRule);
                     sample[type] ??= e.enemy;
                 }
             }
@@ -229,32 +236,43 @@ namespace PokerDefense.UI
         {
             float limit = context.Wave.TimeLimit;
             float left = Mathf.Max(0f, limit - context.ElapsedTime);
-            int total = 0;
-            foreach (WaveDefinition.SpawnEntry e in context.Wave.Entries)
-            {
-                total += e.enemy != null ? e.count : 0;
-            }
-
             header.text = Loc.F("phase.time_left", left);
-            headerRight.text = Loc.F("phase.enemies_left", context.UnresolvedEnemies, total);
+            headerRight.text = Loc.F("phase.enemies_left", context.UnresolvedEnemies, context.TotalEnemies);
             timeTrack.gameObject.SetActive(true);
             timeFill.anchorMax = new Vector2(limit > 0f ? left / limit : 0f, 1f);
 
             float top = HeaderHeight + BarHeight + 20f;
-            if (Time.unscaledTime < nextDamage)
+            if (shownCombat != context)
             {
-                FitTo(top + damageRows * RowHeight);
+                shownCombat = context;
+                combatCapacity = 0;
+            }
+
+            float space = rect.rect.height - Pad * 2f - top;
+            combatCapacity = Mathf.Max(combatCapacity, Capacity(top));
+            int fit = Mathf.Min(combatCapacity, Mathf.Max(0, Mathf.FloorToInt(space / MinRowHeight)));
+
+            // 유닛을 골라 판 높이가 바뀌면 다음 갱신을 기다리지 않고 바로 다시 맞춤
+            if (Time.unscaledTime < nextDamage && damageRows <= fit)
+            {
+                float kept = FitRowHeight(damageRows, space);
+                for (int i = 0; i < damageRows; i++)
+                {
+                    RowAt(i, top, kept);
+                }
+                FitTo(top + damageRows * kept);
                 return;
             }
             nextDamage = Time.unscaledTime + DamageRefresh;
 
             List<CombatContext.UnitDamage> damage = context.CollectDamage();
             float best = damage.Count > 0 ? Mathf.Max(1f, damage[0].Amount) : 1f;
-            int shown = Mathf.Min(damage.Count, Capacity(top));
+            int shown = Mathf.Min(damage.Count, fit);
+            float rowHeight = FitRowHeight(shown, space);
             for (int i = 0; i < shown; i++)
             {
                 CombatContext.UnitDamage d = damage[i];
-                Row row = RowAt(i, top);
+                Row row = RowAt(i, top, rowHeight);
                 row.Icon.gameObject.SetActive(false);
                 SummonVisualTable.Entry visual = info.VisualOf(d.Unit.Definition);
                 row.Portrait.gameObject.SetActive(visual != null);
@@ -272,7 +290,13 @@ namespace PokerDefense.UI
             }
             HideRowsFrom(shown);
             damageRows = shown;
-            FitTo(top + shown * RowHeight);
+            FitTo(top + shown * rowHeight);
+        }
+
+        // count줄이 space 높이에 들어가는 줄 높이 (넉넉하면 RowHeight)
+        static float FitRowHeight(int count, float space)
+        {
+            return count > 0 ? Mathf.Min(RowHeight, space / count) : RowHeight;
         }
 
         // 판 높이를 내용(머리 포함 높이 content)에 맞춰 줄임 (Layout이 정한 최대 높이는 넘지 않음)
@@ -299,7 +323,8 @@ namespace PokerDefense.UI
         }
 
         // index번째 줄을 top 아래에 놓고 켬 (없으면 만듦)
-        Row RowAt(int index, float top)
+        // 줄이 좁아지면 글자 크기는 그대로 두고 그림과 글·막대 사이 여백을 줄임
+        Row RowAt(int index, float top, float height = RowHeight)
         {
             while (rows.Count <= index)
             {
@@ -308,7 +333,16 @@ namespace PokerDefense.UI
 
             Row row = rows[index];
             row.Root.gameObject.SetActive(true);
-            Place(row.Root, Pad, -Pad - top - index * RowHeight, -Pad * 2f, RowHeight);
+            Place(row.Root, Pad, -Pad - top - index * height, -Pad * 2f, height);
+
+            float t = Mathf.InverseLerp(MinRowHeight, RowHeight, height);
+            float portrait = Mathf.Lerp(MinRowHeight - 6f, PortraitSize, t);
+            float textLeft = PortraitSize + 20f;
+            float textTop = Mathf.Lerp(0f, -4f, t);
+            Place(row.Portrait.rectTransform, (PortraitSize - portrait) * 0.5f, -(height - portrait) * 0.5f, portrait, portrait, false);
+            Place(row.Name.rectTransform, textLeft, textTop, -textLeft - 300f, 42f);
+            Place(row.Note.rectTransform, textLeft, textTop, -textLeft, 42f);
+            Place(row.Track.rectTransform, textLeft, Mathf.Lerp(-40f, -50f, t), -textLeft, 10f);
             return row;
         }
 
@@ -325,18 +359,12 @@ namespace PokerDefense.UI
 
             row.Portrait = NewRect("Portrait", row.Root).gameObject.AddComponent<RawImage>();
             row.Portrait.raycastTarget = false;
-            Place(row.Portrait.rectTransform, 0f, -(RowHeight - PortraitSize) * 0.5f, PortraitSize, PortraitSize, false);
 
-            float textLeft = PortraitSize + 20f;
             row.Name = Text("Name", BodySize, TextAlignmentOptions.Left, row.Root);
-            Place(row.Name.rectTransform, textLeft, -4f, -textLeft - 300f, 42f);
-
             row.Note = Text("Note", CaptionSize, TextAlignmentOptions.Right, row.Root);
             row.Note.color = UiStyle.TextMuted;
-            Place(row.Note.rectTransform, textLeft, -4f, -textLeft, 42f);
 
             row.Track = Bar("Track", row.Root, out row.Fill, UiStyle.TableGold).GetComponent<Image>();
-            Place(row.Track.rectTransform, textLeft, -50f, -textLeft, 10f);
             return row;
         }
 

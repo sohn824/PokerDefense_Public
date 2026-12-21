@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using PokerDefense.Poker;
+using UnityEngine;
 
 namespace PokerDefense.Game
 {
@@ -32,7 +33,7 @@ namespace PokerDefense.Game
         // 강화판인지 (난이도 급상승 웨이브부터)
         public bool Raised { get; }
 
-        // 페어 계열 족보 유닛의 공격력 배율
+        // 원페어·투페어 족보 유닛의 공격력 배율
         public float PairPower { get; private set; } = 1f;
 
         // 스트레이트·플러시 계열 족보 유닛의 공격력 배율
@@ -43,6 +44,9 @@ namespace PokerDefense.Game
 
         // 다중 공격(Multi) 유닛의 동시 타격 수에 더하는 값
         public int MultiTargetsBonus { get; private set; }
+
+        // 산탄(Shotgun) 유닛이 한 번에 쏘는 탄 수에 더하는 값 (한 적에게 맞는 최대 탄 수는 그대로)
+        public int PelletBonus { get; private set; }
 
         // 보스가 아닌 적의 수·체력 배율 (수가 늘면 같은 시간 안에 나오도록 나오는 간격을 줄임)
         public float EnemyCount { get; private set; } = 1f;
@@ -98,6 +102,7 @@ namespace PokerDefense.Game
                     break;
                 case "spread_season":
                     rule.MultiTargetsBonus = raised ? 4 : 2;
+                    rule.PelletBonus = raised ? 4 : 2;
                     rule.SingleTargetPower = raised ? 0.65f : 0.8f;
                     break;
                 case "swarm_night":
@@ -123,6 +128,14 @@ namespace PokerDefense.Game
         public static bool EndsAt(int waveNumber)
         {
             return waveNumber >= FirstWave && (waveNumber - FirstWave + 1) % WavesPerRule == 0;
+        }
+
+        // 규칙을 적용해 실제로 나오는 적 수 (규칙이 없거나 보스면 웨이브에 적힌 수 그대로)
+        public static int CountOf(WaveDefinition.SpawnEntry entry, HouseRule rule)
+        {
+            return rule == null || entry.enemy.Type == EnemyType.Boss
+                ? entry.count
+                : Mathf.Max(1, Mathf.RoundToInt(entry.count * rule.EnemyCount));
         }
 
         // 이 규칙에서 unit의 공격력 배율
@@ -152,8 +165,7 @@ namespace PokerDefense.Game
 
         static bool IsPairFamily(HandCategory hand)
         {
-            return hand == HandCategory.OnePair || hand == HandCategory.TwoPair || hand == HandCategory.ThreeOfAKind
-                || hand == HandCategory.FullHouse || hand == HandCategory.FourOfAKind || hand == HandCategory.FiveOfAKind;
+            return hand == HandCategory.OnePair || hand == HandCategory.TwoPair;
         }
 
         static bool IsStraightFlushFamily(HandCategory hand)

@@ -227,6 +227,13 @@ namespace PokerDefense.UI
             portrait.enabled = true;
         }
 
+        // 산탄 수 (하우스 룰로 늘었으면 늘어난 수를 붙임, 예: 7(+2))
+        static string PelletText(UnitDefinition definition, HouseRule rule)
+        {
+            int bonus = rule == null ? 0 : rule.PelletBonus;
+            return bonus > 0 ? $"{definition.PelletCount + bonus}<color={BuffHex}>(+{bonus})</color>" : definition.PelletCount.ToString();
+        }
+
         static string PatternText(UnitDefinition definition, HouseRule rule)
         {
             string name = AttackPatternNames.Of(definition.Pattern);
@@ -234,7 +241,7 @@ namespace PokerDefense.UI
             switch (definition.Pattern)
             {
                 case AttackPattern.Shotgun:
-                    return Loc.F("info.pattern_shotgun", name, definition.PelletCount, definition.ConeAngle, definition.MaxPelletsPerTarget);
+                    return Loc.F("info.pattern_shotgun", name, PelletText(definition, rule), definition.ConeAngle, definition.MaxPelletsPerTarget);
                 case AttackPattern.RoyalSalvo:
                     return Loc.F("info.pattern_salvo", name);
                 case AttackPattern.Multi:
