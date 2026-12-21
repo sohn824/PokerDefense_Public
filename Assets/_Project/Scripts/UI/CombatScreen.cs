@@ -769,7 +769,7 @@ namespace PokerDefense.UI
                         continue;
                     }
 
-                    shotEffects.SpawnBeam(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Target);
+                    shotEffects.SpawnBeam(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Target, recent[i].Length);
                     if (recent[i].Source.StraightPierce && Time.time - lastPierceShakeAt >= ShakePierceMinGap)
                     {
                         shake.Add(ShakePierce, ShakePierceSeconds);

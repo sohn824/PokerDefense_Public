@@ -45,6 +45,9 @@ namespace PokerDefense.Game
         // 교체한 총 장수
         int exchangedCount;
 
+        // 이번 라운드에 교체할 수 있는 총 장수 (하우스 룰 카드가 줄일 수 있음)
+        readonly int exchangeLimit = HandSize;
+
         // 이번 라운드에서 성공한 행동 기록
         readonly List<RoundAction> actions = new List<RoundAction>();
 
@@ -59,14 +62,15 @@ namespace PokerDefense.Game
 
         // seed로 새 RoundContext를 만들고 actions를 순서대로 재현함
         // 기록이 이 시드의 라운드와 맞지 않으면(잠긴 자리 교체 등) 예외
-        public static RoundContext Replay(int seed, IReadOnlyList<RoundAction> actions)
+        // exchangeLimit - 저장할 때와 같은 교체 가능 장수
+        public static RoundContext Replay(int seed, IReadOnlyList<RoundAction> actions, int exchangeLimit = HandSize)
         {
             if (actions == null)
             {
                 throw new ArgumentNullException(nameof(actions));
             }
 
-            RoundContext round = new RoundContext(seed);
+            RoundContext round = new RoundContext(seed, exchangeLimit);
 
             foreach (RoundAction action in actions)
             {
@@ -153,9 +157,10 @@ namespace PokerDefense.Game
                 && Array.IndexOf(hand, card) < 0);  // ForceHand로 손패에 들어온 카드 제외 (Array.IndexOf는 없으면 -1 반환)
         }
 
-        public RoundContext(int seed)
+        public RoundContext(int seed, int exchangeLimit = HandSize)
         {
             Seed = seed;
+            this.exchangeLimit = exchangeLimit;
             deck = new Deck(seed);
         }
 
@@ -197,7 +202,7 @@ namespace PokerDefense.Game
 
         public int UsedExchanges => exchangedCount;
 
-        // 아직 일반 교체할 수 있는(잠기지 않은) 자리 수
+        // 아직 일반 교체할 수 있는 장수 (잠기지 않은 자리 수와 남은 교체 장수 중 작은 값)
         public int ExchangeableCount
         {
             get
@@ -212,7 +217,7 @@ namespace PokerDefense.Game
                     }
                 }
 
-                return count;
+                return Math.Min(count, exchangeLimit - exchangedCount);
             }
         }
 
@@ -231,7 +236,7 @@ namespace PokerDefense.Game
         }
 
         // 고른 자리를 덱의 다음 카드로 바꾸고 그 자리를 잠금
-        // 범위 밖·잠긴 자리·중복 자리가 하나라도 있으면 예외를 던지고 한 장도 바꾸지 않음
+        // 남은 교체 장수보다 많이 고르거나, 범위 밖·잠긴 자리·중복 자리가 하나라도 있으면 예외를 던지고 한 장도 바꾸지 않음
         public void Exchange(IReadOnlyList<int> indices)
         {
             Require(RoundPhase.Exchange);
@@ -242,6 +247,10 @@ namespace PokerDefense.Game
             }
 
             Validate(indices);
+            if (indices.Count > exchangeLimit - exchangedCount)
+            {
+                throw new InvalidOperationException($"이번 라운드에는 {exchangeLimit}장까지만 교체할 수 있습니다");
+            }
             if (indices.Count > deck.Remaining)
             {
                 throw new InvalidOperationException("교체할 카드가 덱에 부족합니다");

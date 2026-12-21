@@ -20,7 +20,7 @@ namespace PokerDefense.Game
      * 에디터에서 Play를 멈추는 것은 앱 종료로 보므로 지우지 않음
      *
      * 복원 순서 - 값을 모두 만들고 검사한 뒤 스테이지 -> 보드·배치 대기 -> 라운드 -> 진행(라운드 번호·시간)
-     * 그다음 전투 중이었으면 남은 전투를 즉시 계산하고, 라운드 결과 화면이었으면 다음 손패부터 시작함
+     * 그다음 전투 중이었으면 남은 전투를 즉시 계산하고, 라운드 결과 화면이나 하우스 룰 선택 창이었으면 그다음 단계부터 시작함
      */
     public sealed class RunSaver : MonoBehaviour
     {
@@ -213,6 +213,7 @@ namespace PokerDefense.Game
                 houseRules = GameSession.IsHouseRules,
                 inCombat = combat.IsFighting,
                 waitingForBreak = flow.IsWaitingForBreak,
+                waitingForHousePick = flow.IsWaitingForHousePick,
                 roundSeed = round.LastSeed,
                 summons = stats.Summons,
                 goalResultId = placement.Goal?.result.Id,
@@ -222,6 +223,11 @@ namespace PokerDefense.Game
                 combinations = stats.Combinations,
                 bestHand = stats.BestHand.HasValue ? (int)stats.BestHand.Value : -1,
             };
+            if (stage.House != null)
+            {
+                data.houseSeed = stage.House.Seed;
+                data.housePicks.AddRange(stage.House.Picks);
+            }
 #if UNITY_EDITOR
             data.usedDevSkip = flow.UsedDevSkip;
 #endif
@@ -340,8 +346,15 @@ namespace PokerDefense.Game
                 actions.Add(action.ToAction());
             }
 
+            HouseRun house = data.houseRules ? new HouseRun(data.houseSeed, unitTable, data.housePicks) : null;
+
+            if (house != null && house.Picks.Count != HouseRun.PicksDue(data.roundNumber))
+            {
+                throw new InvalidOperationException($"고른 하우스 룰 카드 수가 라운드와 맞지 않음: {house.Picks.Count}");
+            }
+
             // 재현해 보고 기록이 맞지 않으면 여기서 예외 (RoundController에 넣기 전에 확인)
-            RoundContext replayed = RoundContext.Replay(data.roundSeed, actions);
+            RoundContext replayed = RoundContext.Replay(data.roundSeed, actions, house?.Rule?.ExchangeLimit ?? RoundContext.HandSize);
 
             if (data.roundNumber < 1)
             {
@@ -357,6 +370,7 @@ namespace PokerDefense.Game
             // 2. 되돌림 - 여기부터 실패하면 TryResume이 씬을 다시 엶 (Restore가 보내는 이벤트에서 화면 쪽 예외가 날 수 있음)
             restoreStarted = true;
             GameSession.RestoreHouseRules(data.houseRules);
+            stage.RestoreHouse(house);
             stage.Restore(data.life, data.jokers, data.waveIndex, data.summons, bestHand, bestUnit, data.combinations, data.retirePoints);
             placement.Restore(slots, pending);
             stage.Stats.RestoreHighlights(data.firstMythicWave, data.damageTotals);
@@ -369,7 +383,7 @@ namespace PokerDefense.Game
             {
                 combat.ResolveImmediately();
             }
-            else if (data.waitingForBreak)
+            else if (data.waitingForBreak || data.waitingForHousePick)
             {
                 flow.ContinueAfterRestoredBreak();
             }

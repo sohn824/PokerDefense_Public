@@ -61,8 +61,6 @@ namespace PokerDefense.UI
         void Awake()
         {
             toggle.onClick.AddListener(Toggle);
-            // 하우스 룰 설명이 바 폭보다 길어 줄을 바꿔 보여줌
-            label.textWrappingMode = TextWrappingModes.Normal;
             BuildPlate();
         }
 
@@ -131,8 +129,7 @@ namespace PokerDefense.UI
         }
 
         // 종류별로 수를 묶어 칩을 채우고, 펼친 상태면 특수 적의 특성을 한 줄씩 보여줌
-        // 하우스 룰이 붙은 웨이브는 규칙이 바꾼 적 수로 셈
-        // 규칙 이름과 효과는 접어도 바 아래에 늘 보이고, 펼치면 특성을 이어서 보여줌
+        // 하우스 룰 카드가 적 수를 바꾸면 바뀐 수로 셈
         void Render(WaveDefinition wave, HouseRule rule)
         {
             System.Array.Clear(count, 0, count.Length);
@@ -197,18 +194,7 @@ namespace PokerDefense.UI
             }
 
             arrow.text = hasDetail ? (expanded ? "▲" : "▼") : string.Empty;
-            string detail = hasDetail && expanded ? traits.ToString() : string.Empty;
-
-            if (rule == null)
-            {
-                SetLabel(detail);
-                return;
-            }
-
-            // 강화판은 난이도 급상승 경고와 같은 붉은색으로 구분함
-            string title = $"<color={(rule.Raised ? UiStyle.WarningHex : UiStyle.GoldHex)}>{Loc.F("threat.house_rule", rule.Name)}</color>";
-            string effect = $"{title}\n{rule.Description}";
-            SetLabel(detail.Length > 0 ? effect + "\n" + detail : effect);
+            SetLabel(hasDetail && expanded ? traits.ToString() : string.Empty);
         }
     }
 }

@@ -19,6 +19,9 @@ namespace PokerDefense.Game
 
         [SerializeField] StageDefinition definition;
 
+        [Tooltip("하우스 룰 카드가 유닛의 족보 계열을 찾을 때 씀")]
+        [SerializeField] HandUnitTable unitTable;
+
         // 라이프·조커 수·퇴장 점수가 바뀌면 알림 (ActionBarController·RoundScreen·RunSaver가 구독)
         public event Action Changed;
 
@@ -34,6 +37,32 @@ namespace PokerDefense.Game
          */
         public StageContext Stage => stage ?? (stage = new StageContext(GameSession.IsTutorial
             ? StageDefinition.CreateTutorial(definition, TutorialWaves, TutorialLife) : definition));
+
+        HouseRun house;
+
+        // 하우스 룰 판의 카드 상태 (처음 접근할 때 새 시드로 만듦, 클래식·튜토리얼은 null)
+        public HouseRun House => GameSession.IsHouseRules == false ? null
+            : house ?? (house = new HouseRun(new System.Random().Next(1, int.MaxValue), unitTable));
+
+        // 후보 중 index번째 하우스 룰 카드를 고르고, 즉시 받는 조커가 있으면 더함 (호출부는 GameFlowController)
+        public void PickHouseCard(int index)
+        {
+            HousePick pick = House.Pick(index);
+            HouseCard card = HouseCard.Of(pick.id);
+
+            if (card.Stat == HouseStat.InstantJokers)
+            {
+                Stage.AddJokers(Mathf.RoundToInt(card.ValueOf(pick.grade)));
+            }
+
+            Changed?.Invoke();
+        }
+
+        // 이어하기 - 저장한 하우스 룰 카드 상태로 되돌림 (호출부는 RunSaver, 클래식이면 null)
+        public void RestoreHouse(HouseRun saved)
+        {
+            house = saved;
+        }
 
         // Run 결과 기록 (최종 결과 화면·결과 전송이 읽음)
         public RunStats Stats { get; } = new RunStats();

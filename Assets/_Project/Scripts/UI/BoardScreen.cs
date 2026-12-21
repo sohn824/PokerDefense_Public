@@ -235,14 +235,14 @@ namespace PokerDefense.UI
                 // 전투가 끝나면 마지막 방향은 유지하고 반동과 연격 표시만 초기화한다.
                 if (!fighting)
                 {
-                    slots[i].SetAim(combatContext?.AimOf(unit) ?? AimDirection.Down, -1f, unit.AttacksPerSecond, 0);
+                    slots[i].SetAim(combatContext?.AimOf(unit) ?? AimDirection.Down, -1f, HouseRule.RateOf(unit, combat?.CurrentRule), 0);
                     continue;
                 }
 
                 // 각 슬롯(UnitSlotView)의 SetAim에
                 // CombatContext에서 얻은 조준 방향과 발사 반동 정보를 넘겨줌
                 slots[i].SetAim(combatContext.AimOf(unit), combatContext.SecondsSinceShot(unit),
-                    unit.AttacksPerSecond, combatContext.ShotCountOf(unit));
+                    HouseRule.RateOf(unit, combatContext.Rule), combatContext.ShotCountOf(unit));
             }
         }
 
@@ -578,7 +578,7 @@ namespace PokerDefense.UI
             }
 
             Vector3 center = slots[shown].transform.position;
-            float radius = unit.Range;
+            float radius = HouseRule.RangeOf(unit, combat?.CurrentRule);
 
             for (int i = 0; i < RingSegments; i++)
             {

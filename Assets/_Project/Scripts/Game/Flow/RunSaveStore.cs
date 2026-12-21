@@ -115,7 +115,8 @@ namespace PokerDefense.Game
                 && (data.ruleset == RunResult.CurrentRuleset || data.ruleset == PreviousRuleset || data.ruleset == "hand-loop-v2" || data.ruleset == "hand-loop-v3" || data.ruleset == "hand-loop-v4" || data.ruleset == "hand-loop-v5")
                 && data.boardUnitIds != null && data.boardUnitIds.Length == GridBoard.SlotCount
                 && data.boardStars != null && data.boardStars.Length == GridBoard.SlotCount
-                && data.roundActions != null;
+                && data.roundActions != null
+                && (data.houseRules == false || (data.houseSeed != 0 && data.housePicks != null));
         }
 
         void MoveAside()

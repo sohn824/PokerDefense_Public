@@ -32,6 +32,7 @@ namespace PokerDefense.Editor
                 case "HandGuideButton":
                 case "CombinationGuideButton":
                 case "DamageMeterButton":
+                case "HouseRuleButton":
                     plate.SetFinish(ArenaPanelGraphic.Finish.Navigation);
                     break;
             }

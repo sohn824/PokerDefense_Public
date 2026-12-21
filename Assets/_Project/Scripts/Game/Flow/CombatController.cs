@@ -36,30 +36,8 @@ namespace PokerDefense.Game
         // 지금 또는 직전 전투 context (전투가 끝나도 다음 StartCombat 전까지 남아 결과 화면이 읽음, 첫 전투 전에는 null)
         public CombatContext LatestCombatContext { get; private set; }
 
-        // 하우스 룰 모드에서 지금 웨이브에 붙은 규칙 (클래식·규칙 없는 웨이브·모든 웨이브를 마친 뒤는 null)
-        public HouseRule CurrentRule
-        {
-            get
-            {
-                WaveDefinition wave = Stage.CurrentWave;
-                if (GameSession.IsHouseRules == false || wave == null)
-                {
-                    return null;
-                }
-
-                if (cachedRuleWave != wave.WaveNumber)
-                {
-                    cachedRuleWave = wave.WaveNumber;
-                    cachedRule = HouseRule.ForWave(wave.WaveNumber, Stage.SurgeWave, placement.UnitTable);
-                }
-
-                return cachedRule;
-            }
-        }
-
-        // CurrentRule을 웨이브마다 한 번만 만들려고 둠
-        int cachedRuleWave = -1;
-        HouseRule cachedRule;
+        // 하우스 룰 모드에서 지금까지 고른 카드의 합산 값 (클래식이거나 고른 카드가 없으면 null)
+        public HouseRule CurrentRule => stageController.House?.Rule;
 
         // 전투가 진행 중인지 (끝난 전투가 남아 있어도 false)
         public bool IsFighting => LatestCombatContext != null && LatestCombatContext.Outcome == CombatOutcome.InProgress;

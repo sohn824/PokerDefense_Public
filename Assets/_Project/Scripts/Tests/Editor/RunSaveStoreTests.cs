@@ -156,6 +156,26 @@ namespace PokerDefense.Tests
             Assert.AreEqual(RunSaveLoadResult.None, new RunSaveStore(directory).TryLoad(out _));
         }
 
+        [Test]
+        public void 하우스_룰_판은_시드와_고른_카드를_저장하고_시드가_없는_예전_저장은_버린다()
+        {
+            var saved = Sample();
+            saved.houseRules = true;
+            saved.houseSeed = 77;
+            saved.housePicks.Add(new HousePick("pair_table", HouseGrade.Mythic));
+            saved.housePicks.Add(new HousePick("no_change", HouseGrade.Rare));
+            var store = new RunSaveStore(directory);
+            store.Save(saved);
+
+            Assert.AreEqual(RunSaveLoadResult.Loaded, store.TryLoad(out RunSaveData loaded));
+            Assert.AreEqual(77, loaded.houseSeed);
+            CollectionAssert.AreEqual(saved.housePicks, loaded.housePicks);
+
+            saved.houseSeed = 0;
+            store.Save(saved);
+            Assert.AreEqual(RunSaveLoadResult.Invalid, store.TryLoad(out _));
+        }
+
         [TestCase("{\"life\":", TestName = "JSON이 잘림")]
         [TestCase("not json", TestName = "JSON이 아님")]
         [TestCase("{\"version\":999,\"ruleset\":\"hand-loop-v2\"}", TestName = "형식 버전이 다름")]

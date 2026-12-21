@@ -79,7 +79,7 @@ namespace PokerDefense.Game
         // index 자리에 조커를 넣었을 때의 족보 (확인 창 표시용, 넣을 수 없는 자리면 예외)
         public HandResult PreviewJoker(int index) => round.PreviewJoker(index);
 
-        // 아직 일반 교체할 수 있는(잠기지 않은) 자리 수
+        // 아직 일반 교체할 수 있는 장수
         public int ExchangeableCount => round == null ? 0 : round.ExchangeableCount;
 
         // 이번 라운드에 교체한 총 장수 (RunJournal 기록용)
@@ -153,13 +153,16 @@ namespace PokerDefense.Game
         {
             InvalidateOdds();
             LastSeed = seedSource.Next();
-            round = nextTop == null ? new RoundContext(LastSeed) : new RoundContext(LastSeed, nextTop);
+            round = nextTop == null ? new RoundContext(LastSeed, ExchangeLimit) : new RoundContext(LastSeed, nextTop);
             nextTop = null;
             round.Draw();
 
             PhaseChanged?.Invoke(round.Phase);
             HandChanged?.Invoke(round.Hand);
         }
+
+        // 라운드마다 교체할 수 있는 장수 (하우스 룰 카드가 줄이지 않으면 손패 전부)
+        int ExchangeLimit => stage.House?.Rule?.ExchangeLimit ?? RoundContext.HandSize;
 
         // 이어하기로 복원한 라운드를 화면에 알리는 중인지
         // 이때 오는 이벤트는 플레이어의 새 행동이 아니므로 딜 연출·소환 컷인을 생략함 (RoundScreen·SummonCutIn)
@@ -169,7 +172,7 @@ namespace PokerDefense.Game
         // 족보를 확정한 라운드여도 Evaluated는 보내지 않음 (배치 대기 유닛과 최고 족보는 따로 복원하므로)
         public void Restore(int seed, IReadOnlyList<RoundAction> actions)
         {
-            RoundContext restored = RoundContext.Replay(seed, actions);
+            RoundContext restored = RoundContext.Replay(seed, actions, ExchangeLimit);
             InvalidateOdds();
             LastSeed = seed;
             round = restored;

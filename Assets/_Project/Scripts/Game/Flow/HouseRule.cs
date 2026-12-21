@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using PokerDefense.Poker;
 using UnityEngine;
@@ -7,130 +8,127 @@ namespace PokerDefense.Game
     /**
      * HouseRule
      *
-     * 하우스 룰 모드에서 Act 하나(10웨이브) 동안 붙는 규칙
-     * 프로토타입이라 규칙 4장을 Act 순서대로 고정해 씀 (고르기·저장은 아직 없음)
-     * 유닛·적 에셋은 바꾸지 않고 CombatContext가 값을 읽을 때 배율을 곱함
-     * 규칙이 없는 웨이브와 클래식 모드는 null
+     * 하우스 룰 모드에서 지금까지 고른 카드의 합산 값
+     * 같은 종류의 값은 곱하지 않고 더하고, 합산 뒤 하한과 상한을 적용함
+     * 유닛·적 에셋은 바꾸지 않고 CombatContext가 값을 읽을 때 적용함
+     * 고른 카드가 없거나 클래식 모드면 null
      *
-     * 순서 - Act 1(1~10웨이브)은 규칙 없음, Act 2부터 페어 테이블·산탄 시즌·스웜 나이트·블러드 베트
-     * 51웨이브부터도 10웨이브마다 같은 순서를 되풀이함
-     * 난이도 급상승 웨이브(StageContext.SurgeWave)부터는 강화판을 씀 (이름 뒤에 +, 좋은 면과 나쁜 면을 함께 키움)
+     * 족보 계열 - 족보 유닛은 자기 족보, 조합 전용 유닛은 재료의 족보를 따름
+     * 재료의 계열이 여럿이면 모두 적용함 (예: 페어와 스트레이트 재료면 두 효과를 다 받음)
      */
     public sealed class HouseRule
     {
-        // 규칙이 붙기 시작하는 웨이브 (Act 2 시작)
-        public const int FirstWave = 11;
+        // 공격력·공격 속도·적 체력 배율의 하한
+        const float MinMultiplier = 0.3f;
+        const float MinRange = 1f;
+        const int MinExchange = 2;
 
-        // 규칙 하나가 이어지는 웨이브 수 (Act 하나)
-        public const int WavesPerRule = 10;
+        // 전투 성능에 영향을 주는 값의 상한 (적 수는 더하는 배율, 1.5면 2.5배)
+        const float MaxEnemyCount = 1.5f;
+        const float MaxSpread = 8f;
 
-        static readonly string[] Order = { "pair_table", "spread_season", "swarm_night", "blood_bet" };
+        // 카드를 고를 때마다 늘어나는 적 체력 (보스 포함, 쌓인 효과를 상쇄하는 난이도 보정)
+        public const float EnemyHpPerPick = 0.06f;
 
-        public string Id { get; }
-        public string Name => Raised ? Loc.T($"house.{Id}.name") + "+" : Loc.T($"house.{Id}.name");
-        public string Description => Loc.T(Raised ? $"house.{Id}.desc_raised" : $"house.{Id}.desc");
-
-        // 강화판인지 (난이도 급상승 웨이브부터)
-        public bool Raised { get; }
-
-        // 원페어·투페어 족보 유닛의 공격력 배율
-        public float PairPower { get; private set; } = 1f;
-
-        // 스트레이트·플러시 계열 족보 유닛의 공격력 배율
-        public float StraightFlushPower { get; private set; } = 1f;
-
-        // 한 번에 한 적만 맞히는 유닛(Rapid·Heavy)의 공격력 배율
-        public float SingleTargetPower { get; private set; } = 1f;
-
-        // 다중 공격(Multi) 유닛의 동시 타격 수에 더하는 값
-        public int MultiTargetsBonus { get; private set; }
-
-        // 산탄(Shotgun) 유닛이 한 번에 쏘는 탄 수에 더하는 값 (한 적에게 맞는 최대 탄 수는 그대로)
-        public int PelletBonus { get; private set; }
-
-        // 보스가 아닌 적의 수·체력 배율 (수가 늘면 같은 시간 안에 나오도록 나오는 간격을 줄임)
-        public float EnemyCount { get; private set; } = 1f;
-        public float EnemyHp { get; private set; } = 1f;
-
-        // 시간 초과 때 깎는 라이프 배율 (보스를 놓쳐 지는 규칙은 그대로)
-        public float LifeDamage { get; private set; } = 1f;
-
-        // 규칙의 마지막 웨이브(보스 웨이브)를 클리어하면 더 받는 조커
-        public int ActClearJokers { get; private set; }
-
-        // 족보 유닛이 어느 족보에서 나오는지 (조합 전용 유닛은 없음, 표가 없으면 비어 있음)
-        readonly Dictionary<UnitDefinition, HandCategory> handOf = new Dictionary<UnitDefinition, HandCategory>();
-
-        HouseRule(string id, bool raised, HandUnitTable table)
+        [Flags]
+        enum Family
         {
-            Id = id;
-            Raised = raised;
+            None = 0,
+            Pair = 1,
+            Set = 2,
+            Straight = 4,
+            Flush = 8,
+        }
 
-            if (table == null)
-            {
-                return;
-            }
+        static readonly int StatCount = Enum.GetValues(typeof(HouseStat)).Length;
 
-            foreach (HandUnitTable.Entry entry in table.Entries)
+        readonly float[] sums = new float[StatCount];
+        readonly Dictionary<UnitDefinition, Family> families = new Dictionary<UnitDefinition, Family>();
+
+        // table이 없으면 족보 계열 효과는 적용되지 않음
+        public HouseRule(IReadOnlyList<HousePick> picks, HandUnitTable table)
+        {
+            foreach (HousePick pick in picks)
             {
-                if (entry.unit != null && handOf.ContainsKey(entry.unit) == false)
+                HouseCard card = HouseCard.Of(pick.id);
+                sums[(int)card.Stat] += card.ValueOf(pick.grade);
+
+                if (card.PenaltyStat.HasValue)
                 {
-                    handOf.Add(entry.unit, entry.category);
+                    sums[(int)card.PenaltyStat.Value] += card.PenaltyOf(pick.grade);
                 }
             }
-        }
 
-        // waveNumber 웨이브에 붙는 규칙 (없으면 null)
-        // surgeWave - 강화판이 시작되는 웨이브 (StageContext.SurgeWave, 0이면 강화판 없음)
-        // 유닛 배율을 쓰려면 table을 넘김 (이름·설명만 보여줄 때는 생략)
-        public static HouseRule ForWave(int waveNumber, int surgeWave, HandUnitTable table = null)
-        {
-            if (waveNumber < FirstWave)
+            EnemyHpBonus = picks.Count * EnemyHpPerPick;
+
+            if (table != null)
             {
-                return null;
+                FindFamilies(table);
             }
+        }
 
-            int index = (waveNumber - FirstWave) / WavesPerRule % Order.Length;
-            bool raised = surgeWave > 0 && waveNumber >= surgeWave;
-            var rule = new HouseRule(Order[index], raised, table);
+        // stat의 합산 값 (하한과 상한을 적용한 값, 배율은 1을 뺀 값)
+        public float Sum(HouseStat stat) => Limit(stat, sums[(int)stat]);
 
-            switch (rule.Id)
+        // rule에 amount를 더 쌓은 뒤의 stat 합산 값 (rule이 null이면 처음 고르는 것)
+        public static float SumAfter(HouseRule rule, HouseStat stat, float amount)
+        {
+            return Limit(stat, (rule == null ? 0f : rule.sums[(int)stat]) + amount);
+        }
+
+        static float Limit(HouseStat stat, float value)
+        {
+            switch (stat)
             {
-                case "pair_table":
-                    rule.PairPower = raised ? 1.8f : 1.5f;
-                    rule.StraightFlushPower = raised ? 0.6f : 0.75f;
-                    break;
-                case "spread_season":
-                    rule.MultiTargetsBonus = raised ? 4 : 2;
-                    rule.PelletBonus = raised ? 4 : 2;
-                    rule.SingleTargetPower = raised ? 0.65f : 0.8f;
-                    break;
-                case "swarm_night":
-                    rule.EnemyCount = raised ? 2.5f : 2f;
-                    rule.EnemyHp = raised ? 0.45f : 0.5f;
-                    break;
-                case "blood_bet":
-                    rule.LifeDamage = raised ? 2.5f : 2f;
-                    rule.ActClearJokers = raised ? 3 : 2;
-                    break;
+                case HouseStat.PairPower:
+                case HouseStat.SetPower:
+                case HouseStat.StraightRate:
+                case HouseStat.SinglePower:
+                case HouseStat.AllPower:
+                case HouseStat.StraightFlushPower:
+                case HouseStat.EnemyHp:
+                    return Mathf.Max(MinMultiplier - 1f, value);
+                case HouseStat.Spread:
+                    return Mathf.Min(MaxSpread, value);
+                case HouseStat.EnemyCount:
+                    return Mathf.Min(MaxEnemyCount, value);
+                case HouseStat.Exchange:
+                    return Mathf.Max(MinExchange - RoundContext.HandSize, value);
+                default:
+                    return value;
             }
-
-            return rule;
         }
 
-        // waveNumber가 새 규칙이 시작되는 웨이브인지
-        public static bool StartsAt(int waveNumber)
+        // 카드를 고른 횟수만큼 늘어난 적 체력 (보스 포함, 0.06 = +6%)
+        public float EnemyHpBonus { get; }
+
+        // 다중 공격(Multi)의 동시 타격 수와 산탄(Shotgun)의 탄 수에 더하는 값 (한 적에게 맞는 최대 탄 수는 그대로)
+        public int SpreadBonus => Mathf.RoundToInt(Sum(HouseStat.Spread));
+
+        // 폭발 반경과 관통 길이 배율
+        public float AreaScale => 1f + Sum(HouseStat.Area);
+
+        // 보스가 아닌 적의 수 배율 (수가 늘면 같은 시간 안에 나오도록 나오는 간격을 줄임)
+        public float EnemyCount => 1f + Sum(HouseStat.EnemyCount);
+
+        // 시간 초과 때 깎는 라이프 배율 (보스를 놓쳐 지는 규칙은 그대로)
+        public float LifeDamage => 1f + Sum(HouseStat.LifeDamage);
+
+        // 보스 웨이브를 클리어할 때 더 받는 조커
+        public int BossJokers => Mathf.RoundToInt(Sum(HouseStat.BossJokers));
+
+        // 손패마다 교체할 수 있는 장수
+        public int ExchangeLimit => RoundContext.HandSize + Mathf.RoundToInt(Sum(HouseStat.Exchange));
+
+        // 적 종류에 맞는 체력 배율
+        // 난이도 보정은 카드 효과에 곱함 (더하면 스웜 나이트의 체력 감소가 후반으로 갈수록 묽어짐)
+        public float EnemyHpOf(EnemyType type)
         {
-            return waveNumber >= FirstWave && (waveNumber - FirstWave) % WavesPerRule == 0;
+            float card = type == EnemyType.Boss ? 1f : 1f + Sum(HouseStat.EnemyHp);
+            return card * (1f + EnemyHpBonus);
         }
 
-        // waveNumber가 규칙의 마지막 웨이브인지
-        public static bool EndsAt(int waveNumber)
-        {
-            return waveNumber >= FirstWave && (waveNumber - FirstWave + 1) % WavesPerRule == 0;
-        }
-
-        // 규칙을 적용해 실제로 나오는 적 수 (규칙이 없거나 보스면 웨이브에 적힌 수 그대로)
+        // 합산 값을 적용해 실제로 나오는 적 수 (rule이 없거나 보스면 웨이브에 적힌 수 그대로)
         public static int CountOf(WaveDefinition.SpawnEntry entry, HouseRule rule)
         {
             return rule == null || entry.enemy.Type == EnemyType.Boss
@@ -138,41 +136,132 @@ namespace PokerDefense.Game
                 : Mathf.Max(1, Mathf.RoundToInt(entry.count * rule.EnemyCount));
         }
 
-        // 이 규칙에서 unit의 공격력 배율
+        // unit의 공격력 배율
         public float PowerOf(UnitDefinition unit)
         {
-            float power = 1f;
+            Family family = FamilyOf(unit);
+            float bonus = Sum(HouseStat.AllPower);
 
-            if (handOf.TryGetValue(unit, out HandCategory hand))
+            if ((family & Family.Pair) != 0)
             {
-                if (IsPairFamily(hand))
-                {
-                    power *= PairPower;
-                }
-                else if (IsStraightFlushFamily(hand))
-                {
-                    power *= StraightFlushPower;
-                }
+                bonus += Sum(HouseStat.PairPower);
+            }
+
+            if ((family & Family.Set) != 0)
+            {
+                bonus += Sum(HouseStat.SetPower);
+            }
+
+            if ((family & (Family.Straight | Family.Flush)) != 0)
+            {
+                bonus += Sum(HouseStat.StraightFlushPower);
             }
 
             if (unit.Pattern == AttackPattern.Rapid || unit.Pattern == AttackPattern.Heavy)
             {
-                power *= SingleTargetPower;
+                bonus += Sum(HouseStat.SinglePower);
             }
 
-            return power;
+            return Mathf.Max(MinMultiplier, 1f + bonus);
         }
 
-        static bool IsPairFamily(HandCategory hand)
+        // unit의 공격 속도 배율
+        public float RateOf(UnitDefinition unit)
         {
-            return hand == HandCategory.OnePair || hand == HandCategory.TwoPair;
+            return (FamilyOf(unit) & Family.Straight) != 0 ? 1f + Sum(HouseStat.StraightRate) : 1f;
         }
 
-        static bool IsStraightFlushFamily(HandCategory hand)
+        // unit의 사거리
+        public float RangeOf(UnitDefinition unit)
         {
-            return hand == HandCategory.Straight || hand == HandCategory.Flush || hand == HandCategory.StraightFlush
-                || hand == HandCategory.BackStraight || hand == HandCategory.Mountain
-                || hand == HandCategory.BackStraightFlush || hand == HandCategory.RoyalStraightFlush;
+            float bonus = Sum(HouseStat.AllRange);
+
+            if ((FamilyOf(unit) & Family.Flush) != 0)
+            {
+                bonus += Sum(HouseStat.FlushRange);
+            }
+
+            return Mathf.Max(MinRange, unit.Range + bonus);
+        }
+
+        // rule을 적용한 유닛의 공격력·초당 공격 횟수·사거리 (rule이 null이면 유닛 값 그대로)
+        public static float PowerOf(UnitInstance unit, HouseRule rule)
+            => rule == null ? unit.AttackPower : unit.AttackPower * rule.PowerOf(unit.Definition);
+
+        public static float RateOf(UnitInstance unit, HouseRule rule)
+            => rule == null ? unit.AttacksPerSecond : unit.AttacksPerSecond * rule.RateOf(unit.Definition);
+
+        public static float RangeOf(UnitInstance unit, HouseRule rule)
+            => rule == null ? unit.Range : rule.RangeOf(unit.Definition);
+
+        Family FamilyOf(UnitDefinition unit)
+        {
+            return families.TryGetValue(unit, out Family family) ? family : Family.None;
+        }
+
+        // 족보 유닛은 자기 족보로 정하고, 나머지는 조합식 재료의 계열을 모두 모음
+        // 조합 결과가 다른 조합식의 재료일 수 있어 더 바뀌지 않을 때까지 되풀이함
+        void FindFamilies(HandUnitTable table)
+        {
+            var handUnits = new HashSet<UnitDefinition>();
+
+            foreach (HandUnitTable.Entry entry in table.Entries)
+            {
+                if (entry.unit != null && handUnits.Add(entry.unit))
+                {
+                    families[entry.unit] = FamilyOf(entry.category);
+                }
+            }
+
+            bool changed = true;
+            while (changed)
+            {
+                changed = false;
+
+                foreach (HandUnitTable.Combination recipe in table.Combinations)
+                {
+                    if (handUnits.Contains(recipe.result))
+                    {
+                        continue;
+                    }
+
+                    Family before = FamilyOf(recipe.result);
+                    Family after = before | FamilyOf(recipe.first) | FamilyOf(recipe.second);
+
+                    if (after != before)
+                    {
+                        families[recipe.result] = after;
+                        changed = true;
+                    }
+                }
+            }
+        }
+
+        static Family FamilyOf(HandCategory hand)
+        {
+            switch (hand)
+            {
+                case HandCategory.OnePair:
+                case HandCategory.TwoPair:
+                    return Family.Pair;
+                case HandCategory.ThreeOfAKind:
+                case HandCategory.FullHouse:
+                case HandCategory.FourOfAKind:
+                case HandCategory.FiveOfAKind:
+                    return Family.Set;
+                case HandCategory.Straight:
+                case HandCategory.BackStraight:
+                case HandCategory.Mountain:
+                    return Family.Straight;
+                case HandCategory.Flush:
+                    return Family.Flush;
+                case HandCategory.StraightFlush:
+                case HandCategory.BackStraightFlush:
+                case HandCategory.RoyalStraightFlush:
+                    return Family.Straight | Family.Flush;
+                default:
+                    return Family.None;
+            }
         }
     }
 }

@@ -12,7 +12,7 @@ namespace PokerDefense.UI
      * 초상화는 소환 원화에서 얼굴 부분만 잘라 씀 (SummonVisualTable의 faceCenter·faceSize)
      * 켜고 끄는 것은 ActionBarController가, 내용은 BoardScreen이 정함
      * 본문이 기본 높이를 넘으면 카드 높이를 늘림 (부모 SituationCard가 자식 높이에 맞춰 커짐)
-     * 하우스 룰이 붙은 웨이브는 규칙을 적용한 공격력·DPS·동시 타격 수를 보여 주고 공격력 뒤에 기본값과 변동분을 덧붙임
+     * 하우스 룰 카드가 바꾼 공격력·공격 속도·사거리는 최종값 뒤에 기본값과 변동분을 덧붙임
      */
     public sealed class UnitInfoCard : MonoBehaviour
     {
@@ -40,8 +40,8 @@ namespace PokerDefense.UI
         static readonly int[] Stops = { 0, 26, 52, 78 };
         static readonly int[] WideStops = { 0, 41, 63, 84 };
 
-        // 이보다 작은 공격력 변동은 표시하지 않음 (소수 한 자리로 보여 주므로)
-        const float MinShownDiff = 0.05f;
+        // 공격 속도나 사거리에도 변동분이 붙으면 한 줄에 다 들어가지 않아 두 칸씩 두 줄로 나눔
+        static readonly int[] TwoRowStops = { 0, 50, 0, 50 };
 
         // 초상화 칸의 바탕은 끄고 뒤판의 구분선 왼쪽에 초상화만 보이게 함
         void Awake()
@@ -67,12 +67,12 @@ namespace PokerDefense.UI
         }
 
         // unit 정보와 아래 안내 한 줄(hint)을 표시
-        // rule - 지금 웨이브의 하우스 룰 (없으면 null)
+        // rule - 고른 하우스 룰 카드의 합산 값 (없으면 null)
         public void ShowComparison(UnitInstance current, UnitInstance incoming, float? share, bool goal, bool combine, HouseRule rule)
         {
             ShowPortrait(VisualOf(incoming.Definition));
             string Name(UnitInstance u) => $"<color={UnitRarityNames.HexOf(u.Definition.Rarity)}>{ShortNameOf(u.Definition)}{(u.HasStars ? u.GradeLabel : "")}</color>";
-            string Stats(UnitInstance u) => Loc.F("info.compare_stats", UnitRarityNames.Tag(u.Definition.Rarity), AttackPatternNames.Of(u.Definition.Pattern), PowerOf(u, rule), u.AttacksPerSecond, u.Definition.Pattern == AttackPattern.RoyalSalvo ? Loc.T("info.per_set") : Loc.T("info.per_shot"), u.Range);
+            string Stats(UnitInstance u) => Loc.F("info.compare_stats", UnitRarityNames.Tag(u.Definition.Rarity), AttackPatternNames.Of(u.Definition.Pattern), HouseRule.PowerOf(u, rule), HouseRule.RateOf(u, rule), u.Definition.Pattern == AttackPattern.RoyalSalvo ? Loc.T("info.per_set") : Loc.T("info.per_shot"), HouseRule.RangeOf(u, rule));
             nameLabel.text = Loc.F("info.compare_title", Name(current), Name(incoming));
             string shareText = share.HasValue ? Loc.F("info.last_share", share.Value * 100) : Loc.T("info.no_last");
             var paths = new System.Collections.Generic.List<string>();
@@ -114,25 +114,29 @@ namespace PokerDefense.UI
             string rarity = UnitRarityNames.HexOf(definition.Rarity);
             nameLabel.text = $"{prefix}<b><color={rarity}>{displayName}</color></b> <color={UiStyle.GoldHex}>{unit.GradeLabel}</color>  <size=70%>{UnitRarityNames.Tag(definition.Rarity)} <color={UiStyle.MutedHex}>{kind}</color></size>";
 
-            float power = PowerOf(unit, rule);
-            string shown = PowerText(unit.AttackPower, power);
-            int[] stops = Mathf.Abs(power - unit.AttackPower) < MinShownDiff ? Stops : WideStops;
-            float rate = unit.AttacksPerSecond;
-            string range = Cell(stops, 3, Loc.T("info.cell_range"), $"{unit.Range:0.#}");
+            float power = HouseRule.PowerOf(unit, rule);
+            float rate = HouseRule.RateOf(unit, rule);
+            string shown = ChangeText(unit.AttackPower, power, out bool powerChanged);
+            string shownRate = ChangeText(unit.AttacksPerSecond, rate, out bool rateChanged);
+            string shownRange = ChangeText(unit.Range, HouseRule.RangeOf(unit, rule), out bool rangeChanged);
+            bool twoRows = rateChanged || rangeChanged;
+            int[] stops = twoRows ? TwoRowStops : powerChanged ? WideStops : Stops;
+            string wrap = twoRows ? "\n" : string.Empty;
+            string range = Cell(stops, 3, Loc.T("info.cell_range"), shownRange);
             string body;
 
             if (definition.Pattern == AttackPattern.RoyalSalvo)
                 body = Cell(stops, 0, Loc.T("info.cell_per_shot"), $"{shown} × {CombatContext.SalvoSize}")
-                       + Cell(stops, 1, Loc.T("info.cell_rate"), Loc.F("info.cell_sets_value", rate))
-                       + Cell(stops, 2, Loc.T("info.cell_dps"), $"{power * CombatContext.SalvoSize * rate:0}") + range;
+                       + Cell(stops, 1, Loc.T("info.cell_rate"), Loc.F("info.cell_sets_value", shownRate))
+                       + wrap + Cell(stops, 2, Loc.T("info.cell_dps"), $"{power * CombatContext.SalvoSize * rate:0}") + range;
             else if (definition.Pattern == AttackPattern.Shotgun)
                 body = Cell(stops, 0, Loc.T("info.cell_per_shot"), shown)
-                       + Cell(stops, 1, Loc.T("info.cell_rate"), Loc.F("info.cell_rate_value", rate))
-                       + Cell(stops, 2, Loc.T("info.cell_max_dps"), $"{power * definition.MaxPelletsPerTarget * rate:0}") + range;
+                       + Cell(stops, 1, Loc.T("info.cell_rate"), Loc.F("info.cell_rate_value", shownRate))
+                       + wrap + Cell(stops, 2, Loc.T("info.cell_max_dps"), $"{power * definition.MaxPelletsPerTarget * rate:0}") + range;
             else
                 body = Cell(stops, 0, Loc.T("info.cell_atk"), shown)
-                       + Cell(stops, 1, Loc.T("info.cell_rate"), Loc.F("info.cell_rate_value", rate))
-                       + Cell(stops, 2, Loc.T("info.cell_dps"), $"{power * rate:0}") + range;
+                       + Cell(stops, 1, Loc.T("info.cell_rate"), Loc.F("info.cell_rate_value", shownRate))
+                       + wrap + Cell(stops, 2, Loc.T("info.cell_dps"), $"{power * rate:0}") + range;
 
             if (string.IsNullOrEmpty(hint) == false)
             {
@@ -143,26 +147,22 @@ namespace PokerDefense.UI
             FitHeight();
         }
 
-        // 하우스 룰을 적용한 공격력 (규칙이 없으면 그대로)
-        static float PowerOf(UnitInstance unit, HouseRule rule)
+        // 하우스 룰로 바뀐 값은 최종값 뒤에 기본값과 변동분을 붙임 (예: 31.2 (20.8+10.4))
+        // 변동분은 반올림한 두 값의 차로 구해 괄호 안 합이 최종값과 맞게 함 (소수 한 자리에서 같으면 붙이지 않음)
+        static string ChangeText(float baseValue, float value, out bool changed)
         {
-            return rule == null ? unit.AttackPower : unit.AttackPower * rule.PowerOf(unit.Definition);
-        }
+            float shownBase = Mathf.Round(baseValue * 10f) / 10f;
+            float shown = Mathf.Round(value * 10f) / 10f;
+            float diff = shown - shownBase;
+            changed = Mathf.Abs(diff) > 0.05f;
 
-        // 공격력이 규칙으로 바뀌었으면 최종값 뒤에 기본값과 변동분을 붙임 (예: 31.2 (20.8+10.4))
-        // 변동분은 반올림한 두 값의 차로 구해 괄호 안 합이 최종값과 맞게 함
-        static string PowerText(float basePower, float power)
-        {
-            if (Mathf.Abs(power - basePower) < MinShownDiff)
+            if (changed == false)
             {
-                return $"{power:0.#}";
+                return $"{value:0.#}";
             }
 
-            float shownBase = Mathf.Round(basePower * 10f) / 10f;
-            float shownPower = Mathf.Round(power * 10f) / 10f;
-            float diff = shownPower - shownBase;
             string color = diff > 0f ? BuffHex : UiStyle.WarningHex;
-            return $"{shownPower:0.#} <size=80%>({shownBase:0.#}<color={color}>{diff:+0.#;-0.#}</color>)</size>";
+            return $"{shown:0.#} <size=80%>({shownBase:0.#}<color={color}>{diff:+0.#;-0.#}</color>)</size>";
         }
 
         // 수치 한 칸 - 네 칸 중 index번째 자리(stops)에 작은 이름표와 굵은 숫자를 둠
@@ -230,13 +230,14 @@ namespace PokerDefense.UI
         // 산탄 수 (하우스 룰로 늘었으면 늘어난 수를 붙임, 예: 7(+2))
         static string PelletText(UnitDefinition definition, HouseRule rule)
         {
-            int bonus = rule == null ? 0 : rule.PelletBonus;
+            int bonus = rule == null ? 0 : rule.SpreadBonus;
             return bonus > 0 ? $"{definition.PelletCount + bonus}<color={BuffHex}>(+{bonus})</color>" : definition.PelletCount.ToString();
         }
 
         static string PatternText(UnitDefinition definition, HouseRule rule)
         {
             string name = AttackPatternNames.Of(definition.Pattern);
+            float area = rule == null ? 1f : rule.AreaScale;
 
             switch (definition.Pattern)
             {
@@ -245,13 +246,13 @@ namespace PokerDefense.UI
                 case AttackPattern.RoyalSalvo:
                     return Loc.F("info.pattern_salvo", name);
                 case AttackPattern.Multi:
-                    int bonus = rule == null ? 0 : rule.MultiTargetsBonus;
+                    int bonus = rule == null ? 0 : rule.SpreadBonus;
                     string multi = Loc.F("info.pattern_multi", name, definition.MultiTargets + bonus);
                     return bonus > 0 ? $"{multi} <color={BuffHex}>(+{bonus})</color>" : multi;
                 case AttackPattern.Splash:
-                    return Loc.F("info.pattern_splash", name, definition.SplashRadius);
+                    return Loc.F("info.pattern_splash", name, definition.SplashRadius * area);
                 case AttackPattern.Pierce:
-                    return Loc.F("info.pattern_pierce", definition.StraightPierce ? Loc.T("info.straight_pierce") : name, definition.PierceLength);
+                    return Loc.F("info.pattern_pierce", definition.StraightPierce ? Loc.T("info.straight_pierce") : name, definition.PierceLength * area);
                 default:
                     return name;
             }

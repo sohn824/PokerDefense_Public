@@ -14,6 +14,7 @@ namespace PokerDefense.Game
      * 이 클래스는 단계 사이를 잇기만 함
      * - 라운드 시작 (RoundController.StartRound 호출)
      * - 전투가 끝나면 RoundSettled로 라운드 결과 화면을 띄우고, DismissBreak가 올 때까지 다음 라운드를 보류
+     * - 하우스 룰 카드를 고를 웨이브면 HousePickRequested로 선택 창을 띄우고, PickHouseCard가 올 때까지 다음 라운드를 보류
      * DismissBreak는 라운드 결과 화면이 닫혔다고 UI가 알릴 때 부르는 메서드
      * 각 단계 안의 플레이어 입력은 RoundController·PlacementController·CombatController가 맡음
      */
@@ -109,6 +110,12 @@ namespace PokerDefense.Game
 
         // 전투 한 판을 마쳐 라운드 결과 화면을 띄워야 할 때 발생 (DismissBreak 전까지 다음 단계로 안 넘어감)
         public event Action<RoundSummary> RoundSettled;
+
+        // 하우스 룰 카드를 골라야 할 때 발생 (PickHouseCard 전까지 다음 라운드를 시작하지 않음)
+        public event Action HousePickRequested;
+
+        // 하우스 룰 카드를 고르길 기다리는 중인지
+        public bool IsWaitingForHousePick { get; private set; }
 
         // 지금까지 시작한 라운드 수
         // StageContext.WaveIndex(0부터)와 따로 세지만 라운드 진행 중에는 항상 WaveIndex + 1과 같음
@@ -265,7 +272,27 @@ namespace PokerDefense.Game
                 return;
             }
 
+            if (stage.House != null && stage.House.NeedsPick(RoundNumber + 1))
+            {
+                IsWaitingForHousePick = true;
+                HousePickRequested?.Invoke();
+                return;
+            }
+
             StartNextRound();
+        }
+
+        // 하우스 룰 후보 중 index번째를 고르고 다음 라운드로 넘김 (고르는 중이 아니면 무시)
+        public void PickHouseCard(int index)
+        {
+            if (IsWaitingForHousePick == false)
+            {
+                return;
+            }
+
+            stage.PickHouseCard(index);
+            IsWaitingForHousePick = false;
+            AdvanceRound();
         }
 
         // 게임 오버나 마지막 웨이브 클리어면 루프를 멈춤
@@ -307,6 +334,8 @@ namespace PokerDefense.Game
             }
 
             UsedDevSkip = true;
+            // 하우스 룰 카드를 고르는 중이면 첫 후보를 고르고 넘어감
+            PickHouseCard(0);
             stage.ApplyCombatResult(CombatOutcome.Cleared, 0, 0);
             AdvanceRound();
         }

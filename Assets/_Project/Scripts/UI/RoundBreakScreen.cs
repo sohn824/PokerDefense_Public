@@ -178,21 +178,9 @@ namespace PokerDefense.UI
                 line += Loc.F("break.next_act", s.NextAct, ActSubtitle(s.NextAct));
             }
 
-            // 하우스 룰 판에서 다음 웨이브부터 새 규칙이 붙으면 미리 알려 줌
-            if (GameSession.IsHouseRules && HouseRule.StartsAt(s.Wave + 1))
-            {
-                HouseRule next = HouseRule.ForWave(s.Wave + 1, s.SurgeWave);
-                line += Loc.F("break.house_rule", next.Name, next.Description);
-            }
-
             if (s.SurgeAhead)
             {
                 line += Loc.F("break.surge_warning", s.Wave + 1);
-
-                if (GameSession.IsHouseRules)
-                {
-                    line += Loc.T("break.house_raised");
-                }
             }
 
             return line;

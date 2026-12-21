@@ -99,6 +99,9 @@ namespace PokerDefense.Game
 
             public float Time;
             public UnitDefinition Source;
+
+            // 타겟 뒤로 관통하는 거리 (하우스 룰 적용, 산탄은 0)
+            public float Length;
         }
 
         /**
@@ -207,7 +210,7 @@ namespace PokerDefense.Game
         // 트랙이 비어서 남은 시각표를 앞당긴 시간(초)
         float scheduleShift;
 
-        // rule - 하우스 룰 모드에서 이번 웨이브에 붙은 규칙 (클래식은 null)
+        // rule - 하우스 룰 모드에서 고른 카드의 합산 값 (클래식이거나 고른 카드가 없으면 null)
         public CombatContext(GridBoard board, WaveDefinition wave, CombatContext previousCombat = null, HouseRule rule = null)
         {
             if (board == null)
@@ -245,11 +248,30 @@ namespace PokerDefense.Game
 
         public WaveDefinition Wave { get; }
 
-        // 이번 웨이브에 붙은 하우스 룰 (없으면 null)
+        // 고른 하우스 룰 카드의 합산 값 (없으면 null)
         public HouseRule Rule { get; }
 
-        // 클리어했을 때 받는 조커 (웨이브 보상 + 하우스 룰의 Act 마무리 보상)
-        public int JokerReward => Wave.JokerReward + (Rule != null && HouseRule.EndsAt(Wave.WaveNumber) ? Rule.ActClearJokers : 0);
+        // 클리어했을 때 받는 조커 (웨이브 보상 + 하우스 룰의 보스 웨이브 보상)
+        public int JokerReward => Wave.JokerReward + (Rule != null && HasBoss() ? Rule.BossJokers : 0);
+
+        bool HasBoss()
+        {
+            foreach (WaveDefinition.SpawnEntry entry in Wave.Entries)
+            {
+                if (entry.enemy != null && entry.enemy.Type == EnemyType.Boss)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // 하우스 룰을 적용한 유닛의 사거리·초당 공격 횟수·폭발 반경·관통 길이 (룰이 없으면 유닛 값 그대로)
+        float RangeOf(UnitInstance unit) => HouseRule.RangeOf(unit, Rule);
+        float RateOf(UnitInstance unit) => HouseRule.RateOf(unit, Rule);
+        float SplashRadiusOf(UnitInstance unit) => unit.Definition.SplashRadius * (Rule == null ? 1f : Rule.AreaScale);
+        float PierceLengthOf(UnitInstance unit) => unit.Definition.PierceLength * (Rule == null ? 1f : Rule.AreaScale);
 
         public CombatOutcome Outcome { get; private set; } = CombatOutcome.InProgress;
 
@@ -440,11 +462,11 @@ namespace PokerDefense.Game
 
                 int pack = entry.PackSize;
 
-                // 하우스 룰이 보스가 아닌 적의 수·체력을 바꾸면 늘어난 수가 같은 시간 안에 나오도록 간격을 줄임
+                // 하우스 룰이 보스가 아닌 적의 수를 바꾸면 늘어난 수가 같은 시간 안에 나오도록 간격을 줄임
                 bool scaled = Rule != null && entry.enemy.Type != EnemyType.Boss;
                 int count = HouseRule.CountOf(entry, Rule);
                 float interval = scaled ? entry.interval / Rule.EnemyCount : entry.interval;
-                float hp = scaled ? entry.HpMultiplier * Rule.EnemyHp : entry.HpMultiplier;
+                float hp = Rule == null ? entry.HpMultiplier : entry.HpMultiplier * Rule.EnemyHpOf(entry.enemy.Type);
 
                 for (int n = 0; n < count; n++)
                 {
@@ -516,7 +538,7 @@ namespace PokerDefense.Game
             {
                 salvo.Cursor %= salvo.Targets.Count;
                 var next = salvo.Targets[salvo.Cursor];
-                if (next.IsAlive && Vector2.Distance(origin, next.Position) <= unit.Range)
+                if (next.IsAlive && Vector2.Distance(origin, next.Position) <= RangeOf(unit))
                 {
                     salvo.Cursor++;
                     return next;
@@ -582,7 +604,7 @@ namespace PokerDefense.Game
                     ShotCount = previous.ShotCount + 1,
                 };
 
-                float interval = 1f / unit.AttacksPerSecond;
+                float interval = 1f / RateOf(unit);
                 if (salvo != null)
                 {
                     // 한 세트의 남은 시간은 마지막 발 뒤에 둔다.
@@ -650,12 +672,13 @@ namespace PokerDefense.Game
         EnemyInstance FindTarget(Vector2 slotPosition, UnitInstance unit, List<EnemyInstance> excluded = null)
         {
             EnemyInstance best = null;
+            float range = RangeOf(unit);
 
             for (int i = 0; i < enemies.Count; i++)
             {
                 EnemyInstance enemy = enemies[i];
 
-                if (enemy.IsAlive == false || Vector2.Distance(slotPosition, enemy.Position) > unit.Range || (excluded != null && excluded.Contains(enemy)))
+                if (enemy.IsAlive == false || Vector2.Distance(slotPosition, enemy.Position) > range || (excluded != null && excluded.Contains(enemy)))
                 {
                     continue;
                 }
@@ -698,7 +721,7 @@ namespace PokerDefense.Game
                     splashes.Add(new SplashEvent
                     {
                         Position = target.Position,
-                        Radius = unit.Definition.SplashRadius,
+                        Radius = SplashRadiusOf(unit),
                         Time = ElapsedTime,
                         Source = unit.Definition,
                         Origin = slotPosition,
@@ -717,6 +740,7 @@ namespace PokerDefense.Game
                         Direction = aim,
                         Time = ElapsedTime,
                         Source = unit.Definition,
+                        Length = PierceLengthOf(unit),
                     });
                     break;
 
@@ -727,7 +751,7 @@ namespace PokerDefense.Game
                     break;
             }
 
-            float power = Rule == null ? unit.AttackPower : unit.AttackPower * Rule.PowerOf(unit.Definition);
+            float power = HouseRule.PowerOf(unit, Rule);
             float dealt = 0f;
 
             for (int i = 0; i < shotTargets.Count; i++)
@@ -819,7 +843,8 @@ namespace PokerDefense.Game
             Vector2 forward = (target.Position - origin).normalized;
             if (forward.sqrMagnitude < 0.0001f) forward = Vector2.up;
             float radius = definition.PelletHitRadius;
-            int pelletCount = definition.PelletCount + (Rule == null ? 0 : Rule.PelletBonus);
+            float range = RangeOf(unit);
+            int pelletCount = definition.PelletCount + (Rule == null ? 0 : Rule.SpreadBonus);
             for (int p = 0; p < pelletCount; p++)
             {
                 float angle = pelletCount == 1 ? 0f
@@ -829,12 +854,12 @@ namespace PokerDefense.Game
                 Vector2 ray = new Vector2(forward.x * Mathf.Cos(radians) - forward.y * Mathf.Sin(radians),
                     forward.x * Mathf.Sin(radians) + forward.y * Mathf.Cos(radians));
                 EnemyInstance nearest = null;
-                float nearestDistance = unit.Range;
+                float nearestDistance = range;
                 foreach (EnemyInstance enemy in enemies)
                 {
                     if (!enemy.IsAlive) continue;
                     Vector2 delta = enemy.Position - origin;
-                    if (delta.magnitude > unit.Range || Vector2.Angle(forward, delta) > definition.ConeAngle * 0.5f + 0.001f)
+                    if (delta.magnitude > range || Vector2.Angle(forward, delta) > definition.ConeAngle * 0.5f + 0.001f)
                         continue;
                     float along = Vector2.Dot(delta, ray);
                     float perpendicularSquared = Mathf.Max(0f, delta.sqrMagnitude - along * along);
@@ -862,12 +887,13 @@ namespace PokerDefense.Game
             shotTargets.Clear();
 
             float spread = unit.Definition.MultiSpread;
+            float range = RangeOf(unit);
 
             for (int i = 0; i < enemies.Count; i++)
             {
                 EnemyInstance enemy = enemies[i];
 
-                if (enemy.IsAlive == false || Vector2.Distance(slotPosition, enemy.Position) > unit.Range)
+                if (enemy.IsAlive == false || Vector2.Distance(slotPosition, enemy.Position) > range)
                 {
                     continue;
                 }
@@ -882,7 +908,7 @@ namespace PokerDefense.Game
 
             shotTargets.Sort(ByProgressDescending);
 
-            int limit = Mathf.Max(1, unit.Definition.MultiTargets + (Rule == null ? 0 : Rule.MultiTargetsBonus));
+            int limit = Mathf.Max(1, unit.Definition.MultiTargets + (Rule == null ? 0 : Rule.SpreadBonus));
 
             if (shotTargets.Count > limit)
             {
@@ -895,7 +921,7 @@ namespace PokerDefense.Game
         {
             shotTargets.Clear();
 
-            float radius = unit.Definition.SplashRadius;
+            float radius = SplashRadiusOf(unit);
 
             for (int i = 0; i < enemies.Count; i++)
             {
@@ -914,13 +940,13 @@ namespace PokerDefense.Game
             if (unit.Definition.StraightPierce)
             {
                 Vector2 muzzle = PierceGeometry.Muzzle(unit.Definition, origin, direction);
-                Vector2 end = PierceGeometry.End(muzzle, target.Position, unit.Definition.PierceLength);
+                Vector2 end = PierceGeometry.End(muzzle, target.Position, PierceLengthOf(unit));
                 foreach (var enemy in enemies)
                     if (enemy.IsAlive && PierceGeometry.Contains(muzzle, end, enemy.Position)) shotTargets.Add(enemy);
                 return;
             }
 
-            float length = unit.Definition.PierceLength;
+            float length = PierceLengthOf(unit);
 
             for (int i = 0; i < enemies.Count; i++)
             {

@@ -1258,21 +1258,22 @@ namespace PokerDefense.UI
         }
 
         // 관통 1발의 Beam을 그림 (유닛에 궤적 스프라이트가 없으면 그리지 않음)
-        public void SpawnBeam(UnitDefinition source, Vector2 origin, AimDirection direction, Vector2 target)
+        // length - 타겟 뒤로 뻗는 거리 (하우스 룰이 늘릴 수 있어 전투 기록의 값을 씀)
+        public void SpawnBeam(UnitDefinition source, Vector2 origin, AimDirection direction, Vector2 target, float length)
         {
             if (source != null && source.StraightPierce)
             {
                 var muzzle = PierceGeometry.Muzzle(source, origin, direction);
                 if (source.Id == CheckRaiseId)
                 {
-                    SpawnRaise(direction, muzzle, PierceGeometry.End(muzzle, target, source.PierceLength));
+                    SpawnRaise(direction, muzzle, PierceGeometry.End(muzzle, target, length));
                     SpawnSniperImpact(muzzle, 0.75f, OrderFor(direction, 1));
                     return;
                 }
                 var tracer = tracers[tracerCursor];
                 tracerCursor = (tracerCursor + 1) % tracers.Length;
                 tracer.From = muzzle;
-                tracer.To = PierceGeometry.End(muzzle, target, source.PierceLength);
+                tracer.To = PierceGeometry.End(muzzle, target, length);
                 tracer.Style = SniperTracer;
                 tracer.BornAt = Time.time;
                 tracer.Renderer.sortingOrder = OrderFor(direction, 0);
@@ -1299,7 +1300,7 @@ namespace PokerDefense.UI
 
             beam.From = from;
             beam.Target = target;
-            beam.End = target + delta.normalized * Mathf.Max(MinBeamOvershoot, source.PierceLength);
+            beam.End = target + delta.normalized * Mathf.Max(MinBeamOvershoot, length);
             beam.BornAt = Time.time;
             beam.Core.sprite = core;
             beam.RailGunner = source.Id == "straight_flush";

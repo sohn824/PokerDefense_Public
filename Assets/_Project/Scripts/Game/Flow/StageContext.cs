@@ -50,7 +50,7 @@ namespace PokerDefense.Game
 
         // 시간 초과면 라이프를 깎고, 클리어면 조커 보상을 줌 (어느 쪽이든 다음 웨이브로 넘어감)
         // 깎는 라이프 - lifeDamage(CombatContext.LifeDamage)만큼 (상한 없음), 보스가 하나라도 남으면 남은 라이프 전부 (패배)
-        // bonusJokers - 클리어했을 때 웨이브 보상에 더 얹는 조커 (하우스 룰의 Act 마무리 보상)
+        // bonusJokers - 클리어했을 때 웨이브 보상에 더 얹는 조커 (하우스 룰의 보스 웨이브 보상)
         public void ApplyResult(CombatOutcome outcome, int lifeDamage, int unresolvedBosses, int bonusJokers = 0)
         {
             if (outcome == CombatOutcome.InProgress || IsGameOver || IsAllWavesCleared)
@@ -72,6 +72,12 @@ namespace PokerDefense.Game
                 Jokers += CurrentWave.JokerReward + bonusJokers;
             }
             WaveIndex++;
+        }
+
+        // 하우스 룰 카드를 고르는 즉시 받는 조커를 더함
+        public void AddJokers(int count)
+        {
+            Jokers += count;
         }
 
         public bool TryUseJoker()
