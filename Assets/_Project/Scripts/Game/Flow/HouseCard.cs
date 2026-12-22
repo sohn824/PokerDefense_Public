@@ -80,26 +80,26 @@ namespace PokerDefense.Game
 
         public static readonly IReadOnlyList<HouseCard> All = new[]
         {
-            new HouseCard("pair_table", HouseStat.PairPower, 0.25f, 0.4f, 0.7f),
-            new HouseCard("set_table", HouseStat.SetPower, 0.15f, 0.25f, 0.45f),
-            new HouseCard("straight_table", HouseStat.StraightRate, 0.15f, 0.25f, 0.45f),
-            new HouseCard("flush_table", HouseStat.FlushRange, 0.3f, 0.5f, 0.9f),
+            new HouseCard("pair_table", HouseStat.PairPower, 0.12f, 0.2f, 0.35f),
+            new HouseCard("set_table", HouseStat.SetPower, 0.1f, 0.16f, 0.28f),
+            new HouseCard("straight_table", HouseStat.StraightRate, 0.1f, 0.16f, 0.28f),
+            new HouseCard("flush_table", HouseStat.FlushRange, 0.15f, 0.25f, 0.4f),
             new HouseCard("spread_season", HouseStat.Spread, 1f, 2f, 3f),
-            new HouseCard("single_focus", HouseStat.SinglePower, 0.2f, 0.35f, 0.6f),
-            new HouseCard("big_pot", HouseStat.Area, 0.15f, 0.25f, 0.4f),
-            new HouseCard("house_edge", HouseStat.AllPower, 0.08f, 0.14f, 0.25f),
-            new HouseCard("joker_tip", HouseStat.InstantJokers, 1f, 2f, 4f),
-            new HouseCard("pair_all_in", HouseStat.PairPower, 0.5f, 0.8f, 1.4f)
-                .WithPenalty(HouseStat.StraightFlushPower, -0.2f, -0.3f, -0.4f),
-            new HouseCard("splash_the_pot", HouseStat.Spread, 2f, 4f, 6f)
-                .WithPenalty(HouseStat.SinglePower, -0.15f, -0.2f, -0.3f),
-            new HouseCard("glass_cannon", HouseStat.AllPower, 0.16f, 0.28f, 0.5f)
-                .WithPenalty(HouseStat.AllRange, -0.2f, -0.3f, -0.4f),
+            new HouseCard("single_focus", HouseStat.SinglePower, 0.12f, 0.2f, 0.35f),
+            new HouseCard("big_pot", HouseStat.Area, 0.06f, 0.1f, 0.16f),
+            new HouseCard("house_edge", HouseStat.AllPower, 0.03f, 0.05f, 0.09f),
+            new HouseCard("joker_tip", HouseStat.InstantJokers, 1f, 2f, 3f),
+            new HouseCard("pair_all_in", HouseStat.PairPower, 0.24f, 0.38f, 0.65f)
+                .WithPenalty(HouseStat.StraightFlushPower, -0.08f, -0.12f, -0.2f),
+            new HouseCard("splash_the_pot", HouseStat.Spread, 2f, 3f, 4f)
+                .WithPenalty(HouseStat.SinglePower, -0.1f, -0.15f, -0.2f),
+            new HouseCard("glass_cannon", HouseStat.AllPower, 0.07f, 0.11f, 0.18f)
+                .WithPenalty(HouseStat.AllRange, -0.1f, -0.15f, -0.2f),
             new HouseCard("swarm_night", HouseStat.EnemyHp, -0.35f, -0.45f, -0.55f)
-                .WithPenalty(HouseStat.EnemyCount, 0.4f, 0.6f, 0.8f),
+                .WithPenalty(HouseStat.EnemyCount, 0.45f, 0.65f, 0.85f),
             new HouseCard("blood_bet", HouseStat.BossJokers, 1f, 2f, 3f)
                 .WithPenalty(HouseStat.LifeDamage, 0.5f, 0.75f, 1f),
-            new HouseCard("no_change", HouseStat.InstantJokers, 3f, 5f, 8f)
+            new HouseCard("no_change", HouseStat.InstantJokers, 2f, 3f, 5f)
                 .WithPenalty(HouseStat.Exchange, -1f, -1f, -2f),
         };
 
@@ -148,18 +148,26 @@ namespace PokerDefense.Game
         // waveNumber 웨이브를 앞두고 고를 때 등급이 나올 확률 (희귀·전설·신화 순서, 합 1)
         static float[] OddsFor(int waveNumber)
         {
-            return waveNumber <= 21 ? new[] { 0.75f, 0.22f, 0.03f }
-                : waveNumber <= 46 ? new[] { 0.5f, 0.38f, 0.12f }
-                : new[] { 0f, 0.65f, 0.35f };
+            return waveNumber <= 20 ? new[] { 0.8f, 0.18f, 0.02f }
+                : waveNumber <= 50 ? new[] { 0.65f, 0.28f, 0.07f }
+                : new[] { 0.45f, 0.4f, 0.15f };
+        }
+
+        static bool IsMaxed(HouseCard card, HouseRule rule)
+        {
+            return rule != null && (rule.IsMaxed(card.Stat, card.ValueOf(HouseGrade.Rare))
+                || (card.PenaltyStat.HasValue && rule.IsMaxed(card.PenaltyStat.Value, card.PenaltyOf(HouseGrade.Rare))));
         }
 
         // 후보 3장 - 판 시드와 지금까지 고른 횟수가 같으면 늘 같음 (이어하기로 다시 뽑을 수 없게)
         // 등급은 장마다 따로 뽑고, 같은 카드는 한 번만, 페널티 카드는 한 장까지만 나옴
-        public static HousePick[] Offer(int seed, int pickCount, int waveNumber)
+        // rule에서 효과나 페널티가 이미 한도에 닿은 카드는 나오지 않음 (골라도 달라지지 않거나 페널티 없이 이득만 받으므로)
+        public static HousePick[] Offer(int seed, int pickCount, int waveNumber, HouseRule rule = null)
         {
             var random = new Random(unchecked(seed * 486187739 + pickCount * 16777619));
             float[] odds = OddsFor(waveNumber);
             var pool = new List<HouseCard>(All);
+            pool.RemoveAll(card => IsMaxed(card, rule));
             var offer = new HousePick[OfferSize];
 
             for (int i = 0; i < offer.Length; i++)

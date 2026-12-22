@@ -62,6 +62,8 @@ namespace PokerDefense.Tests
 
         static HousePick Rare(string id) => new HousePick(id, HouseGrade.Rare);
         static HousePick Mythic(string id) => new HousePick(id, HouseGrade.Mythic);
+        static float Value(HousePick pick) => HouseCard.Of(pick.id).ValueOf(pick.grade);
+        static float Penalty(HousePick pick) => HouseCard.Of(pick.id).PenaltyOf(pick.grade);
         static HouseRule RuleOf(params HousePick[] picks) => new HouseRule(picks, null);
 
         // 족보와 조합식을 정한 표
@@ -91,23 +93,43 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 카드는_6웨이브부터_5웨이브마다_51웨이브부터_10웨이브마다_모두_14번_고른다()
+        public void 카드는_첫_웨이브_뒤로_웨이브마다_한_장씩_모두_99번_고른다()
         {
-            Assert.AreEqual(0, HouseRun.PicksDue(5));
-            Assert.AreEqual(1, HouseRun.PicksDue(6));
-            Assert.AreEqual(1, HouseRun.PicksDue(10));
-            Assert.AreEqual(2, HouseRun.PicksDue(11));
-            Assert.AreEqual(9, HouseRun.PicksDue(50));
-            Assert.AreEqual(10, HouseRun.PicksDue(60));
-            Assert.AreEqual(14, HouseRun.PicksDue(100));
+            Assert.AreEqual(0, HouseRun.PicksDue(1));
+            Assert.AreEqual(1, HouseRun.PicksDue(2));
+            Assert.AreEqual(50, HouseRun.PicksDue(51));
+            Assert.AreEqual(99, HouseRun.PicksDue(100));
 
             var run = new HouseRun(7, null);
             Assert.IsNull(run.Rule);
-            Assert.IsFalse(run.NeedsPick(5));
-            Assert.IsTrue(run.NeedsPick(6));
+            Assert.IsFalse(run.NeedsPick(1));
+            Assert.IsTrue(run.NeedsPick(2));
             run.Pick(0);
-            Assert.IsFalse(run.NeedsPick(10));
+            Assert.IsFalse(run.NeedsPick(2));
+            Assert.IsTrue(run.NeedsPick(3));
             Assert.IsNotNull(run.Rule);
+        }
+
+        [Test]
+        public void 효과나_페널티가_한도에_닿은_카드는_후보에서_빠지고_끝까지_3장이_나온다()
+        {
+            // 노 체인지를 한도까지 고르면 페널티 없이 조커만 주는 카드가 되므로 더 나오지 않아야 함
+            var maxed = RuleOf(Enumerable.Repeat(Mythic("no_change"), 5).Concat(Enumerable.Repeat(Mythic("spread_season"), 5)).ToArray());
+            for (int seed = 1; seed <= 500; seed++)
+            {
+                HousePick[] offer = HouseCard.Offer(seed, 10, 26, maxed);
+                Assert.IsFalse(offer.Any(p => p.id == "no_change" || p.id == "spread_season" || p.id == "splash_the_pot"));
+            }
+
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                var run = new HouseRun(seed, null);
+                for (int wave = 2; wave <= 100; wave++)
+                {
+                    Assert.AreEqual(3, run.Offer().Select(p => p.id).Distinct().Count());
+                    run.Pick(seed % 3);
+                }
+            }
         }
 
         [Test]
@@ -145,7 +167,7 @@ namespace PokerDefense.Tests
         public void 등급은_장마다_따로_뽑고_정해진_확률에_가깝게_나온다()
         {
             // 웨이브 구간마다 희귀·전설·신화 확률
-            foreach ((int wave, float rare, float legendary, float mythic) in new[] { (6, 0.75f, 0.22f, 0.03f), (26, 0.5f, 0.38f, 0.12f), (51, 0f, 0.65f, 0.35f) })
+            foreach ((int wave, float rare, float legendary, float mythic) in new[] { (2, 0.8f, 0.18f, 0.02f), (21, 0.65f, 0.28f, 0.07f), (51, 0.45f, 0.4f, 0.15f) })
             {
                 var count = new Dictionary<HouseGrade, int> { { HouseGrade.Rare, 0 }, { HouseGrade.Legendary, 0 }, { HouseGrade.Mythic, 0 } };
                 int mixed = 0;
@@ -177,32 +199,34 @@ namespace PokerDefense.Tests
 
             var rule = new HouseRule(new[] { Rare("pair_table"), Mythic("pair_table"), Rare("house_edge") }, table);
 
-            Assert.AreEqual(0.95f, rule.Sum(HouseStat.PairPower), 0.0001f);
-            Assert.AreEqual(2.03f, rule.PowerOf(pair), 0.0001f);
+            float pairSum = Value(Rare("pair_table")) + Value(Mythic("pair_table"));
+            float power = 1f + pairSum + Value(Rare("house_edge"));
+            Assert.AreEqual(pairSum, rule.Sum(HouseStat.PairPower), 0.0001f);
+            Assert.AreEqual(power, rule.PowerOf(pair), 0.0001f);
 
-            // 첫 발이 실제로 2.03배 피해를 넣음
+            // 첫 발이 실제로 합산 배율만큼 피해를 넣음
             var combat = new CombatContext(BoardWith(new UnitInstance(pair)),
                 WaveOf(11, 0, 100f, (assets.Enemy(1000f, 0f), 1)), null, rule);
             combat.Tick(0.1f);
-            Assert.AreEqual(20.3f, combat.TotalDamage, 0.001f);
+            Assert.AreEqual(10f * power, combat.TotalDamage, 0.001f);
         }
 
         [Test]
         public void 합산_값은_하한과_상한을_넘지_않는다()
         {
-            HouseRule low = RuleOf(Enumerable.Repeat(Mythic("splash_the_pot"), 5).ToArray());
+            HouseRule low = RuleOf(Enumerable.Repeat(Mythic("splash_the_pot"), 9).ToArray());
             Assert.AreEqual(0.3f, low.PowerOf(assets.Unit(10f)), 0.0001f);
-            Assert.AreEqual(8, low.SpreadBonus);
+            Assert.AreEqual(4, low.SpreadBonus);
 
             HouseRule swarm = RuleOf(Enumerable.Repeat(Mythic("swarm_night"), 3).ToArray());
             Assert.AreEqual(2.5f, swarm.EnemyCount, 0.0001f);
-            Assert.AreEqual(0.3f * 1.18f, swarm.EnemyHpOf(EnemyType.Normal), 0.0001f);
+            Assert.AreEqual(0.3f * (1f + HouseRule.EnemyHpBonusFor(3)), swarm.EnemyHpOf(EnemyType.Normal), 0.0001f);
 
-            Assert.AreEqual(1f, RuleOf(Enumerable.Repeat(Mythic("glass_cannon"), 9).ToArray()).RangeOf(assets.Unit(10f, range: 2f)), 0.0001f);
+            Assert.AreEqual(1f, RuleOf(Enumerable.Repeat(Mythic("glass_cannon"), 9).ToArray()).RangeOf(assets.Unit(10f, range: 1.5f)), 0.0001f);
             Assert.AreEqual(2, RuleOf(Enumerable.Repeat(Mythic("no_change"), 3).ToArray()).ExchangeLimit);
 
             // 선택 창에 적는 고른 뒤 합계도 같은 상한을 씀
-            Assert.AreEqual(8f, HouseRule.SumAfter(low, HouseStat.Spread, 6f), 0.0001f);
+            Assert.AreEqual(4f, HouseRule.SumAfter(low, HouseStat.Spread, 6f), 0.0001f);
         }
 
         [Test]
@@ -218,16 +242,17 @@ namespace PokerDefense.Tests
 
             var rule = new HouseRule(new[] { Rare("pair_table"), Rare("set_table"), Rare("straight_table") }, table);
 
-            Assert.AreEqual(1.25f, rule.PowerOf(kicker), 0.0001f);
+            float pairPower = 1f + Value(Rare("pair_table"));
+            Assert.AreEqual(pairPower, rule.PowerOf(kicker), 0.0001f);
             Assert.AreEqual(1f, rule.RateOf(kicker), 0.0001f);
-            Assert.AreEqual(1.25f, rule.PowerOf(allIn), 0.0001f, "페어 재료 효과");
-            Assert.AreEqual(1.15f, rule.RateOf(allIn), 0.0001f, "스트레이트 재료 효과");
-            Assert.AreEqual(1.15f, rule.PowerOf(triple), 0.0001f, "트리플은 페어가 아니라 세트 계열");
+            Assert.AreEqual(pairPower, rule.PowerOf(allIn), 0.0001f, "페어 재료 효과");
+            Assert.AreEqual(1f + Value(Rare("straight_table")), rule.RateOf(allIn), 0.0001f, "스트레이트 재료 효과");
+            Assert.AreEqual(1f + Value(Rare("set_table")), rule.PowerOf(triple), 0.0001f, "트리플은 페어가 아니라 세트 계열");
             Assert.AreEqual(1f, rule.PowerOf(high), 0.0001f);
             Assert.AreEqual(1f, rule.PowerOf(plain), 0.0001f);
 
             // 페어 올인은 페어의 이득과 스트레이트의 페널티를 함께 받음
-            Assert.AreEqual(1.3f, new HouseRule(new[] { Rare("pair_all_in") }, table).PowerOf(allIn), 0.0001f);
+            Assert.AreEqual(1f + Value(Rare("pair_all_in")) + Penalty(Rare("pair_all_in")), new HouseRule(new[] { Rare("pair_all_in") }, table).PowerOf(allIn), 0.0001f);
         }
 
         [Test]
@@ -246,16 +271,17 @@ namespace PokerDefense.Tests
         [Test]
         public void 산탄_시즌은_다중_공격_수와_산탄_수를_늘리고_한_적에게_맞는_최대_탄_수는_그대로다()
         {
-            HouseRule rule = RuleOf(new HousePick("spread_season", HouseGrade.Legendary));
+            var pick = new HousePick("spread_season", HouseGrade.Legendary);
+            HouseRule rule = RuleOf(pick);
             UnitDefinition multi = assets.Unit(10f, range: 100f, pattern: AttackPattern.Multi, multiTargets: 2);
             var spread = new CombatContext(BoardWith(new UnitInstance(multi)), WaveOf(21, 0, 100f, (assets.Enemy(1000f, 0f), 5)), null, rule);
             spread.Tick(0.1f);
-            Assert.AreEqual(4, spread.RecentHits.Count);
+            Assert.AreEqual(2 + (int)Value(pick), spread.RecentHits.Count);
 
             UnitDefinition shotgun = assets.Unit(10f, range: 100f, pattern: AttackPattern.Shotgun);
             var pellets = new CombatContext(BoardWith(new UnitInstance(shotgun)), WaveOf(21, 0, 100f, (assets.Enemy(1000f, 0f), 1)), null, rule);
             pellets.Tick(0.1f);
-            Assert.AreEqual(shotgun.PelletCount + 2, pellets.RecentPellets.Count);
+            Assert.AreEqual(shotgun.PelletCount + (int)Value(pick), pellets.RecentPellets.Count);
             Assert.LessOrEqual(pellets.TotalDamage, 10f * shotgun.MaxPelletsPerTarget + 0.0001f);
         }
 
@@ -269,13 +295,13 @@ namespace PokerDefense.Tests
             var fast = new CombatContext(BoardWith(new UnitInstance(straight)), wave, null, new HouseRule(new[] { Mythic("straight_table") }, table));
             TestAssets.Run(classic, 10f);
             TestAssets.Run(fast, 10f);
-            Assert.AreEqual(1.45f, fast.TotalDamage / classic.TotalDamage, 0.08f);
+            Assert.AreEqual(1f + Value(Mythic("straight_table")), fast.TotalDamage / classic.TotalDamage, 0.08f);
 
             // 적까지 거리보다 조금 짧은 사거리의 유닛은 플러시 테이블을 받아야 닿음
             var probe = new CombatContext(new GridBoard(), wave);
             probe.Tick(0.1f);
             float distance = UnityEngine.Vector2.Distance(GridBoard.SlotToLocalPosition(7), probe.Enemies[0].Position);
-            UnitDefinition flush = assets.Unit(1f, range: distance - 0.2f, id: "flush");
+            UnitDefinition flush = assets.Unit(1f, range: distance - 0.05f, id: "flush");
             HandUnitTable flushTable = TableOf(new[] { (HandCategory.Flush, flush) });
             var near = new CombatContext(BoardWith(new UnitInstance(flush)), wave);
             var far = new CombatContext(BoardWith(new UnitInstance(flush)), wave, null, new HouseRule(new[] { Rare("flush_table") }, flushTable));
@@ -287,7 +313,7 @@ namespace PokerDefense.Tests
             UnitDefinition splash = assets.Unit(1f, range: 100f, pattern: AttackPattern.Splash, splashRadius: 1f);
             var blast = new CombatContext(BoardWith(new UnitInstance(splash)), wave, null, RuleOf(Mythic("big_pot")));
             blast.Tick(0.1f);
-            Assert.AreEqual(1.4f, blast.RecentSplashes[0].Radius, 0.0001f);
+            Assert.AreEqual(1f + Value(Mythic("big_pot")), blast.RecentSplashes[0].Radius, 0.0001f);
         }
 
         [Test]
@@ -298,10 +324,13 @@ namespace PokerDefense.Tests
             var combat = new CombatContext(new GridBoard(), wave, null, RuleOf(Rare("swarm_night"), Rare("joker_tip")));
             var pending = combat.PendingEnemies().ToList();
 
-            Assert.AreEqual(14, pending.Count(p => p.enemy.Type != EnemyType.Boss));
-            Assert.AreEqual(15, combat.TotalEnemies, "남은 적 표시의 전체 수도 늘어난 수로 센다");
-            Assert.IsTrue(pending.Where(p => p.enemy.Type != EnemyType.Boss).All(p => System.Math.Abs(p.hp - 65f * 1.12f) < 0.01f));
-            Assert.AreEqual(1120f, pending.Single(p => p.enemy.Type == EnemyType.Boss).hp, 0.01f);
+            HousePick swarm = Rare("swarm_night");
+            int count = UnityEngine.Mathf.RoundToInt(10 * (1f + Penalty(swarm)));
+            float scale = 1f + HouseRule.EnemyHpBonusFor(2);
+            Assert.AreEqual(count, pending.Count(p => p.enemy.Type != EnemyType.Boss));
+            Assert.AreEqual(count + 1, combat.TotalEnemies, "남은 적 표시의 전체 수도 늘어난 수로 센다");
+            Assert.IsTrue(pending.Where(p => p.enemy.Type != EnemyType.Boss).All(p => System.Math.Abs(p.hp - 100f * (1f + Value(swarm)) * scale) < 0.01f));
+            Assert.AreEqual(1000f * scale, pending.Single(p => p.enemy.Type == EnemyType.Boss).hp, 0.01f);
         }
 
         [Test]

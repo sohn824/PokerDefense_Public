@@ -23,12 +23,22 @@ namespace PokerDefense.Game
         const float MinRange = 1f;
         const int MinExchange = 2;
 
-        // 전투 성능에 영향을 주는 값의 상한 (적 수는 더하는 배율, 1.5면 2.5배)
+        // 웨이브마다 카드를 골라 값이 계속 쌓이므로 밸런스나 성능이 망가지지 않게 두는 한도
+        // 배율은 1을 뺀 값으로 적음 (적 수 1.5면 2.5배)
+        // 공격력은 적 체력도 함께 올라 상쇄되므로 상한을 두지 않음 (하한은 MinMultiplier)
         const float MaxEnemyCount = 1.5f;
-        const float MaxSpread = 8f;
+        const float MaxSpread = 4f;
+        const float MaxRate = 2.5f;
+        const float MaxArea = 1f;
+        const float MaxFlushRange = 2f;
+        const float MinAllRange = -1f;
+        const float MaxLifeDamage = 2f;
+        const float MaxBossJokers = 3f;
 
         // 카드를 고를 때마다 늘어나는 적 체력 (보스 포함, 쌓인 효과를 상쇄하는 난이도 보정)
-        public const float EnemyHpPerPick = 0.06f;
+        // 카드가 적은 초반 보스는 조금만, 효과가 많이 쌓인 후반은 크게 오르도록 고른 횟수의 제곱을 더함
+        const float EnemyHpPerPick = 0.03f;
+        const float EnemyHpGrowth = 0.0014f;
 
         [Flags]
         enum Family
@@ -59,7 +69,7 @@ namespace PokerDefense.Game
                 }
             }
 
-            EnemyHpBonus = picks.Count * EnemyHpPerPick;
+            EnemyHpBonus = EnemyHpBonusFor(picks.Count);
 
             if (table != null)
             {
@@ -76,13 +86,15 @@ namespace PokerDefense.Game
             return Limit(stat, (rule == null ? 0f : rule.sums[(int)stat]) + amount);
         }
 
+        // amount를 더 쌓아도 합산 값이 달라지지 않는지 (한도에 닿음)
+        public bool IsMaxed(HouseStat stat, float amount) => Limit(stat, sums[(int)stat] + amount) == Sum(stat);
+
         static float Limit(HouseStat stat, float value)
         {
             switch (stat)
             {
                 case HouseStat.PairPower:
                 case HouseStat.SetPower:
-                case HouseStat.StraightRate:
                 case HouseStat.SinglePower:
                 case HouseStat.AllPower:
                 case HouseStat.StraightFlushPower:
@@ -92,6 +104,18 @@ namespace PokerDefense.Game
                     return Mathf.Min(MaxSpread, value);
                 case HouseStat.EnemyCount:
                     return Mathf.Min(MaxEnemyCount, value);
+                case HouseStat.StraightRate:
+                    return Mathf.Min(MaxRate, value);
+                case HouseStat.Area:
+                    return Mathf.Min(MaxArea, value);
+                case HouseStat.FlushRange:
+                    return Mathf.Min(MaxFlushRange, value);
+                case HouseStat.AllRange:
+                    return Mathf.Max(MinAllRange, value);
+                case HouseStat.LifeDamage:
+                    return Mathf.Min(MaxLifeDamage, value);
+                case HouseStat.BossJokers:
+                    return Mathf.Min(MaxBossJokers, value);
                 case HouseStat.Exchange:
                     return Mathf.Max(MinExchange - RoundContext.HandSize, value);
                 default:
@@ -101,6 +125,9 @@ namespace PokerDefense.Game
 
         // 카드를 고른 횟수만큼 늘어난 적 체력 (보스 포함, 0.06 = +6%)
         public float EnemyHpBonus { get; }
+
+        // 카드를 pickCount장 골랐을 때의 적 체력 증가
+        public static float EnemyHpBonusFor(int pickCount) => pickCount * (EnemyHpPerPick + pickCount * EnemyHpGrowth);
 
         // 다중 공격(Multi)의 동시 타격 수와 산탄(Shotgun)의 탄 수에 더하는 값 (한 적에게 맞는 최대 탄 수는 그대로)
         public int SpreadBonus => Mathf.RoundToInt(Sum(HouseStat.Spread));

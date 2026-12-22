@@ -20,6 +20,9 @@ namespace PokerDefense.EditorTools
      * 전략 - no_exchange : 교체하지 않음, 목록에 없는 문자열은 모두 greedy
      * greedy - 페어·같은 무늬를 남기고 나머지를 교체함
      * expected·rapid·balanced·combo_rush - 교체할 자리를 기대값으로 고름 (전략별 가치 기준은 BalanceSimPolicy)
+     * 하우스 룰 - 전략 뒤에 +best나 +random을 붙이면 하우스 룰 판으로 돌림 (예: greedy+best)
+     * best는 지금 보드에 가장 이로운 카드를, random은 아무 카드나 고름
+     * HouseStat 이름(예: greedy+PairPower)을 붙이면 그 효과의 카드가 나올 때마다 고르고, 없으면 best처럼 고름
      * 조커 - 모든 전략이 교체 뒤 스트레이트 이상이 될 때만 넣음 (2장 이상 들고 있으면 트리플 이상에도 넣음)
      * 배치·조합 - 모든 전략이 BalanceSimPolicy의 보드 점수로 놓을 자리·교체·조합·자리 이동을 고름
      * made 열 - 그 웨이브 동안 만든 조합 결과와 ★3이 된 유닛 (웨이브 끝 보드에 남지 않고 바로 재료로 쓰인 것도 셈)
@@ -56,6 +59,10 @@ namespace PokerDefense.EditorTools
         static IReadOnlyList<Card> cachedHand;
         static float startedRealtime;
         static BalanceSimPolicy policy;
+
+        // 하우스 룰 카드를 고르는 방식 (best나 random이나 HouseStat 이름, 클래식 판이면 빈 문자열)
+        static string cardPolicy;
+        static System.Random cardRandom;
 
         // 이번 라운드에 본 카드 (교체 기대값을 계산할 때 남은 카드에서 뺌)
         static readonly HashSet<Card> seenCards = new HashSet<Card>();
@@ -184,7 +191,24 @@ namespace PokerDefense.EditorTools
                 return false;
             }
 
-            strategy = SessionState.GetString(StrategyKey, "no_exchange");
+            string[] parts = SessionState.GetString(StrategyKey, "no_exchange").Split('+');
+            strategy = parts[0];
+            cardPolicy = parts.Length > 1 ? parts[1] : "";
+
+            // Play는 늘 클래식 판으로 시작하므로 모드가 다르면 맞는 모드로 씬을 다시 부름
+            if (GameSession.IsHouseRules != (cardPolicy.Length > 0))
+            {
+                if (cardPolicy.Length > 0)
+                {
+                    GameSession.LoadHouseRules();
+                }
+                else
+                {
+                    GameSession.Load(GameSession.GameScene);
+                }
+                return false;
+            }
+
             runId = SessionState.GetString(RunIdKey, "run");
             logPath = SessionState.GetString(LogPathKey, "");
 
@@ -196,6 +220,7 @@ namespace PokerDefense.EditorTools
 
             HandUnitTable table = AssetDatabase.LoadAssetAtPath<HandUnitTable>(UnitTablePath);
             policy = new BalanceSimPolicy(strategy, table, runId.GetHashCode());
+            cardRandom = new System.Random(runId.GetHashCode());
             organized = false;
             combos = 0;
             madeThisWave.Clear();
@@ -232,6 +257,17 @@ namespace PokerDefense.EditorTools
             if (flow.IsFinished)
             {
                 FinalizeRun();
+                return;
+            }
+
+            policy.Rule = stageCtrl.House?.Rule;
+
+            if (flow.IsWaitingForHousePick)
+            {
+                int left = stageCtrl.Stage.TotalWaves - stageCtrl.Stage.WaveIndex;
+                int wanted = System.Array.FindIndex(stageCtrl.House.Offer(), pick => HouseCard.Of(pick.id).Stat.ToString() == cardPolicy);
+                flow.PickHouseCard(cardPolicy == "random" ? cardRandom.Next(HouseCard.OfferSize)
+                    : wanted >= 0 ? wanted : policy.ChooseHouseCard(stageCtrl.House, BalanceSimPolicy.Snapshot(placement.Board), left / 10));
                 return;
             }
 
@@ -367,7 +403,7 @@ namespace PokerDefense.EditorTools
 
             List<int> exchange = strategy == "no_exchange" || cachedHand == null
                 ? new List<int>()
-                : DecideGreedyExchange(cachedHand);
+                : DecideGreedyExchange(cachedHand).Take(round.ExchangeableCount).ToList();
 
             if (exchange.Count > 0)
             {
@@ -390,7 +426,7 @@ namespace PokerDefense.EditorTools
 
             List<int> open = Enumerable.Range(0, RoundContext.HandSize).Where(i => round.IsLocked(i) == false).ToList();
             List<int> exchange = open.Count == 0 ? new List<int>()
-                : policy.ChooseExchange(round.Hand, open, Deck.BuildCards(seenCards.ToList()), placement.Board);
+                : policy.ChooseExchange(round.Hand, open, Deck.BuildCards(seenCards.ToList()), placement.Board, round.ExchangeableCount);
 
             if (exchange.Count > 0)
             {
@@ -564,7 +600,7 @@ namespace PokerDefense.EditorTools
             // 값 순서가 EnsureHeader의 열 이름 순서와 같아야 하므로 열을 바꾸면 FinalizeRun까지 세 곳을 함께 고침
             string row = string.Join(",", new[]
             {
-                runId, strategy, stage.WaveIndex.ToString(), outcome.ToString(),
+                runId, StrategyLabel, stage.WaveIndex.ToString(), outcome.ToString(),
                 combat.LatestCombatContext.ElapsedTime.ToString("F1", CultureInfo.InvariantCulture),
                 combat.LatestCombatContext.Wave.TimeLimit.ToString("F0", CultureInfo.InvariantCulture),
                 stage.Life.ToString(), stage.Jokers.ToString(),
@@ -583,6 +619,9 @@ namespace PokerDefense.EditorTools
 
             File.AppendAllText(logPath, row + "\n");
         }
+
+        // 로그용 전략 표기 (예: greedy, greedy+best)
+        static string StrategyLabel => cardPolicy.Length > 0 ? strategy + "+" + cardPolicy : strategy;
 
         // 로그용 유닛 표기 (예: one_pair*3, kicker)
         static string UnitLabel(UnitInstance unit)
@@ -603,6 +642,21 @@ namespace PokerDefense.EditorTools
                 + "combos,legendary,mythic,top_unit,top_share,boss_laps,roster,damage,made\n");
         }
 
+        // 하우스 룰 판에서 고른 카드 종류별 장수와 합산 값 (클래식 판이면 빈 값)
+        static string HouseSummary()
+        {
+            HouseRun house = stageCtrl.House;
+            if (house?.Rule == null)
+            {
+                return "house=";
+            }
+
+            IEnumerable<string> picks = house.Picks.GroupBy(p => p.id).Select(g => g.Key + ":" + g.Count());
+            IEnumerable<string> sums = System.Enum.GetValues(typeof(HouseStat)).Cast<HouseStat>()
+                .Select(stat => stat + ":" + house.Rule.Sum(stat).ToString("F2", CultureInfo.InvariantCulture));
+            return $"house={cardPolicy},picks={string.Join(";", picks)},sums={string.Join(";", sums)}";
+        }
+
         static void FinalizeRun()
         {
             StageContext stage = stageCtrl.Stage;
@@ -612,7 +666,7 @@ namespace PokerDefense.EditorTools
             // 보드 집계 칸은 비워 둠 (누적 조합 수만 채움)
             string summary = string.Join(",", new[]
             {
-                runId, strategy, "FINAL", reason, "", "",
+                runId, StrategyLabel, "FINAL", reason, "", "",
                 stage.Life.ToString(), stage.Jokers.ToString(),
                 "", "", "", "",
                 (Time.realtimeSinceStartup - startedRealtime).ToString("F1", CultureInfo.InvariantCulture),
@@ -623,7 +677,7 @@ namespace PokerDefense.EditorTools
 
             string best = stageCtrl.Stats.BestUnit != null ? stageCtrl.Stats.BestUnit.ToString() : "none";
             File.AppendAllText(logPath + ".summary.txt",
-                $"{runId},{strategy},{reason},wave={stage.WaveIndex}/{stage.TotalWaves},life={stage.Life},summons={stageCtrl.Stats.Summons},bestHand={stageCtrl.Stats.BestHand},bestUnit={best},combos={combos},firstLegendary={firstLegendaryWave},firstMythic={firstMythicWave},cleared={stage.IsCleared},made={string.Join(";", madeTotal.OrderBy(m => m.Key).Select(m => m.Key + ":" + m.Value))}\n");
+                $"{runId},{StrategyLabel},{reason},wave={stage.WaveIndex}/{stage.TotalWaves},life={stage.Life},summons={stageCtrl.Stats.Summons},bestHand={stageCtrl.Stats.BestHand},bestUnit={best},combos={combos},firstLegendary={firstLegendaryWave},firstMythic={firstMythicWave},cleared={stage.IsCleared},made={string.Join(";", madeTotal.OrderBy(m => m.Key).Select(m => m.Key + ":" + m.Value))},{HouseSummary()}\n");
 
             GameSession.SetSpeed(1f);
             SessionState.SetBool(ActiveKey, false);

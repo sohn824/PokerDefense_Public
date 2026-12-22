@@ -52,6 +52,14 @@ namespace PokerDefense.EditorTools
             Discard,
         }
 
+        // 카드를 고를 때 조커 한 장, 줄어드는 교체 한 장, 라이프 피해 +100%를 보드 점수 비율로 친 값 (대략값)
+        const float JokerValue = 0.02f;
+        const float ExchangeValue = 0.05f;
+        const float LifeDamageValue = 0.05f;
+
+        // 지금 적용 중인 하우스 룰 (클래식이거나 고른 카드가 없으면 null, BalanceSimRunner가 판단 전에 넣음)
+        public HouseRule Rule { get; set; }
+
         readonly string strategy;
         readonly HandUnitTable table;
         readonly Dictionary<HandCategory, UnitDefinition> unitByCategory = new Dictionary<HandCategory, UnitDefinition>();
@@ -104,7 +112,7 @@ namespace PokerDefense.EditorTools
                     continue;
                 }
 
-                float value = EffectiveDps(unit) * Coverage(i, unit.Range) * Weight(unit.Definition);
+                float value = EffectiveDps(unit) * Coverage(i, HouseRule.RangeOf(unit, Rule)) * Weight(unit.Definition);
 
                 // 종류마다 가장 센 한 기만 기억해 두었다가 끝에 덤을 더함
                 if (kinds != null && (kinds.TryGetValue(unit.Definition, out float kindBest) == false || value > kindBest))
@@ -269,7 +277,8 @@ namespace PokerDefense.EditorTools
 
         // 바꿀 자리 묶음을 고름 (바꾸지 않는 편이 가장 좋으면 빈 목록)
         // unseen - 아직 보지 않은 카드 (뽑을 후보)
-        public List<int> ChooseExchange(IReadOnlyList<Card> hand, IReadOnlyList<int> open, List<Card> unseen, GridBoard board)
+        // limit - 이번 손패에서 더 바꿀 수 있는 장수
+        public List<int> ChooseExchange(IReadOnlyList<Card> hand, IReadOnlyList<int> open, List<Card> unseen, GridBoard board, int limit)
         {
             // 족보마다 그 유닛을 가장 좋은 자리에 놓았을 때 오르는 점수
             UnitInstance[] slots = Snapshot(board);
@@ -297,7 +306,7 @@ namespace PokerDefense.EditorTools
                     }
                 }
 
-                if (picked.Count > pool.Length)
+                if (picked.Count > pool.Length || picked.Count > limit)
                 {
                     continue;
                 }
@@ -376,7 +385,8 @@ namespace PokerDefense.EditorTools
                     continue;
                 }
 
-                float result = EffectiveDps(new UnitInstance(recipe.result)) * BestCoverage(recipe.result.Range) * Weight(recipe.result);
+                var made = new UnitInstance(recipe.result);
+                float result = EffectiveDps(made) * BestCoverage(HouseRule.RangeOf(made, Rule)) * Weight(recipe.result);
 
                 // collector는 보드에 없는 결과 유닛으로 가는 재료 진행도 2배로 봄
                 if (strategy == "collector" && slots.Any(unit => unit != null && unit.Definition == recipe.result) == false)
@@ -436,21 +446,72 @@ namespace PokerDefense.EditorTools
             return best * second;
         }
 
-        static float EffectiveDps(UnitInstance unit)
+        float EffectiveDps(UnitInstance unit)
         {
-            return unit.AttackPower * unit.AttacksPerSecond * Targets(unit.Definition);
+            return HouseRule.PowerOf(unit, Rule) * HouseRule.RateOf(unit, Rule) * Targets(unit.Definition);
+        }
+
+        // 하우스 룰 후보 중 지금 보드에 가장 이로운 카드를 고름
+        // 고른 뒤 보드 점수를 적 체력 총량으로 나눈 값에 조커와 페널티의 대략값을 더해 비교함
+        public int ChooseHouseCard(HouseRun house, UnitInstance[] slots, int bossWavesLeft)
+        {
+            HouseRule before = Rule;
+            HousePick[] offer = house.Offer();
+            float baseScore = Mathf.Max(1f, Score(slots));
+            int best = 0;
+            float bestValue = float.MinValue;
+
+            for (int i = 0; i < offer.Length; i++)
+            {
+                var after = new HouseRule(house.Picks.Append(offer[i]).ToList(), table);
+                Rule = after;
+                float value = Score(slots) / baseScore * EnemyLoad(before) / EnemyLoad(after);
+                HouseCard card = HouseCard.Of(offer[i].id);
+
+                if (card.Stat == HouseStat.InstantJokers)
+                {
+                    value += card.ValueOf(offer[i].grade) * JokerValue;
+                }
+
+                value += Change(before, after, HouseStat.BossJokers) * bossWavesLeft * JokerValue;
+                value += Change(before, after, HouseStat.Exchange) * ExchangeValue;
+                value -= Change(before, after, HouseStat.LifeDamage) * LifeDamageValue;
+
+                if (value > bestValue)
+                {
+                    bestValue = value;
+                    best = i;
+                }
+            }
+
+            Rule = before;
+            return best;
+        }
+
+        // 보스가 아닌 적의 체력 총량 배율
+        static float EnemyLoad(HouseRule rule)
+        {
+            return rule == null ? 1f : (1f + rule.Sum(HouseStat.EnemyHp)) * rule.EnemyCount;
+        }
+
+        static float Change(HouseRule before, HouseRule after, HouseStat stat)
+        {
+            return after.Sum(stat) - (before == null ? 0f : before.Sum(stat));
         }
 
         // 한 번 공격에 맞는 적 수 추정치
-        static float Targets(UnitDefinition definition)
+        float Targets(UnitDefinition definition)
         {
+            int spread = Rule == null ? 0 : Rule.SpreadBonus;
+            float area = Rule == null ? 1f : Rule.AreaScale;
+
             switch (definition.Pattern)
             {
                 case AttackPattern.RoyalSalvo: return CombatContext.SalvoSize;
-                case AttackPattern.Multi: return Mathf.Max(1f, definition.MultiTargets * 0.7f);
-                case AttackPattern.Splash: return 2f;
-                case AttackPattern.Pierce: return 2f;
-                case AttackPattern.Shotgun: return Mathf.Max(1f, definition.PelletCount * 0.5f);
+                case AttackPattern.Multi: return Mathf.Max(1f, (definition.MultiTargets + spread) * 0.7f);
+                case AttackPattern.Splash: return 2f * area;
+                case AttackPattern.Pierce: return 2f * area;
+                case AttackPattern.Shotgun: return Mathf.Max(1f, (definition.PelletCount + spread) * 0.5f);
                 default: return 1f;
             }
         }

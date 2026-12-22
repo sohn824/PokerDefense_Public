@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text;
 using PokerDefense.Game;
 using TMPro;
@@ -116,9 +117,11 @@ namespace PokerDefense.UI
         {
             HouseRule rule = stage.House.Rule;
             HousePick[] offer = stage.House.Offer();
+            int picked = stage.House.Picks.Count;
 
             pickTitle.text = Loc.T("house.pick_title");
-            pickNote.text = Loc.F("house.pick_note", HouseCardText.Percent(HouseRule.EnemyHpPerPick));
+            pickNote.text = Loc.F("house.pick_note",
+                HouseCardText.Percent(HouseRule.EnemyHpBonusFor(picked)), HouseCardText.Percent(HouseRule.EnemyHpBonusFor(picked + 1)));
 
             for (int i = 0; i < cards.Length; i++)
             {
@@ -194,7 +197,8 @@ namespace PokerDefense.UI
             GameSession.SetPaused(true);
         }
 
-        // 위에는 합산 효과, 아래에는 고른 순서대로 카드 이름 (한 줄에 두 장)
+        // 위에는 합산 효과, 아래에는 고른 카드 이름과 장수 (한 줄에 두 종류, 많이 고른 순서)
+        // 이름 색은 그 카드로 고른 가장 높은 등급
         static string ListText(HouseRun house)
         {
             var text = new StringBuilder($"<color={UiStyle.GoldHex}><b>{Loc.T("house.list_total")}</b></color>");
@@ -213,11 +217,12 @@ namespace PokerDefense.UI
             text.Append($"\n<color={UiStyle.WarningHex}>{Loc.F("house.list_enemy_hp", HouseCardText.Percent(rule.EnemyHpBonus))}</color>");
             text.Append($"\n\n<color={UiStyle.GoldHex}><b>{Loc.F("house.list_picks", house.Picks.Count)}</b></color>");
 
-            for (int i = 0; i < house.Picks.Count; i++)
+            int shown = 0;
+            foreach (var group in house.Picks.GroupBy(pick => pick.id).OrderByDescending(group => group.Count()))
             {
-                HousePick pick = house.Picks[i];
-                text.Append(i % 2 == 0 ? "\n" : "<pos=52%>")
-                    .Append($"<color={UnitRarityNames.HexOf(HouseCardText.RarityOf(pick.grade))}>{HouseCardText.Name(pick.id)}</color>");
+                UnitRarity best = HouseCardText.RarityOf(group.Max(pick => pick.grade));
+                text.Append(shown++ % 2 == 0 ? "\n" : "<pos=52%>")
+                    .Append($"<color={UnitRarityNames.HexOf(best)}>{HouseCardText.Name(group.Key)}</color> x{group.Count()}");
             }
 
             return text.ToString();

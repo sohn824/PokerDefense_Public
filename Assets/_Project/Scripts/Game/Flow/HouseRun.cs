@@ -7,13 +7,13 @@ namespace PokerDefense.Game
      * HouseRun
      *
      * 하우스 룰 판 하나의 카드 상태 (후보를 정하는 시드와 고른 카드 목록)
-     * 정해진 웨이브를 앞두고 후보 3장 중 하나를 고르고, 고른 효과는 판이 끝날 때까지 이어짐
+     * 첫 웨이브 뒤로 웨이브가 끝날 때마다 후보 3장 중 하나를 고르고, 고른 효과는 판이 끝날 때까지 이어짐
      * StageController가 소유하고 RunSaver가 시드와 고른 카드만 저장함
      */
     public sealed class HouseRun
     {
-        // 카드를 고르는 웨이브 (그 웨이브의 손패를 받기 전에 고름)
-        static readonly int[] PickWaves = { 6, 11, 16, 21, 26, 31, 36, 41, 46, 51, 61, 71, 81, 91 };
+        // 처음 카드를 고르는 웨이브 (그 웨이브의 손패를 받기 전에 고르고, 그 뒤로 웨이브마다 한 장씩 고름)
+        const int FirstPickWave = 2;
 
         readonly HandUnitTable table;
         readonly List<HousePick> picks;
@@ -52,21 +52,13 @@ namespace PokerDefense.Game
         public HouseRule Rule { get; private set; }
 
         // waveNumber 웨이브를 시작할 때까지 골라야 하는 카드 수
-        public static int PicksDue(int waveNumber)
-        {
-            int due = 0;
-            while (due < PickWaves.Length && PickWaves[due] <= waveNumber)
-            {
-                due++;
-            }
-            return due;
-        }
+        public static int PicksDue(int waveNumber) => Math.Max(0, waveNumber - FirstPickWave + 1);
 
         // waveNumber 웨이브를 시작하기 전에 카드를 골라야 하는지
         public bool NeedsPick(int waveNumber) => picks.Count < PicksDue(waveNumber);
 
         // 다음에 고를 후보 3장 (NeedsPick일 때만 부름)
-        public HousePick[] Offer() => HouseCard.Offer(Seed, picks.Count, PickWaves[picks.Count]);
+        public HousePick[] Offer() => HouseCard.Offer(Seed, picks.Count, FirstPickWave + picks.Count, Rule);
 
         // 후보 중 index번째를 고름 (고른 카드를 반환)
         public HousePick Pick(int index)
