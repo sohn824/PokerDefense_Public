@@ -138,6 +138,8 @@ Windows 에디터에서 워밍업 2회 후 9회 측정한 중앙값입니다. �
 
 ## 프로파일링
 
+### 사운드 관리 코드
+
 코드: [AudioManager.cs](Assets/_Project/Scripts/UI/AudioManager.cs)
 
 Unity Profiler로 플레이 중 프레임을 확인해 사운드 관리 코드(`AudioManager.LateUpdate`)의 할당을 줄였습니다.
@@ -146,6 +148,18 @@ Unity Profiler로 플레이 중 프레임을 확인해 사운드 관리 코드(`
 - **원인**: 볼륨 설정은 꺼낼 때마다 `PlayerPrefs`를 다시 읽습니다. 효과음 보이스 16개를 도는 루프와 음악 소스 2개에서 매번 꺼내, 한 프레임에 18회를 조회하고 있었습니다.
 - **해결**: 루프에 들어가기 전에 효과음 · 음악 볼륨을 한 번씩만 읽어 재사용했습니다.
 - **결과**: 프레임당 조회는 18회에서 2회로, 할당은 4회 288B로, 실행 시간은 0.98ms에서 0.16ms로 줄었습니다.
+
+### 셰이더와 드로우 콜 묶기
+
+코드: [EnemySprite.shader](Assets/_Project/Art/Shaders/EnemySprite.shader) · [UnitSprite.shader](Assets/_Project/Art/Shaders/UnitSprite.shader) · [CombatScreen.cs](Assets/_Project/Scripts/UI/CombatScreen.cs)
+
+![셰이더 수정 전후 Profiler 비교](Images/profiler-shader.png)
+
+- **문제**: 피격, 소멸 연출 값을 적마다 `MaterialPropertyBlock`으로 넣었습니다. 이 블록을 쓴 렌더러는 SRP Batcher로 묶이지 않아, 연출이 없는 적까지 따로 그려졌습니다. 셰이더도 꺼져 있는 연출을 매 픽셀 계산했습니다.
+- **해결**: 연출이 없는 적은 블록을 비워 함께 묶이게 하고, 셰이더는 연출이 켜졌을 때만 노이즈와 테두리를 계산하게 했습니다. 분기 조건이 픽셀마다 달라지지 않는 머티리얼 값이라, 꺼진 계산을 통째로 건너뜁니다.
+- **결과**: 적 61기, 유닛 15기가 있는 같은 장면에서 SetPass(셰이더와 렌더 상태를 바꾸는 횟수)가 61에서 50으로, 렌더 스레드 시간이 평균 0.77ms에서 0.72ms로 줄었습니다.
+
+Windows 에디터에서 측정한 값입니다. PC에서는 체감할 만한 차이가 아니며, 모바일 기기에서는 아직 측정하지 않았습니다.
 
 ## 밸런스 시뮬레이터
 
