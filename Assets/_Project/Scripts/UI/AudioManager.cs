@@ -68,9 +68,6 @@ namespace PokerDefense.UI
         // 줄인 발사음 볼륨이 원래대로 돌아오는 속도 (초당)
         const float FireScaleRecovery = 3f;
 
-        // 볼륨이 이 값 이상인 발사음은 큰 한 방으로 보고 줄이지 않음
-        const float BigShotGain = 0.7f;
-
         // 클릭 대사를 다시 낼 수 있기까지의 시간(초), 모든 유닛이 함께 씀
         const float ClickVoiceCooldown = 2f;
 
@@ -365,7 +362,9 @@ namespace PokerDefense.UI
                 : Mathf.MoveTowards(fireScale, target, FireScaleRecovery * Time.unscaledDeltaTime);
         }
 
-        bool IsBigShot(int i) => lookup.TryGetValue(voiceIds[i], out Cue cue) && cue.gain >= BigShotGain;
+        // 다른 발사음에 묻히지 않게 볼륨을 줄이지 않는 큰 한 방인지
+        // 볼륨으로 판단하면 볼륨을 조정할 때 대상이 바뀌므로 사운드를 직접 지정함
+        bool IsBigShot(int i) => voiceIds[i] == Sfx.FireAllIn || voiceIds[i] == Sfx.FireShowdown;
 
         float FireScaleOf(int i) => IsBigShot(i) ? 1f : fireScale;
 
