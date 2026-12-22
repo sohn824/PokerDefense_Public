@@ -159,20 +159,16 @@ Unity로 열면 코드가 컴파일되고 EditMode 테스트를 실행할 수 �
 |---|---|
 | 코드 작성 보조 | Claude Code |
 | 캐릭터 원화 | NovelAI |
-| 타이틀 배경음악 | Suno |
-| 캐릭터 음성 | ElevenLabs |
+| 타이틀 · 전투 배경음악, 보스 등장 · 클리어 · 게임 오버 소리 | Suno |
+| 캐릭터 음성, 유닛 발사음 대부분 | ElevenLabs |
 
-### 효과음과 전투 음악
-
-총소리는 AI 대신 실제 총을 녹음한 음원을 썼고, Python(NumPy)으로 자르고 겹쳐 유닛마다 다른 소리로 만들었습니다.
+### 그 밖의 효과음
 
 | 항목 | 출처 | 라이선스 |
 |---|---|---|
-| 발사음 | [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) | CC0 1.0 |
-| 소버린 발사음 일부 | [G36-E Fire](https://freesound.org/people/CS279/sounds/196400/) (CS279, Freesound) | CC0 1.0 |
+| 사이드 팟 발사음 | [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) | CC0 1.0 |
 | 카드 · 칩 · 피격음 | Kenney [Casino Audio](https://kenney.nl/assets/casino-audio) · [Impact Sounds](https://kenney.nl/assets/impact-sounds) | CC0 1.0 |
-| 전투 배경음악 | Action Trailer (kulakovka, Pixabay) | Pixabay Content License |
-| 그 밖의 효과음 | Python으로 직접 합성 | - |
+| 소환 · 합치기 · 조커 · 족보 확정음 등 | Python으로 직접 합성 | - |
 
 ### 글꼴
 
