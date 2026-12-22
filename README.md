@@ -5,7 +5,25 @@
 > **이 저장소는 포트폴리오 열람용이며 코드만 공개합니다.** 그림, 음성, 음악, 글꼴, 씬, 밸런스 데이터는 포함하지 않아 게임을 바로 실행할 수는 없습니다. 이용 조건은 [LICENSE](LICENSE)를 확인해 주세요.
 
 - 클라이언트: Unity 6000.4.0f1 · URP 2D · Input System · C#
-- 랭킹 서버: C++ (`Server/`)
+- 랭킹 서버: C++17 · Winsock TCP (`Server/`)
+
+| 타이틀 | 손패 교체와 확률 | 전투 |
+|---|---|---|
+| ![타이틀](Images/title.jpg) | ![손패 교체 확률](Images/hand.jpg) | ![전투](Images/combat.jpg) |
+
+| 조합표 | 하우스 룰 모드 |
+|---|---|
+| <img src="Images/combo.jpg" alt="조합표" width="300"> | <img src="Images/house.jpg" alt="하우스 룰 카드 선택" width="300"> |
+
+## 핵심 요약
+
+| 주제 | 내용 |
+|---|---|
+| [확률 계산 스레드 분리](#확률-계산-스레드-분리) | 최대 178,365가지 교체 결과를 워커 스레드에서 계산. 3장 교체 기준 119ms → 16ms |
+| [랭킹 서버](#랭킹-서버) | 끊김, 재전송, 중복 저장을 고려한 C++ TCP 서버와 클라이언트 전송 |
+| [프로파일링](#프로파일링) | 사운드 관리 코드의 프레임당 실행 시간 0.98ms → 0.16ms, 할당 2.6KB → 288B |
+| [밸런스 시뮬레이터](#밸런스-시뮬레이터) | 컴퓨터가 100웨이브 게임을 스스로 플레이해 난이도 조정에 쓸 기록을 남김 |
+| [테스트](#테스트) | 게임 규칙과 스레드 코드를 확인하는 EditMode 테스트 155개, 서버 테스트 17개 |
 
 ## 게임 규칙
 
@@ -58,6 +76,8 @@ PokerDefense.UI      화면, 입력, 사운드
 
 ## 확률 계산 스레드 분리
 
+코드: [HandOdds.cs](Assets/_Project/Scripts/Poker/HandOdds.cs) · [HandOddsWorker.cs](Assets/_Project/Scripts/Game/Flow/HandOddsWorker.cs) · [HandOddsThreadingTests.cs](Assets/_Project/Scripts/Tests/Editor/HandOddsThreadingTests.cs)
+
 4장을 교체하는 경우 남은 47장에서 4장을 뽑는 178,365가지 조합을 전부 판정해야 합니다. 메인 스레드에서 돌리면 그동안 화면이 멈춥니다.
 
 - 계산은 워커 스레드에서 돌리고, 메인 스레드는 매 프레임 완료 여부만 확인해 결과를 화면에 반영합니다(Unity API는 메인 스레드에서만 쓸 수 있습니다).
@@ -68,6 +88,8 @@ PokerDefense.UI      화면, 입력, 사운드
 3장 교체 기준 119ms에서 16ms로 줄었습니다(Windows 에디터, 워밍업 2회 후 9회 측정한 중앙값). 줄어든 시간의 대부분은 족보 종류만 판정하는 함수를 따로 만든 효과이고, 스레드를 2개로 나눈 효과만 보면 약 1.17배입니다. 첫 카드에 따라 묶음 크기가 크게 달라서 두 스레드에 일이 고르게 나뉘지 않습니다.
 
 ## 랭킹 서버
+
+코드: [TcpServer.cpp](Server/src/TcpServer.cpp) · [FrameReader.cpp](Server/src/FrameReader.cpp) · [RankingStore.cpp](Server/src/RankingStore.cpp) · [RunSubmitter.cs](Assets/_Project/Scripts/Game/Net/RunSubmitter.cs) · [RunOutbox.cs](Assets/_Project/Scripts/Game/Net/RunOutbox.cs)
 
 게임이 끝나면 결과를 서버로 보내고 순위를 받습니다. 모바일에서는 연결이 끊기거나 앱이 종료되는 일이 잦고, 응답을 못 받아 다시 보내면 기록이 중복될 수 있습니다.
 
@@ -82,14 +104,21 @@ PokerDefense.UI      화면, 입력, 사운드
 
 ## 프로파일링
 
+코드: [AudioManager.cs](Assets/_Project/Scripts/UI/AudioManager.cs)
+
 Unity Profiler로 플레이 중 프레임을 확인해 보니, 사운드 관리 코드(`AudioManager.LateUpdate`)에서 프레임마다 36회, 2.6KB의 할당이 생기고 있었습니다. 볼륨 설정은 꺼낼 때마다 `PlayerPrefs`를 다시 읽는데, 효과음 보이스 16개를 도는 루프 안에서 매번 꺼내고 음악 소스 2개에서도 따로 꺼내 한 프레임에 18회를 조회하고 있었습니다. 루프에 들어가기 전에 효과음 · 음악 볼륨을 한 번씩만 읽어 재사용하도록 고쳐 조회는 2회, 할당은 4회 288B로, 실행 시간은 0.98ms에서 0.16ms로 줄였습니다.
 
 ## 밸런스 시뮬레이터
+
+코드: [BalanceSimRunner.cs](Assets/_Project/Editor/BalanceSimRunner.cs) · [BalanceSimPolicy.cs](Assets/_Project/Editor/BalanceSimPolicy.cs)
 
 100웨이브를 사람이 매번 끝까지 플레이하며 난이도를 맞추기는 어렵습니다. 그래서 컴퓨터가 혼자 플레이하고 웨이브별 결과를 CSV로 남기는 에디터 도구를 만들었습니다.
 
 - 카드 교체부터 배치, 합치기, 조합까지 스스로 판단합니다. 실력이 다른 플레이어를 흉내 내도록 교체를 안 하는 전략부터 기대값을 따져 교체하는 전략까지 6가지를 두었습니다.
 - 전투를 화면에 보여주지 않고 한 프레임에 계산해, 한 판이 몇 초 만에 끝납니다.
+- 하우스 룰 모드는 카드를 고르는 방식(무작위, 보드에 가장 이로운 카드, 한 계열 집중)도 바꿔 가며 비교합니다.
+
+하우스 룰의 적 체력 증가를 정할 때 썼습니다. 처음에는 카드를 고를 때마다 같은 폭으로 올렸는데, 카드가 적은 10~15웨이브에서 지는 판이 급증했습니다. 뒤로 갈수록 크게 오르는 곡선으로 바꾼 뒤, 카드를 무작위로 골라도 도달 웨이브 중앙값이 52로 클래식 모드의 56과 비슷해졌습니다(각 50판). 100웨이브를 깬 판은 없어 마지막 구간은 사람이 직접 확인해야 합니다.
 
 ## 테스트
 
@@ -117,7 +146,7 @@ Unity로 열면 코드가 컴파일되고 EditMode 테스트를 돌릴 수 있�
 
 ## 사용한 도구와 에셋
 
-게임에 쓴 에셋의 출처입니다. 파일은 이 저장소에 없습니다.
+게임에 쓴 에셋의 출처입니다. 스크린샷을 뺀 에셋 파일은 이 저장소에 없습니다.
 
 ### AI 도구
 
