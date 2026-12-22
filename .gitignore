@@ -1,0 +1,37 @@
+# Unity generated folders
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+
+# IDE
+.vs/
+.idea/
+.vscode/
+*.csproj
+*.sln
+*.user
+
+# Rank server (C++)
+!/Server/RankServer.sln
+/Server/bin/
+/Server/obj/
+/Server/runs.txt
+
+# 공개하지 않는 에셋과 문서가 실수로 올라가지 않게 막음
+/Docs/
+/Tools/
+/CLAUDE.md
+/ProjectSettings/*
+!/ProjectSettings/ProjectVersion.txt
+/Assets/*
+!/Assets/_Project/
+/Assets/_Project/*
+!/Assets/_Project/Scripts/
+!/Assets/_Project/Editor/
+!/Assets/_Project/Art/
+/Assets/_Project/Art/*
+!/Assets/_Project/Art/Shaders/
