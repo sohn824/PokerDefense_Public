@@ -59,11 +59,8 @@ namespace PokerDefense.UI
         // 같은 발사음이 동시에 나는 최대 개수, 넘으면 가장 오래된 소리를 끊음
         const int MaxSameFire = 2;
 
-        // 발사음을 모두 합친 볼륨 상한, 넘으면 새 소리를 막지 않고 큰 한 방이 아닌 발사음을 같은 비율로 줄임
+        // 발사음을 모두 합친 볼륨 상한, 넘으면 새 소리를 막지 않고 모든 발사음을 같은 비율로 줄임
         const float FireCap = 1f;
-
-        // 큰 한 방이 상한을 다 차지해도 나머지 발사음에 남기는 볼륨
-        const float FireCapFloor = 0.25f;
 
         // 줄인 발사음 볼륨이 원래대로 돌아오는 속도 (초당)
         const float FireScaleRecovery = 3f;
@@ -111,7 +108,7 @@ namespace PokerDefense.UI
         readonly bool[] fading = new bool[TotalVoices];
         float lastRoyalRifleShotAt;
 
-        // 큰 한 방이 아닌 발사음에 곱하는 볼륨
+        // 발사음에 곱하는 볼륨
         float fireScale = 1f;
 
         AudioSource musicB;
@@ -246,7 +243,7 @@ namespace PokerDefense.UI
 
             for (int i = 0; i < voices.Length; i++)
             {
-                float scale = i < FireVoices ? FireScaleOf(i) : 1f;
+                float scale = i < FireVoices ? fireScale : 1f;
                 voices[i].volume = voiceGains[i] * scale * effectsGain;
             }
 
@@ -331,42 +328,25 @@ namespace PokerDefense.UI
             }
         }
 
-        // 지금 울리는 발사음의 볼륨 합에 맞춰 큰 한 방이 아닌 발사음의 볼륨을 정함
+        // 지금 울리는 발사음의 볼륨 합에 맞춰 발사음의 볼륨을 정함
         // 줄일 때는 바로, 돌아올 때는 서서히 바꿈
         void MixFireVoices()
         {
             double now = AudioSettings.dspTime;
-            float big = 0f;
-            float rest = 0f;
+            float sum = 0f;
 
             for (int i = 0; i < FireVoices; i++)
             {
-                if (loudUntil[i] <= now)
+                if (loudUntil[i] > now)
                 {
-                    continue;
-                }
-
-                if (IsBigShot(i))
-                {
-                    big += voiceGains[i];
-                }
-                else
-                {
-                    rest += voiceGains[i];
+                    sum += voiceGains[i];
                 }
             }
 
-            float room = Mathf.Max(FireCap - big, FireCapFloor);
-            float target = rest > room ? room / rest : 1f;
+            float target = sum > FireCap ? FireCap / sum : 1f;
             fireScale = target < fireScale ? target
                 : Mathf.MoveTowards(fireScale, target, FireScaleRecovery * Time.unscaledDeltaTime);
         }
-
-        // 다른 발사음에 묻히지 않게 볼륨을 줄이지 않는 큰 한 방인지
-        // 볼륨으로 판단하면 볼륨을 조정할 때 대상이 바뀌므로 사운드를 직접 지정함
-        bool IsBigShot(int i) => voiceIds[i] == Sfx.FireAllIn || voiceIds[i] == Sfx.FireShowdown;
-
-        float FireScaleOf(int i) => IsBigShot(i) ? 1f : fireScale;
 
         // 발사음을 낼 보이스를 고름 (낼 수 없으면 -1)
         // 빈 보이스가 없으면 여운만 남았거나 새 소리보다 작은 소리 중 가장 작은 것을 끊고 씀
@@ -770,7 +750,7 @@ namespace PokerDefense.UI
             voiceIds[slot] = id;
             startedAt[slot] = now;
             fading[slot] = false;
-            source.volume = gain * (fireCue ? FireScaleOf(slot) : 1f) * AudioPreferences.EffectsGain;
+            source.volume = gain * (fireCue ? fireScale : 1f) * AudioPreferences.EffectsGain;
             source.Play();
 
             if (id == Sfx.EnemyDeathBig)
