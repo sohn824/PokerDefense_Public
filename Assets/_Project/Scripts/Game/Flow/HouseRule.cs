@@ -27,6 +27,7 @@ namespace PokerDefense.Game
         // 배율은 1을 뺀 값으로 적음 (적 수 1.5면 2.5배)
         // 공격력은 적 체력도 함께 올라 상쇄되므로 상한을 두지 않음 (하한은 MinMultiplier)
         const float MaxEnemyCount = 1.5f;
+        const float MinEnemyCount = -0.6f;
         const float MaxSpread = 4f;
         const float MaxRate = 2.5f;
         const float MaxArea = 1f;
@@ -34,11 +35,21 @@ namespace PokerDefense.Game
         const float MinAllRange = -1f;
         const float MaxLifeDamage = 2f;
         const float MaxBossJokers = 3f;
+        const float MaxLossJokers = 3f;
+        // 제한 시간은 초 단위
+        const float MinTimeLimit = -5f;
+        const float MaxTimeLimit = 6f;
+
+        // 남은 체력이 이 비율 이상인 적에게 OpeningPower를 적용함
+        public const float OpeningHp = 0.8f;
+
+        // RiverPower를 적용하는 공격 간격 (5면 다섯 번째 공격마다)
+        public const int RiverShots = 5;
 
         // 카드를 고를 때마다 늘어나는 적 체력 (보스 포함, 쌓인 효과를 상쇄하는 난이도 보정)
         // 카드가 적은 초반 보스는 조금만, 효과가 많이 쌓인 후반은 크게 오르도록 고른 횟수의 제곱을 더함
-        const float EnemyHpPerPick = 0.03f;
-        const float EnemyHpGrowth = 0.0014f;
+        const float EnemyHpPerPick = 0.025f;
+        const float EnemyHpGrowth = 0.0012f;
 
         [Flags]
         enum Family
@@ -103,8 +114,9 @@ namespace PokerDefense.Game
                 case HouseStat.Spread:
                     return Mathf.Min(MaxSpread, value);
                 case HouseStat.EnemyCount:
-                    return Mathf.Min(MaxEnemyCount, value);
+                    return Mathf.Clamp(value, MinEnemyCount, MaxEnemyCount);
                 case HouseStat.StraightRate:
+                case HouseStat.AllRate:
                     return Mathf.Min(MaxRate, value);
                 case HouseStat.Area:
                     return Mathf.Min(MaxArea, value);
@@ -116,6 +128,10 @@ namespace PokerDefense.Game
                     return Mathf.Min(MaxLifeDamage, value);
                 case HouseStat.BossJokers:
                     return Mathf.Min(MaxBossJokers, value);
+                case HouseStat.LossJokers:
+                    return Mathf.Min(MaxLossJokers, value);
+                case HouseStat.TimeLimit:
+                    return Mathf.Clamp(value, MinTimeLimit, MaxTimeLimit);
                 case HouseStat.Exchange:
                     return Mathf.Max(MinExchange - RoundContext.HandSize, value);
                 default:
@@ -135,7 +151,7 @@ namespace PokerDefense.Game
         // 폭발 반경과 관통 길이 배율
         public float AreaScale => 1f + Sum(HouseStat.Area);
 
-        // 보스가 아닌 적의 수 배율 (수가 늘면 같은 시간 안에 나오도록 나오는 간격을 줄임)
+        // 보스가 아닌 적의 수 배율 (수가 바뀌어도 같은 시간에 걸쳐 나오도록 나오는 간격을 맞춤)
         public float EnemyCount => 1f + Sum(HouseStat.EnemyCount);
 
         // 시간 초과 때 깎는 라이프 배율 (보스를 놓쳐 지는 규칙은 그대로)
@@ -143,6 +159,9 @@ namespace PokerDefense.Game
 
         // 보스 웨이브를 클리어할 때 더 받는 조커
         public int BossJokers => Mathf.RoundToInt(Sum(HouseStat.BossJokers));
+
+        // 시간 초과로 라이프를 잃을 때 받는 조커
+        public int LossJokers => Mathf.RoundToInt(Sum(HouseStat.LossJokers));
 
         // 손패마다 교체할 수 있는 장수
         public int ExchangeLimit => RoundContext.HandSize + Mathf.RoundToInt(Sum(HouseStat.Exchange));
@@ -163,11 +182,37 @@ namespace PokerDefense.Game
                 : Mathf.Max(1, Mathf.RoundToInt(entry.count * rule.EnemyCount));
         }
 
+        // 합산 값을 적용한 웨이브 제한 시간 (rule이 없으면 웨이브에 적힌 시간 그대로)
+        public static float TimeLimitOf(WaveDefinition wave, HouseRule rule)
+        {
+            return rule == null ? wave.TimeLimit : wave.TimeLimit + rule.Sum(HouseStat.TimeLimit);
+        }
+
+        // 맞는 적과 공격 순서에 따라 공격력 배율에 더하는 값
+        // shotCount - 때리는 유닛이 이번 전투에서 쏜 횟수 (이번 공격 포함)
+        public float HitBonusOf(EnemyInstance enemy, int shotCount)
+        {
+            float bonus = enemy.Definition.Type == EnemyType.Boss ? Sum(HouseStat.BossPower) : 0f;
+
+            if (enemy.Hp >= enemy.MaxHp * OpeningHp)
+            {
+                bonus += Sum(HouseStat.OpeningPower);
+            }
+
+            if (shotCount % RiverShots == 0)
+            {
+                bonus += Sum(HouseStat.RiverPower);
+            }
+
+            return bonus;
+        }
+
         // unit의 공격력 배율
-        public float PowerOf(UnitDefinition unit)
+        // extra - 종류만으로 정해지지 않는 값 (랭크, 맞는 적 등)
+        public float PowerOf(UnitDefinition unit, float extra = 0f)
         {
             Family family = FamilyOf(unit);
-            float bonus = Sum(HouseStat.AllPower);
+            float bonus = Sum(HouseStat.AllPower) + extra;
 
             if ((family & Family.Pair) != 0)
             {
@@ -184,6 +229,11 @@ namespace PokerDefense.Game
                 bonus += Sum(HouseStat.StraightFlushPower);
             }
 
+            if ((family & Family.Flush) != 0)
+            {
+                bonus += Sum(HouseStat.FlushPower);
+            }
+
             if (unit.Pattern == AttackPattern.Rapid || unit.Pattern == AttackPattern.Heavy)
             {
                 bonus += Sum(HouseStat.SinglePower);
@@ -192,10 +242,17 @@ namespace PokerDefense.Game
             return Mathf.Max(MinMultiplier, 1f + bonus);
         }
 
-        // unit의 공격 속도 배율
+        // unit의 공격 속도 배율 (모든 유닛 효과와 스트레이트 효과를 합쳐 상한을 적용함)
         public float RateOf(UnitDefinition unit)
         {
-            return (FamilyOf(unit) & Family.Straight) != 0 ? 1f + Sum(HouseStat.StraightRate) : 1f;
+            float bonus = Sum(HouseStat.AllRate);
+
+            if ((FamilyOf(unit) & Family.Straight) != 0)
+            {
+                bonus += Sum(HouseStat.StraightRate);
+            }
+
+            return 1f + Mathf.Min(MaxRate, bonus);
         }
 
         // unit의 사거리
@@ -212,8 +269,17 @@ namespace PokerDefense.Game
         }
 
         // rule을 적용한 유닛의 공격력·초당 공격 횟수·사거리 (rule이 null이면 유닛 값 그대로)
-        public static float PowerOf(UnitInstance unit, HouseRule rule)
-            => rule == null ? unit.AttackPower : unit.AttackPower * rule.PowerOf(unit.Definition);
+        // hitBonus - 공격 한 번에만 더하는 값 (HitBonusOf, 화면에 보일 공격력이면 생략)
+        public static float PowerOf(UnitInstance unit, HouseRule rule, float hitBonus = 0f)
+        {
+            if (rule == null)
+            {
+                return unit.AttackPower;
+            }
+
+            float star = unit.Star == UnitDefinition.MaxStar ? rule.Sum(HouseStat.MaxStarPower) : 0f;
+            return unit.AttackPower * rule.PowerOf(unit.Definition, star + hitBonus);
+        }
 
         public static float RateOf(UnitInstance unit, HouseRule rule)
             => rule == null ? unit.AttacksPerSecond : unit.AttacksPerSecond * rule.RateOf(unit.Definition);

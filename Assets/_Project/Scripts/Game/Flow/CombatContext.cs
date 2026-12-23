@@ -254,6 +254,12 @@ namespace PokerDefense.Game
         // 클리어했을 때 받는 조커 (웨이브 보상 + 하우스 룰의 보스 웨이브 보상)
         public int JokerReward => Wave.JokerReward + (Rule != null && HasBoss() ? Rule.BossJokers : 0);
 
+        // 시간 초과로 끝났을 때 받는 조커 (하우스 룰 효과)
+        public int LossJokers => Rule == null ? 0 : Rule.LossJokers;
+
+        // 하우스 룰을 적용한 제한 시간
+        public float TimeLimit => HouseRule.TimeLimitOf(Wave, Rule);
+
         bool HasBoss()
         {
             foreach (WaveDefinition.SpawnEntry entry in Wave.Entries)
@@ -462,7 +468,7 @@ namespace PokerDefense.Game
 
                 int pack = entry.PackSize;
 
-                // 하우스 룰이 보스가 아닌 적의 수를 바꾸면 늘어난 수가 같은 시간 안에 나오도록 간격을 줄임
+                // 하우스 룰이 보스가 아닌 적의 수를 바꾸면 같은 시간에 걸쳐 나오도록 간격을 맞춤
                 bool scaled = Rule != null && entry.enemy.Type != EnemyType.Boss;
                 int count = HouseRule.CountOf(entry, Rule);
                 float interval = scaled ? entry.interval / Rule.EnemyCount : entry.interval;
@@ -751,13 +757,13 @@ namespace PokerDefense.Game
                     break;
             }
 
-            float power = HouseRule.PowerOf(unit, Rule);
             float dealt = 0f;
 
             for (int i = 0; i < shotTargets.Count; i++)
             {
                 // HP는 0 아래로 내려가지 않으므로 줄어든 HP만큼이 실제로 넣은 피해임
                 float before = shotTargets[i].Hp;
+                float power = HouseRule.PowerOf(unit, Rule, Rule == null ? 0f : Rule.HitBonusOf(shotTargets[i], aims[unit].ShotCount));
                 float hitPower = unit.Definition.Pattern == AttackPattern.Shotgun
                     ? power * pelletHits[shotTargets[i]] : power;
                 shotTargets[i].TakeDamage(hitPower);
@@ -983,7 +989,7 @@ namespace PokerDefense.Game
                 return;
             }
 
-            if (ElapsedTime >= Wave.TimeLimit)
+            if (ElapsedTime >= TimeLimit)
             {
                 Outcome = CombatOutcome.TimedOut;
             }

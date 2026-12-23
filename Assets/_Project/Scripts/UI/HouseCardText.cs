@@ -22,17 +22,20 @@ namespace PokerDefense.UI
         // 효과 한 줄 (예: 모든 유닛 공격력 +25%)
         public static string Effect(HouseStat stat, float value) => Loc.F($"house.stat.{stat}", Value(stat, value));
 
-        // 배율은 퍼센트, 사거리는 소수, 나머지는 정수로 부호와 함께 적음
+        // 배율은 퍼센트, 사거리와 제한 시간은 소수, 나머지는 정수로 부호와 함께 적음
         public static string Value(HouseStat stat, float value)
         {
             switch (stat)
             {
                 case HouseStat.FlushRange:
                 case HouseStat.AllRange:
+                case HouseStat.TimeLimit:
                     return value.ToString("+0.##;-0.##;0");
                 case HouseStat.Spread:
                 case HouseStat.BossJokers:
                 case HouseStat.InstantJokers:
+                case HouseStat.InstantLife:
+                case HouseStat.LossJokers:
                 case HouseStat.Exchange:
                     return value.ToString("+0;-0;0");
                 default:

@@ -22,12 +22,13 @@ namespace PokerDefense.UI
         // 전투 중에 버튼을 올리는 거리 (전투 중에는 적 구성 바가 사라지므로 그 자리로 올려 트랙의 적을 가리지 않음)
         const float FightingLift = 60f;
 
-        // 목록 창에서 합산 효과를 보여주는 순서 (이로운 값, 페널티 순서, 즉시 받는 조커는 이미 받아 제외)
+        // 목록 창에서 합산 효과를 보여주는 순서 (이로운 값, 페널티 순서, 즉시 받는 조커와 라이프는 이미 받아 제외)
         static readonly HouseStat[] TotalOrder =
         {
-            HouseStat.AllPower, HouseStat.PairPower, HouseStat.SetPower, HouseStat.SinglePower,
-            HouseStat.StraightRate, HouseStat.FlushRange, HouseStat.Spread, HouseStat.Area,
-            HouseStat.BossJokers, HouseStat.EnemyHp,
+            HouseStat.AllPower, HouseStat.PairPower, HouseStat.SetPower, HouseStat.FlushPower, HouseStat.SinglePower,
+            HouseStat.MaxStarPower, HouseStat.BossPower, HouseStat.OpeningPower, HouseStat.RiverPower,
+            HouseStat.AllRate, HouseStat.StraightRate, HouseStat.FlushRange, HouseStat.Spread, HouseStat.Area,
+            HouseStat.TimeLimit, HouseStat.BossJokers, HouseStat.LossJokers, HouseStat.EnemyHp,
             HouseStat.StraightFlushPower, HouseStat.AllRange, HouseStat.EnemyCount, HouseStat.LifeDamage, HouseStat.Exchange,
         };
 
@@ -50,6 +51,7 @@ namespace PokerDefense.UI
         [SerializeField] GameObject listPanel;
         [SerializeField] TMP_Text listTitle;
         [SerializeField] TMP_Text listBody;
+        [SerializeField] ScrollRect listScroll;
         [SerializeField] Button closeButton;
 
         [Tooltip("목록 창이 열려 있는 동안 막을 입력")]
@@ -116,7 +118,7 @@ namespace PokerDefense.UI
         void ShowPick()
         {
             HouseRule rule = stage.House.Rule;
-            HousePick[] offer = stage.House.Offer();
+            HousePick[] offer = stage.HouseOffer();
             int picked = stage.House.Picks.Count;
 
             pickTitle.text = Loc.T("house.pick_title");
@@ -156,8 +158,8 @@ namespace PokerDefense.UI
         {
             text.Append($"\n<color={color}>{HouseCardText.Effect(stat, amount)}</color>");
 
-            // 즉시 받는 조커는 쌓이는 값이 아니라 합계를 적지 않음
-            float now = rule == null || stat == HouseStat.InstantJokers ? 0f : rule.Sum(stat);
+            // 즉시 받는 조커와 라이프는 쌓이는 값이 아니라 합계를 적지 않음
+            float now = rule == null || stat == HouseStat.InstantJokers || stat == HouseStat.InstantLife ? 0f : rule.Sum(stat);
             if (now != 0f)
             {
                 string after = HouseCardText.Value(stat, HouseRule.SumAfter(rule, stat, amount));
@@ -194,6 +196,9 @@ namespace PokerDefense.UI
             listTitle.text = Loc.T("house.list_title");
             listBody.text = ListText(stage.House);
             listPanel.SetActive(true);
+            // 열 때마다 맨 위부터 보여줌
+            listScroll.StopMovement();
+            listScroll.content.anchoredPosition = Vector2.zero;
             GameSession.SetPaused(true);
         }
 

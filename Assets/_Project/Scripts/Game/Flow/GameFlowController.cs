@@ -30,13 +30,13 @@ namespace PokerDefense.Game
                 Cleared = combat.Outcome == CombatOutcome.Cleared;
                 EnemiesLeft = combat.UnresolvedEnemies;
                 LifeLost = lifeLost;
-                JokerGained = Cleared ? combat.JokerReward : 0;
+                JokerGained = Cleared ? combat.JokerReward : combat.LossJokers;
                 NextAct = nextAct;
                 BossLeft = combat.UnresolvedBosses;
                 Unresolved = combat.CollectUnresolved();
                 Damage = combat.CollectDamage();
                 TotalDamage = combat.TotalDamage;
-                TimeLimit = combat.Wave.TimeLimit;
+                TimeLimit = combat.TimeLimit;
                 Elapsed = Mathf.Min(combat.ElapsedTime, TimeLimit);
 
                 // 분모는 남은 적의 최대 체력 합계다. 등장 대기 중인 적은 체력이 가득 찬 상태로 센다.

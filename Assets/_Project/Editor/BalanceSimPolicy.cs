@@ -57,6 +57,17 @@ namespace PokerDefense.EditorTools
         const float ExchangeValue = 0.05f;
         const float LifeDamageValue = 0.05f;
 
+        // 라이프 1, 시간 초과 때 받는 조커 한 장을 보드 점수 비율로 친 값 (대략값)
+        const float LifeValue = 0.02f;
+        const float LossJokerValue = 0.03f;
+
+        // 전체 피해 중 보스에게, 체력이 많이 남은 적에게 들어가는 비율 (대략값)
+        const float BossShare = 0.25f;
+        const float OpeningShare = 0.25f;
+
+        // 제한 시간 1초의 값어치를 잴 때 기준으로 삼는 웨이브 길이 (초)
+        const float TypicalTimeLimit = 28f;
+
         // 지금 적용 중인 하우스 룰 (클래식이거나 고른 카드가 없으면 null, BalanceSimRunner가 판단 전에 넣음)
         public HouseRule Rule { get; set; }
 
@@ -448,15 +459,18 @@ namespace PokerDefense.EditorTools
 
         float EffectiveDps(UnitInstance unit)
         {
-            return HouseRule.PowerOf(unit, Rule) * HouseRule.RateOf(unit, Rule) * Targets(unit.Definition);
+            // 맞는 적과 공격 순서에 따라 달라지는 효과는 평균으로 침
+            float hitBonus = Rule == null ? 0f : Rule.Sum(HouseStat.BossPower) * BossShare
+                + Rule.Sum(HouseStat.OpeningPower) * OpeningShare + Rule.Sum(HouseStat.RiverPower) / HouseRule.RiverShots;
+            return HouseRule.PowerOf(unit, Rule, hitBonus) * HouseRule.RateOf(unit, Rule) * Targets(unit.Definition);
         }
 
         // 하우스 룰 후보 중 지금 보드에 가장 이로운 카드를 고름
-        // 고른 뒤 보드 점수를 적 체력 총량으로 나눈 값에 조커와 페널티의 대략값을 더해 비교함
-        public int ChooseHouseCard(HouseRun house, UnitInstance[] slots, int bossWavesLeft)
+        // 고른 뒤 보드 점수 × 제한 시간을 적 체력 총량으로 나눈 값에 조커·라이프·페널티의 대략값을 더해 비교함
+        // missingLife - 시작 라이프에서 모자란 만큼
+        public int ChooseHouseCard(HouseRun house, HousePick[] offer, UnitInstance[] slots, int bossWavesLeft, int missingLife)
         {
             HouseRule before = Rule;
-            HousePick[] offer = house.Offer();
             float baseScore = Mathf.Max(1f, Score(slots));
             int best = 0;
             float bestValue = float.MinValue;
@@ -465,7 +479,7 @@ namespace PokerDefense.EditorTools
             {
                 var after = new HouseRule(house.Picks.Append(offer[i]).ToList(), table);
                 Rule = after;
-                float value = Score(slots) / baseScore * EnemyLoad(before) / EnemyLoad(after);
+                float value = Score(slots) / baseScore * EnemyLoad(before) / EnemyLoad(after) * TimeOf(after) / TimeOf(before);
                 HouseCard card = HouseCard.Of(offer[i].id);
 
                 if (card.Stat == HouseStat.InstantJokers)
@@ -473,6 +487,12 @@ namespace PokerDefense.EditorTools
                     value += card.ValueOf(offer[i].grade) * JokerValue;
                 }
 
+                if (card.Stat == HouseStat.InstantLife)
+                {
+                    value += Mathf.Min(missingLife, card.ValueOf(offer[i].grade)) * LifeValue;
+                }
+
+                value += Change(before, after, HouseStat.LossJokers) * LossJokerValue;
                 value += Change(before, after, HouseStat.BossJokers) * bossWavesLeft * JokerValue;
                 value += Change(before, after, HouseStat.Exchange) * ExchangeValue;
                 value -= Change(before, after, HouseStat.LifeDamage) * LifeDamageValue;
@@ -492,6 +512,11 @@ namespace PokerDefense.EditorTools
         static float EnemyLoad(HouseRule rule)
         {
             return rule == null ? 1f : (1f + rule.Sum(HouseStat.EnemyHp)) * rule.EnemyCount;
+        }
+
+        static float TimeOf(HouseRule rule)
+        {
+            return TypicalTimeLimit + (rule == null ? 0f : rule.Sum(HouseStat.TimeLimit));
         }
 
         static float Change(HouseRule before, HouseRule after, HouseStat stat)

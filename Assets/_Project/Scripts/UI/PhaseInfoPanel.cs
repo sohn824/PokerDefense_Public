@@ -193,7 +193,7 @@ namespace PokerDefense.UI
         {
             timeTrack.gameObject.SetActive(false);
             header.text = Loc.T("phase.wave_enemies");
-            headerRight.text = Loc.F("phase.time_limit", wave.TimeLimit);
+            headerRight.text = Loc.F("phase.time_limit", HouseRule.TimeLimitOf(wave, combat.CurrentRule));
 
             System.Array.Clear(count, 0, count.Length);
             System.Array.Clear(sample, 0, sample.Length);
@@ -234,7 +234,7 @@ namespace PokerDefense.UI
         // 전투 단계 - 남은 시간 막대와 유닛별 피해
         void ShowCombat(CombatContext context)
         {
-            float limit = context.Wave.TimeLimit;
+            float limit = context.TimeLimit;
             float left = Mathf.Max(0f, limit - context.ElapsedTime);
             header.text = Loc.F("phase.time_left", left);
             headerRight.text = Loc.F("phase.enemies_left", context.UnresolvedEnemies, context.TotalEnemies);

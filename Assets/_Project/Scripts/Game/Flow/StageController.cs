@@ -44,15 +44,22 @@ namespace PokerDefense.Game
         public HouseRun House => GameSession.IsHouseRules == false ? null
             : house ?? (house = new HouseRun(new System.Random().Next(1, int.MaxValue), unitTable));
 
-        // 후보 중 index번째 하우스 룰 카드를 고르고, 즉시 받는 조커가 있으면 더함 (호출부는 GameFlowController)
+        // 다음에 고를 하우스 룰 후보 3장 (선택 창과 시뮬레이터가 읽음)
+        public HousePick[] HouseOffer() => House.Offer(Stage.IsLifeFull);
+
+        // 후보 중 index번째 하우스 룰 카드를 고르고, 즉시 받는 조커나 라이프가 있으면 더함 (호출부는 GameFlowController)
         public void PickHouseCard(int index)
         {
-            HousePick pick = House.Pick(index);
+            HousePick pick = House.Pick(index, Stage.IsLifeFull);
             HouseCard card = HouseCard.Of(pick.id);
 
             if (card.Stat == HouseStat.InstantJokers)
             {
                 Stage.AddJokers(Mathf.RoundToInt(card.ValueOf(pick.grade)));
+            }
+            else if (card.Stat == HouseStat.InstantLife)
+            {
+                Stage.AddLife(Mathf.RoundToInt(card.ValueOf(pick.grade)));
             }
 
             Changed?.Invoke();

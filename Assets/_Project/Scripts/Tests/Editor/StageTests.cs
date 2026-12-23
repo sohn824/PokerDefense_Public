@@ -72,6 +72,25 @@ namespace PokerDefense.Tests
         }
 
         [Test]
+        public void 시간_초과_조커는_라이프가_남아야_받고_회복은_시작_라이프까지다()
+        {
+            var stage = new StageContext(MakeStage(15, 3, MakeWave(1, 0), MakeWave(2, 0)));
+            Assert.IsTrue(stage.IsLifeFull);
+
+            stage.ApplyResult(CombatOutcome.TimedOut, 3, 0, 2);
+            Assert.AreEqual(2, stage.Jokers);
+            Assert.IsFalse(stage.IsLifeFull);
+
+            stage.AddLife(1);
+            Assert.AreEqual(13, stage.Life);
+            stage.AddLife(5);
+            Assert.AreEqual(15, stage.Life);
+
+            stage.ApplyResult(CombatOutcome.TimedOut, 15, 0, 2);
+            Assert.AreEqual(2, stage.Jokers, "게임 오버면 받지 않음");
+        }
+
+        [Test]
         public void 보스가_남으면_라이프와_관계없이_패배한다()
         {
             var stage = new StageContext(MakeStage(15, 3, MakeWave(1, 1), MakeWave(2, 0)));

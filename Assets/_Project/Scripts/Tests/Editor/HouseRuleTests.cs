@@ -346,6 +346,97 @@ namespace PokerDefense.Tests
             Assert.AreEqual(4, new CombatContext(new GridBoard(), WaveOf(50, 1, 0.5f, (Boss(100f), 1)), null, rule).JokerReward);
         }
 
+        // rule을 적용해 unit이 적 하나를 shots번 때린 피해 (적은 체력이 커서 죽지 않음)
+        float DamageAfter(UnitInstance unit, HouseRule rule, EnemyDefinition enemy, int shots)
+        {
+            var combat = new CombatContext(BoardWith(unit), WaveOf(21, 0, 100f, (enemy, 1)), null, rule);
+            while (combat.ShotCountOf(unit) < shots)
+            {
+                combat.Tick(0.05f);
+            }
+
+            return combat.TotalDamage;
+        }
+
+        [Test]
+        public void 보스와_체력이_많은_적과_다섯_번째_공격에는_피해를_더_준다()
+        {
+            var unit = new UnitInstance(assets.Unit(10f, range: 100f, pattern: AttackPattern.Multi));
+            EnemyDefinition normal = assets.Enemy(10000f, 0f);
+
+            HouseRule bounty = RuleOf(Rare("bounty_hunter"));
+            Assert.AreEqual(10f * (1f + Value(Rare("bounty_hunter"))), DamageAfter(unit, bounty, Boss(10000f), 1), 0.01f);
+            Assert.AreEqual(10f, DamageAfter(unit, bounty, normal, 1), 0.01f, "보스가 아닌 적");
+
+            // 보정 뒤 체력이 약 33이라 두 번째 발부터는 남은 체력이 80% 아래임
+            HouseRule opening = RuleOf(Rare("opening_bet"));
+            Assert.AreEqual(10f * (1f + Value(Rare("opening_bet"))) + 10f, DamageAfter(unit, opening, assets.Enemy(32f, 0f), 2), 0.01f);
+
+            HouseRule river = RuleOf(Rare("river"));
+            Assert.AreEqual(40f, DamageAfter(unit, river, normal, 4), 0.01f);
+            Assert.AreEqual(50f + 10f * Value(Rare("river")), DamageAfter(unit, river, normal, 5), 0.01f);
+        }
+
+        [Test]
+        public void 트리플_배럴은_3랭크만_플러시_드로우는_플러시만_강하게_하고_스피드_테이블은_모두_빨라진다()
+        {
+            UnitDefinition flush = assets.Unit(10f, pattern: AttackPattern.Multi, id: "flush");
+            HandUnitTable table = TableOf(new[] { (HandCategory.Flush, flush) });
+            var one = new UnitInstance(flush);
+            UnitInstance three = one.Promoted().Promoted();
+            HouseRule barrel = RuleOf(Rare("triple_barrel"));
+
+            Assert.AreEqual(one.AttackPower, HouseRule.PowerOf(one, barrel), 0.001f);
+            Assert.AreEqual(three.AttackPower * (1f + Value(Rare("triple_barrel"))), HouseRule.PowerOf(three, barrel), 0.001f);
+
+            var draw = new HouseRule(new[] { Rare("flush_draw") }, table);
+            Assert.AreEqual(1f + Value(Rare("flush_draw")), draw.PowerOf(flush), 0.0001f);
+            Assert.AreEqual(1f, draw.PowerOf(assets.Unit(10f, pattern: AttackPattern.Multi)), 0.0001f);
+            Assert.AreEqual(1f + Value(Rare("speed_table")), RuleOf(Rare("speed_table")).RateOf(flush), 0.0001f);
+
+            // 스트레이트 속도와 합쳐도 같은 상한을 넘지 않음
+            UnitDefinition straight = assets.Unit(10f, id: "straight");
+            HandUnitTable straights = TableOf(new[] { (HandCategory.Straight, straight) });
+            var fast = new HouseRule(Enumerable.Repeat(Mythic("speed_table"), 6).Concat(Enumerable.Repeat(Mythic("straight_table"), 6)).ToArray(), straights);
+            Assert.AreEqual(3.5f, fast.RateOf(straight), 0.0001f);
+        }
+
+        [Test]
+        public void 제한_시간은_한도_안에서_바뀌고_전투가_그_시간에_끝난다()
+        {
+            WaveDefinition wave = WaveOf(21, 0, 20f, (assets.Enemy(100f, 0f), 1));
+            Assert.AreEqual(26f, HouseRule.TimeLimitOf(wave, RuleOf(Enumerable.Repeat(Mythic("time_bank"), 9).ToArray())), 0.0001f);
+            Assert.AreEqual(20f, HouseRule.TimeLimitOf(wave, null), 0.0001f);
+
+            var combat = new CombatContext(new GridBoard(), wave, null, RuleOf(Enumerable.Repeat(Mythic("speed_table"), 9).ToArray()));
+            Assert.AreEqual(15f, combat.TimeLimit, 0.0001f);
+            TestAssets.Run(combat, 14.5f);
+            Assert.AreEqual(CombatOutcome.InProgress, combat.Outcome);
+            TestAssets.Run(combat, 1f);
+            Assert.AreEqual(CombatOutcome.TimedOut, combat.Outcome);
+        }
+
+        [Test]
+        public void 헤비_나이트는_보스가_아닌_적을_줄이고_체력을_늘린다()
+        {
+            WaveDefinition wave = WaveOf(31, 0, 100f, (assets.Enemy(100f, 0f), 20), (Boss(1000f), 1));
+            HousePick heavy = Rare("heavy_night");
+            var pending = new CombatContext(new GridBoard(), wave, null, RuleOf(heavy)).PendingEnemies().ToList();
+
+            Assert.AreEqual(15, pending.Count(p => p.enemy.Type != EnemyType.Boss));
+            Assert.AreEqual(1, pending.Count(p => p.enemy.Type == EnemyType.Boss));
+            Assert.AreEqual(100f * (1f + Penalty(heavy)) * (1f + HouseRule.EnemyHpBonusFor(1)), pending.First(p => p.enemy.Type != EnemyType.Boss).hp, 0.01f);
+            Assert.AreEqual(0.4f, RuleOf(Mythic("heavy_night"), Mythic("heavy_night")).EnemyCount, 0.0001f);
+        }
+
+        [Test]
+        public void 리바이는_라이프가_가득_차면_나오지_않는다()
+        {
+            bool Offered(bool full) => Enumerable.Range(1, 500).Any(seed => HouseCard.Offer(seed, 0, 26, null, full).Any(p => p.id == "rebuy"));
+            Assert.IsTrue(Offered(false));
+            Assert.IsFalse(Offered(true));
+        }
+
         [Test]
         public void 교체_장수가_줄면_그만큼만_바꿀_수_있고_저장한_기록도_같은_장수로_재현된다()
         {

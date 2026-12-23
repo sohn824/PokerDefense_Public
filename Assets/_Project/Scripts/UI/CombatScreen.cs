@@ -1381,7 +1381,7 @@ namespace PokerDefense.UI
             if (controller.IsFighting)
             {
                 CombatContext combat = controller.LatestCombatContext;
-                float left = Mathf.Max(0f, combat.Wave.TimeLimit - combat.ElapsedTime);
+                float left = Mathf.Max(0f, combat.TimeLimit - combat.ElapsedTime);
                 combatLabel.text = Loc.F("combat.time_left", left, DescribeEnemies(combat));
                 return;
             }

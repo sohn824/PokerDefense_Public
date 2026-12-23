@@ -118,7 +118,8 @@ namespace PokerDefense.Game
         {
             int unresolved = LatestCombatContext.UnresolvedEnemies;
             CombatContext c = LatestCombatContext;
-            stageController.ApplyCombatResult(c.Outcome, c.LifeDamage, c.UnresolvedBosses, c.JokerReward - c.Wave.JokerReward);
+            int bonusJokers = c.Outcome == CombatOutcome.TimedOut ? c.LossJokers : c.JokerReward - c.Wave.JokerReward;
+            stageController.ApplyCombatResult(c.Outcome, c.LifeDamage, c.UnresolvedBosses, bonusJokers);
             CombatFinished?.Invoke(LatestCombatContext.Outcome, unresolved);
         }
     }

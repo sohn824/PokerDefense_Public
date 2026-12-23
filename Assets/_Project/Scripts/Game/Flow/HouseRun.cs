@@ -58,12 +58,13 @@ namespace PokerDefense.Game
         public bool NeedsPick(int waveNumber) => picks.Count < PicksDue(waveNumber);
 
         // 다음에 고를 후보 3장 (NeedsPick일 때만 부름)
-        public HousePick[] Offer() => HouseCard.Offer(Seed, picks.Count, FirstPickWave + picks.Count, Rule);
+        // lifeFull - 라이프가 가득 찼는지 (게임에서는 StageController.HouseOffer가 넣어 부름)
+        public HousePick[] Offer(bool lifeFull = false) => HouseCard.Offer(Seed, picks.Count, FirstPickWave + picks.Count, Rule, lifeFull);
 
-        // 후보 중 index번째를 고름 (고른 카드를 반환)
-        public HousePick Pick(int index)
+        // 후보 중 index번째를 고름 (고른 카드를 반환, lifeFull은 후보를 보여줄 때와 같아야 함)
+        public HousePick Pick(int index, bool lifeFull = false)
         {
-            HousePick pick = Offer()[index];
+            HousePick pick = Offer(lifeFull)[index];
             picks.Add(pick);
             Rebuild();
             return pick;

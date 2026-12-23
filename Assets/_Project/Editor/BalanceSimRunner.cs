@@ -71,6 +71,10 @@ namespace PokerDefense.EditorTools
         static bool organized;
         static int combos;
 
+        // 판 전체에서 받은 조커 수와 직전에 본 보유 조커 수 (요약 파일에 씀)
+        static int jokersGained;
+        static int lastJokers;
+
         // 이번 웨이브에 만든 조합 결과·★3 유닛과 판 전체 누적 (made 열과 요약 파일에 씀)
         static readonly List<string> madeThisWave = new List<string>();
         static readonly Dictionary<string, int> madeTotal = new Dictionary<string, int>();
@@ -223,6 +227,13 @@ namespace PokerDefense.EditorTools
             cardRandom = new System.Random(runId.GetHashCode());
             organized = false;
             combos = 0;
+            jokersGained = 0;
+            lastJokers = stageCtrl.Stage.Jokers;
+            stageCtrl.Changed += () =>
+            {
+                jokersGained += Mathf.Max(0, stageCtrl.Stage.Jokers - lastJokers);
+                lastJokers = stageCtrl.Stage.Jokers;
+            };
             madeThisWave.Clear();
             madeTotal.Clear();
             firstLegendaryWave = 0;
@@ -264,10 +275,12 @@ namespace PokerDefense.EditorTools
 
             if (flow.IsWaitingForHousePick)
             {
+                HousePick[] offer = stageCtrl.HouseOffer();
                 int left = stageCtrl.Stage.TotalWaves - stageCtrl.Stage.WaveIndex;
-                int wanted = System.Array.FindIndex(stageCtrl.House.Offer(), pick => HouseCard.Of(pick.id).Stat.ToString() == cardPolicy);
+                int wanted = System.Array.FindIndex(offer, pick => HouseCard.Of(pick.id).Stat.ToString() == cardPolicy);
                 flow.PickHouseCard(cardPolicy == "random" ? cardRandom.Next(HouseCard.OfferSize)
-                    : wanted >= 0 ? wanted : policy.ChooseHouseCard(stageCtrl.House, BalanceSimPolicy.Snapshot(placement.Board), left / 10));
+                    : wanted >= 0 ? wanted : policy.ChooseHouseCard(stageCtrl.House, offer, BalanceSimPolicy.Snapshot(placement.Board),
+                        left / 10, stageCtrl.Stage.StartingLife - stageCtrl.Stage.Life));
                 return;
             }
 
@@ -602,7 +615,7 @@ namespace PokerDefense.EditorTools
             {
                 runId, StrategyLabel, stage.WaveIndex.ToString(), outcome.ToString(),
                 combat.LatestCombatContext.ElapsedTime.ToString("F1", CultureInfo.InvariantCulture),
-                combat.LatestCombatContext.Wave.TimeLimit.ToString("F0", CultureInfo.InvariantCulture),
+                combat.LatestCombatContext.TimeLimit.ToString("F0", CultureInfo.InvariantCulture),
                 stage.Life.ToString(), stage.Jokers.ToString(),
                 star1.ToString(), star2.ToString(), star3.ToString(), occupied.ToString(),
                 (Time.realtimeSinceStartup - startedRealtime).ToString("F1", CultureInfo.InvariantCulture),
@@ -677,7 +690,7 @@ namespace PokerDefense.EditorTools
 
             string best = stageCtrl.Stats.BestUnit != null ? stageCtrl.Stats.BestUnit.ToString() : "none";
             File.AppendAllText(logPath + ".summary.txt",
-                $"{runId},{StrategyLabel},{reason},wave={stage.WaveIndex}/{stage.TotalWaves},life={stage.Life},summons={stageCtrl.Stats.Summons},bestHand={stageCtrl.Stats.BestHand},bestUnit={best},combos={combos},firstLegendary={firstLegendaryWave},firstMythic={firstMythicWave},cleared={stage.IsCleared},made={string.Join(";", madeTotal.OrderBy(m => m.Key).Select(m => m.Key + ":" + m.Value))},{HouseSummary()}\n");
+                $"{runId},{StrategyLabel},{reason},wave={stage.WaveIndex}/{stage.TotalWaves},life={stage.Life},summons={stageCtrl.Stats.Summons},bestHand={stageCtrl.Stats.BestHand},bestUnit={best},combos={combos},jokers={jokersGained},firstLegendary={firstLegendaryWave},firstMythic={firstMythicWave},cleared={stage.IsCleared},made={string.Join(";", madeTotal.OrderBy(m => m.Key).Select(m => m.Key + ":" + m.Value))},{HouseSummary()}\n");
 
             GameSession.SetSpeed(1f);
             SessionState.SetBool(ActiveKey, false);

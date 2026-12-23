@@ -93,14 +93,26 @@ namespace PokerDefense.Editor
             RectTransform listPage = HouseWindow("ListPanel", root, out GameObject listPanel);
             TMP_Text listTitle = Label("Title", listPage, "적용 중인 하우스 룰", new Vector2(0f, 640f), new Vector2(840f, 90f), 56f);
             listTitle.color = UiStyle.TitleGold;
-            // 고른 카드가 14장이어도 들어가도록 글이 길면 크기를 줄임
-            TMP_Text listBody = Label("Body", listPage, string.Empty, new Vector2(0f, -15f), new Vector2(840f, 1080f), 32f);
+            // 카드 종류가 많으면 창보다 길어지므로 세로로 스크롤함 (투명 Image는 드래그를 받기 위함)
+            RectTransform viewport = Rect("Viewport", listPage, new Vector2(0f, -15f), new Vector2(840f, 1080f));
+            viewport.gameObject.AddComponent<Image>().color = Color.clear;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            ScrollRect scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = viewport;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 45f;
+
+            TMP_Text listBody = Label("Body", viewport, string.Empty, Vector2.zero, Vector2.zero, 30f);
+            RectTransform content = listBody.rectTransform;
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = Vector2.one;
+            content.pivot = new Vector2(0.5f, 1f);
+            listBody.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            scroll.content = content;
             listBody.alignment = TextAlignmentOptions.TopLeft;
             listBody.color = UiStyle.TextBody;
             listBody.lineSpacing = 12f;
-            listBody.enableAutoSizing = true;
-            listBody.fontSizeMin = 24f;
-            listBody.fontSizeMax = 32f;
             Button close = Button("CloseButton", listPage, "닫기", -630f, UiStyle.ButtonPrimary);
 
             Set(screen, "flow", UnityEngine.Object.FindAnyObjectByType<GameFlowController>());
@@ -116,6 +128,7 @@ namespace PokerDefense.Editor
             Set(screen, "listPanel", listPanel);
             Set(screen, "listTitle", listTitle);
             Set(screen, "listBody", listBody);
+            Set(screen, "listScroll", scroll);
             Set(screen, "closeButton", close);
             SetArray(screen, "inputGroups", MenuInputGroups());
 

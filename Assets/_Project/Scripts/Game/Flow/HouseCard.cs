@@ -45,6 +45,24 @@ namespace PokerDefense.Game
         InstantJokers,
         // 손패마다 교체할 수 있는 장수
         Exchange,
+        // 플러시 계열 공격력
+        FlushPower,
+        // 보스에게 주는 피해
+        BossPower,
+        // 체력이 많이 남은 적에게 주는 피해
+        OpeningPower,
+        // 유닛마다 다섯 번째 공격의 피해
+        RiverPower,
+        // ★3 유닛 공격력
+        MaxStarPower,
+        // 모든 유닛 공격 속도
+        AllRate,
+        // 웨이브 제한 시간 (초)
+        TimeLimit,
+        // 고르는 즉시 회복하는 라이프
+        InstantLife,
+        // 시간 초과로 라이프를 잃을 때마다 받는 조커
+        LossJokers,
     }
 
     /**
@@ -101,6 +119,18 @@ namespace PokerDefense.Game
                 .WithPenalty(HouseStat.LifeDamage, 0.5f, 0.75f, 1f),
             new HouseCard("no_change", HouseStat.InstantJokers, 2f, 3f, 5f)
                 .WithPenalty(HouseStat.Exchange, -1f, -1f, -2f),
+            new HouseCard("flush_draw", HouseStat.FlushPower, 0.1f, 0.16f, 0.28f),
+            new HouseCard("bounty_hunter", HouseStat.BossPower, 0.12f, 0.2f, 0.35f),
+            new HouseCard("opening_bet", HouseStat.OpeningPower, 0.15f, 0.25f, 0.45f),
+            new HouseCard("river", HouseStat.RiverPower, 0.2f, 0.35f, 0.6f),
+            new HouseCard("triple_barrel", HouseStat.MaxStarPower, 0.12f, 0.2f, 0.35f),
+            new HouseCard("time_bank", HouseStat.TimeLimit, 0.5f, 1f, 1.5f),
+            new HouseCard("rebuy", HouseStat.InstantLife, 1f, 2f, 3f),
+            new HouseCard("bad_beat", HouseStat.LossJokers, 1f, 1f, 2f),
+            new HouseCard("heavy_night", HouseStat.EnemyCount, -0.25f, -0.35f, -0.45f)
+                .WithPenalty(HouseStat.EnemyHp, 0.25f, 0.4f, 0.6f),
+            new HouseCard("speed_table", HouseStat.AllRate, 0.08f, 0.13f, 0.21f)
+                .WithPenalty(HouseStat.TimeLimit, -1f, -1.5f, -2f),
         };
 
         readonly float[] values;
@@ -162,12 +192,13 @@ namespace PokerDefense.Game
         // 후보 3장 - 판 시드와 지금까지 고른 횟수가 같으면 늘 같음 (이어하기로 다시 뽑을 수 없게)
         // 등급은 장마다 따로 뽑고, 같은 카드는 한 번만, 페널티 카드는 한 장까지만 나옴
         // rule에서 효과나 페널티가 이미 한도에 닿은 카드는 나오지 않음 (골라도 달라지지 않거나 페널티 없이 이득만 받으므로)
-        public static HousePick[] Offer(int seed, int pickCount, int waveNumber, HouseRule rule = null)
+        // lifeFull - 라이프가 가득 찼는지 (라이프를 회복하는 카드가 나오지 않음)
+        public static HousePick[] Offer(int seed, int pickCount, int waveNumber, HouseRule rule = null, bool lifeFull = false)
         {
             var random = new Random(unchecked(seed * 486187739 + pickCount * 16777619));
             float[] odds = OddsFor(waveNumber);
             var pool = new List<HouseCard>(All);
-            pool.RemoveAll(card => IsMaxed(card, rule));
+            pool.RemoveAll(card => IsMaxed(card, rule) || (lifeFull && card.Stat == HouseStat.InstantLife));
             var offer = new HousePick[OfferSize];
 
             for (int i = 0; i < offer.Length; i++)

@@ -163,6 +163,11 @@ namespace PokerDefense.UI
             {
                 line = Loc.F("break.life_lost", s.LifeLost);
 
+                if (s.JokerGained > 0)
+                {
+                    line += Loc.F("break.loss_joker", s.JokerGained);
+                }
+
                 string left = EnemyTypeNames.Unresolved(s.Unresolved);
 
                 if (string.IsNullOrEmpty(left) == false)

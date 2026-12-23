@@ -34,6 +34,10 @@ namespace PokerDefense.Game
         // 난이도가 급격히 오르기 시작하는 웨이브 번호 (없으면 0)
         public int SurgeWave => definition.SurgeWave;
 
+        // 시작 라이프 (회복할 수 있는 최대치)
+        public int StartingLife => definition.StartingLife;
+        public bool IsLifeFull => Life >= StartingLife;
+
         // 라이프 위험 기준 (CombatScreen의 Vignette 기준)
         public int DangerLife => definition.DangerLife;
 
@@ -50,7 +54,7 @@ namespace PokerDefense.Game
 
         // 시간 초과면 라이프를 깎고, 클리어면 조커 보상을 줌 (어느 쪽이든 다음 웨이브로 넘어감)
         // 깎는 라이프 - lifeDamage(CombatContext.LifeDamage)만큼 (상한 없음), 보스가 하나라도 남으면 남은 라이프 전부 (패배)
-        // bonusJokers - 클리어했을 때 웨이브 보상에 더 얹는 조커 (하우스 룰의 보스 웨이브 보상)
+        // bonusJokers - 하우스 룰로 더 받는 조커 (클리어면 웨이브 보상에 얹고, 시간 초과면 라이프가 남았을 때만 받음)
         public void ApplyResult(CombatOutcome outcome, int lifeDamage, int unresolvedBosses, int bonusJokers = 0)
         {
             if (outcome == CombatOutcome.InProgress || IsGameOver || IsAllWavesCleared)
@@ -65,6 +69,7 @@ namespace PokerDefense.Game
             {
                 LastLifeLost = unresolvedBosses > 0 ? Life : Math.Min(lifeDamage, Life);
                 Life -= LastLifeLost;
+                Jokers += IsGameOver ? 0 : bonusJokers;
             }
             else
             {
@@ -78,6 +83,12 @@ namespace PokerDefense.Game
         public void AddJokers(int count)
         {
             Jokers += count;
+        }
+
+        // 하우스 룰 카드를 고르는 즉시 라이프를 회복함 (시작 라이프까지)
+        public void AddLife(int count)
+        {
+            Life = Math.Min(StartingLife, Life + count);
         }
 
         public bool TryUseJoker()
