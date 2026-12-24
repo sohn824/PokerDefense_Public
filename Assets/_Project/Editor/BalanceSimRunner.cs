@@ -297,7 +297,7 @@ namespace PokerDefense.EditorTools
                 int wanted = System.Array.FindIndex(offer, card => card.Stat.ToString() == cardPolicy);
                 flow.PickHouseCard(cardPolicy == "random" ? cardRandom.Next(HouseCard.OfferSize)
                     : wanted >= 0 ? wanted : policy.ChooseHouseCard(stageCtrl.House, offer, BalanceSimPolicy.Snapshot(placement.Board),
-                        left, stageCtrl.Stage.StartingLife - stageCtrl.Stage.Life));
+                        left, stageCtrl.Stage.MaxLife - stageCtrl.Stage.Life));
                 return;
             }
 

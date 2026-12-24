@@ -8,7 +8,7 @@ namespace PokerDefense.Game
     /**
      * HouseMoment
      *
-     * 웨이브마다 달라지는 하우스 룰 효과의 조건 (확정한 손패와 라이프)
+     * 웨이브마다 달라지는 하우스 룰 효과의 조건 (확정한 손패, 라이프, 직전 웨이브 결과 등)
      * 전투를 시작할 때 정해 CombatContext에 넘기므로 전투 중에는 바뀌지 않음
      */
     public readonly struct HouseMoment
@@ -23,9 +23,18 @@ namespace PokerDefense.Game
         public const int MaxBankJokers = 10;
         public const int MaxRushStreak = 15;
 
+        // 핫 스트릭이 세는 연속 횟수의 한도
+        public const int MaxHandStreak = 5;
+
         // hand - 확정한 손패의 족보 (아직 확정하지 않았으면 null)
         // clearStreak - 직전까지 연속으로 클리어한 웨이브 수
-        public HouseMoment(HandCategory? hand, int usedExchanges, int life, bool lifeFull = false, int jokers = 0, int clearStreak = 0)
+        // lostLastWave - 직전 웨이브가 시간 초과였는지
+        // usedJoker - 이번 손패에 조커를 넣었는지
+        // hasRetired - 이번 웨이브에 유닛을 퇴장시켰는지
+        // handStreak - 이번 손패까지 같은 계열로 이어서 확정한 횟수 (첫 손패는 0)
+        // potPower - 빌드 더 팟으로 지금까지 쌓인 공격력
+        public HouseMoment(HandCategory? hand, int usedExchanges, int life, bool lifeFull = false, int jokers = 0, int clearStreak = 0,
+            bool lostLastWave = false, bool usedJoker = false, bool hasRetired = false, bool isBossWave = false, int handStreak = 0, float potPower = 0f)
         {
             Hand = hand;
             IsStandPat = hand.HasValue && usedExchanges <= StandPatExchanges;
@@ -35,6 +44,13 @@ namespace PokerDefense.Game
             IsDeepStack = lifeFull;
             Jokers = Mathf.Min(jokers, MaxBankJokers);
             ClearStreak = Mathf.Min(clearStreak, MaxRushStreak);
+            IsTilted = lostLastWave;
+            IsColdCall = hand.HasValue && usedExchanges >= RoundContext.HandSize;
+            IsWildDraw = hand.HasValue && usedJoker;
+            HasRetired = hasRetired;
+            IsBossWave = isBossWave;
+            HandStreak = hand.HasValue ? Mathf.Min(handStreak, MaxHandStreak) : 0;
+            PotPower = potPower;
         }
 
         public HandCategory? Hand { get; }
@@ -53,6 +69,24 @@ namespace PokerDefense.Game
         // 한도 안에서 센 조커 수와 연속 클리어 수
         public int Jokers { get; }
         public int ClearStreak { get; }
+
+        // 직전 웨이브가 시간 초과였는지
+        public bool IsTilted { get; }
+
+        // 5장을 모두 교체하고 확정했는지, 조커를 넣어 확정했는지
+        public bool IsColdCall { get; }
+        public bool IsWildDraw { get; }
+
+        // 이번 웨이브에 유닛을 퇴장시켰는지 (배치 대기 유닛 포기 포함)
+        public bool HasRetired { get; }
+
+        public bool IsBossWave { get; }
+
+        // 한도 안에서 센 같은 계열 손패의 연속 횟수
+        public int HandStreak { get; }
+
+        // 빌드 더 팟으로 쌓인 공격력
+        public float PotPower { get; }
     }
 
     /**
@@ -89,6 +123,13 @@ namespace PokerDefense.Game
         const float MaxLifeDamage = 2f;
         const float MaxBossJokers = 3f;
         const float MaxLossJokers = 3f;
+        // 전설과 신화의 확률은 두 배까지
+        const float MaxHighOdds = 1f;
+        // 퇴장 점수 배율 (1을 뺀 값)
+        const float MinRetireRate = -0.5f;
+        const float MinRetireGoal = -2f;
+        // 히어로 콜은 5배까지
+        const float MaxHeroPower = 4f;
         // 제한 시간은 초 단위
         const float MinTimeLimit = -5f;
         const float MaxTimeLimit = 6f;
@@ -99,7 +140,7 @@ namespace PokerDefense.Game
         // 남은 체력이 이 비율 이하인 적에게 ValuePower를 적용함
         public const float ValueHp = 0.5f;
 
-        // StealRate를 받는 웨이브 첫 시간과 LastCallPower를 받는 마지막 시간 (초)
+        // StealRate와 EarlyPower를 적용하는 웨이브 첫 시간과 LastCallPower를 받는 마지막 시간 (초)
         public const float ClockSeconds = 10f;
 
         // DoubleTap으로 한 번 더 쏘는 공격 간격
@@ -107,6 +148,15 @@ namespace PokerDefense.Game
 
         // DoubleUp으로 소환 유닛이 ★2로 나오는 웨이브 간격
         public const int DoubleUpWaves = 5;
+
+        // SummonTwice로 같은 유닛을 2기 소환하는 웨이브 간격
+        public const int SummonTwiceWaves = 10;
+
+        // 처치하지 못한 적이 이만큼 이하면 DeadMoneyPower를 적용함
+        public const int DeadMoneyEnemies = 5;
+
+        // 더블 스택을 고른 뒤에 고른 일반과 희귀 카드의 이로운 값에 곱하는 배율
+        const float StackedValue = 2f;
 
         // TripsPower를 받는 같은 종류 유닛 수
         public const int TripsCount = 3;
@@ -120,7 +170,7 @@ namespace PokerDefense.Game
         // 카드를 고를 때마다 늘어나는 적 체력 (보스 포함, 쌓인 효과를 상쇄하는 난이도 보정)
         // 카드가 적은 초반 보스는 조금만, 효과가 많이 쌓인 후반은 크게 오르도록 고른 횟수의 제곱을 더함
         const float EnemyHpPerPick = 0.01f;
-        const float EnemyHpGrowth = 0.0019f;
+        const float EnemyHpGrowth = 0.0014f;
 
         // 신화 카드가 여러 장 모이는 후반에는 이만큼 고른 뒤부터 적 체력을 더 올림
         const int LatePicks = 60;
@@ -149,7 +199,8 @@ namespace PokerDefense.Game
         {
             foreach (HouseCard card in picks)
             {
-                sums[(int)card.Stat] += card.Value;
+                // 고른 순서대로 더하므로 더블 스택은 그 뒤에 고른 카드에만 적용됨
+                sums[(int)card.Stat] += ValueOf(this, card);
             }
 
             // 인슈어런스는 먼저 고른 카드의 페널티도 줄이므로 이로운 값을 모두 더한 뒤에 셈
@@ -169,12 +220,20 @@ namespace PokerDefense.Game
             }
         }
 
+        // rule에서 card를 고를 때 받는 이로운 값 (rule이 null이면 카드에 적힌 값)
+        // 더블 스택을 이미 골랐으면 일반과 희귀 카드는 2배 (페널티는 그대로)
+        public static float ValueOf(HouseRule rule, HouseCard card)
+        {
+            bool stacked = rule != null && card.Grade <= HouseGrade.Rare && rule.Sum(HouseStat.DoubleStack) > 0f;
+            return card.Value * (stacked ? StackedValue : 1f);
+        }
+
         // rule에서 card의 페널티로 받는 값 (rule이 null이면 카드에 적힌 값)
         // 라이프는 정수라 이로운 쪽으로 올림
         public static float PenaltyOf(HouseRule rule, HouseCard card)
         {
             float penalty = card.Penalty * (rule == null ? 1f : 1f - rule.Sum(HouseStat.PenaltyCut));
-            return card.PenaltyStat == HouseStat.InstantLife ? Mathf.Ceil(penalty) : penalty;
+            return card.PenaltyStat == HouseStat.MaxLife ? Mathf.Ceil(penalty) : penalty;
         }
 
         // stat의 합산 값 (하한과 상한을 적용한 값, 배율은 1을 뺀 값)
@@ -209,6 +268,8 @@ namespace PokerDefense.Game
                 case HouseStat.AllRate:
                 case HouseStat.StealRate:
                 case HouseStat.CornerRate:
+                case HouseStat.FullRingRate:
+                case HouseStat.FinalTableRate:
                     return Mathf.Clamp(value, MinMultiplier - 1f, MaxRate);
                 case HouseStat.Area:
                     return Mathf.Min(MaxArea, value);
@@ -222,8 +283,18 @@ namespace PokerDefense.Game
                     return Mathf.Min(MaxBossJokers, value);
                 case HouseStat.LossJokers:
                     return Mathf.Min(MaxLossJokers, value);
+                case HouseStat.HighOdds:
+                    return Mathf.Min(MaxHighOdds, value);
                 case HouseStat.TimeLimit:
                     return Mathf.Clamp(value, MinTimeLimit, MaxTimeLimit);
+                case HouseStat.RetireRate:
+                    return Mathf.Max(MinRetireRate, value);
+                case HouseStat.RetireGoal:
+                    return Mathf.Max(MinRetireGoal, value);
+                case HouseStat.HeroPower:
+                    return Mathf.Min(MaxHeroPower, value);
+                case HouseStat.ExchangeTurns:
+                    return Mathf.Min(1f, value);
                 case HouseStat.Exchange:
                     return Mathf.Max(MinExchange - RoundContext.HandSize, value);
                 default:
@@ -280,8 +351,33 @@ namespace PokerDefense.Game
         // 패배할 때 한 번 이어 가는 라이프 (없으면 0)
         public int ReEntryLife => Mathf.RoundToInt(Sum(HouseStat.ReEntry));
 
+        // 회복할 수 있는 최대 라이프에 더하는 값 (0 이하)
+        public int MaxLifeBonus => Mathf.RoundToInt(Sum(HouseStat.MaxLife));
+
         // 손패마다 교체할 수 있는 장수 (인슈어런스로 0.5장이 남으면 이로운 쪽으로 올림)
         public int ExchangeLimit => RoundContext.HandSize + Mathf.CeilToInt(Sum(HouseStat.Exchange));
+
+        // 손패마다 교체할 수 있는 횟수 (언더 더 건이면 한 번, 인슈어런스로 페널티가 줄었으면 두 번, 없으면 제한 없음)
+        public int ExchangeTurns
+        {
+            get
+            {
+                float penalty = Sum(HouseStat.ExchangeTurns);
+                return penalty <= 0f ? int.MaxValue : penalty < 1f ? 2 : 1;
+            }
+        }
+
+        // waveNumber 웨이브에 같은 유닛을 2기 소환하는지
+        public bool IsSummonTwice(int waveNumber) => waveNumber % SummonTwiceWaves == 0 && Sum(HouseStat.SummonTwice) > 0f;
+
+        // 이번 손패로 소환한 유닛의 공격력에 곱하는 배율
+        public float HeroScale => 1f + Sum(HouseStat.HeroPower);
+
+        // 조커 1장을 받는 데 필요한 퇴장 점수에 더하는 값 (0 이하)
+        public int RetireGoalBonus => Mathf.RoundToInt(Sum(HouseStat.RetireGoal));
+
+        // 퇴장 점수 points에 레이크를 적용한 값 (올림)
+        public int RetirePointsOf(int points) => Mathf.CeilToInt(points * (1f + Sum(HouseStat.RetireRate)));
 
         // 적 종류에 맞는 체력 배율
         // 난이도 보정은 카드 효과에 곱함 (더하면 스웜 나이트의 체력 감소가 후반으로 갈수록 묽어짐)
@@ -307,9 +403,21 @@ namespace PokerDefense.Game
 
         // 맞는 적과 공격 순서에 따라 공격력 배율에 더하는 값
         // shotCount - 때리는 유닛이 이번 전투에서 쏜 횟수 (이번 공격 포함)
-        public float HitBonusOf(EnemyInstance enemy, int shotCount)
+        // unresolved - 처치하지 못한 적 수 (아직 안 나온 적 포함)
+        public float HitBonusOf(EnemyInstance enemy, int shotCount, int unresolved)
         {
-            float bonus = enemy.Definition.Type == EnemyType.Boss ? Sum(HouseStat.BossPower) : 0f;
+            float bonus = TypeBonusOf(enemy.Definition.Type);
+
+            // 체력이 그대로면 아직 맞지 않은 적
+            if (enemy.Hp >= enemy.MaxHp)
+            {
+                bonus += Sum(HouseStat.OverbetPower);
+            }
+
+            if (unresolved <= DeadMoneyEnemies)
+            {
+                bonus += Sum(HouseStat.DeadMoneyPower);
+            }
 
             if (enemy.Hp >= enemy.MaxHp * OpeningHp)
             {
@@ -329,25 +437,46 @@ namespace PokerDefense.Game
             return bonus;
         }
 
-        // 이번 웨이브의 조건에 따라 공격력 배율에 더하는 값
-        public float MomentBonusOf(UnitDefinition unit, HouseMoment moment)
+        float TypeBonusOf(EnemyType type)
         {
-            float bonus = (moment.IsStandPat ? Sum(HouseStat.StandPatPower) : 0f)
+            switch (type)
+            {
+                case EnemyType.Boss: return Sum(HouseStat.BossPower);
+                case EnemyType.Swarm: return Sum(HouseStat.SwarmPower);
+                case EnemyType.Runner: return Sum(HouseStat.RunnerPower);
+                case EnemyType.Tank: return Sum(HouseStat.TankPower);
+                default: return 0f;
+            }
+        }
+
+        // 이번 웨이브의 조건에 따라 공격력 배율에 더하는 값
+        public float MomentBonusOf(UnitDefinition unit, HouseMoment moment) => SharedMomentBonusOf(moment) + HotHandBonusOf(unit, moment);
+
+        // MomentBonusOf 중 모든 유닛이 똑같이 받는 값
+        float SharedMomentBonusOf(HouseMoment moment)
+        {
+            return (moment.IsStandPat ? Sum(HouseStat.StandPatPower) : 0f)
                 + (moment.IsBluff ? Sum(HouseStat.BluffPower) : 0f)
                 + (moment.IsDeepStack ? Sum(HouseStat.DeepStackPower) : 0f)
-                + moment.Jokers * Sum(HouseStat.JokerBankPower) + moment.ClearStreak * Sum(HouseStat.RushPower);
+                + moment.Jokers * Sum(HouseStat.JokerBankPower) + moment.ClearStreak * Sum(HouseStat.RushPower)
+                + (moment.IsTilted ? Sum(HouseStat.TiltPower) : 0f)
+                + (moment.IsColdCall ? Sum(HouseStat.ColdCallPower) : 0f)
+                + (moment.IsWildDraw ? Sum(HouseStat.WildDrawPower) : 0f)
+                + (moment.HasRetired ? Sum(HouseStat.MuckPower) : 0f)
+                + moment.HandStreak * Sum(HouseStat.HandStreakPower) + moment.PotPower
+                + (moment.IsShortStack ? Sum(HouseStat.ShortStackPower) : 0f);
+        }
 
-            if (moment.IsShortStack)
-            {
-                bonus += Sum(HouseStat.ShortStackPower);
-            }
+        // 확정한 손패와 unit의 계열에 따라 공격력 배율에 더하는 값
+        public float HotHandBonusOf(UnitDefinition unit, HouseMoment moment)
+        {
+            return moment.Hand.HasValue ? Sum(HouseStat.HotHandPower) * ShareOf(FamilyOf(unit), FamilyOf(moment.Hand.Value)) : 0f;
+        }
 
-            if (moment.Hand.HasValue)
-            {
-                bonus += Sum(HouseStat.HotHandPower) * ShareOf(FamilyOf(unit), FamilyOf(moment.Hand.Value));
-            }
-
-            return bonus;
+        // 종류와 자리에 관계없이 모든 유닛의 공격력 배율에 더하는 값 (목록 창에 보임)
+        public float SharedPowerOf(IReadOnlyList<UnitInstance> slots, HouseMoment moment)
+        {
+            return Sum(HouseStat.AllPower) + SharedMomentBonusOf(moment) + KindBonusOf(slots) + EmptyBonusOf(slots);
         }
 
         // unit이 slot에 있을 때 상하좌우의 유닛에 따라 공격력 배율에 더하는 값
@@ -421,11 +550,23 @@ namespace PokerDefense.Game
             return count >= TripsCount ? bonus : 0f;
         }
 
+        // slot이 보드 맨 윗줄이면 공격력 배율에 더하는 값
+        public float TopRowBonusOf(int slot) => slot >= 0 && slot < GridBoard.Columns ? Sum(HouseStat.TopRowPower) : 0f;
+
+        // slot의 양옆에 모두 유닛이 있으면 공격력 배율에 더하는 값
+        public float SqueezeBonusOf(IReadOnlyList<UnitInstance> slots, int slot)
+        {
+            float bonus = Sum(HouseStat.SqueezePower);
+            int column = slot % GridBoard.Columns;
+            return bonus != 0f && slot >= 0 && column > 0 && column < GridBoard.Columns - 1
+                && slots[slot - 1] != null && slots[slot + 1] != null ? bonus : 0f;
+        }
+
         // unit이 slot에 있을 때 보드 배치에 따라 더하는 값의 합
         public float BoardBonusOf(UnitDefinition unit, IReadOnlyList<UnitInstance> slots, int slot)
         {
             return MateBonusOf(unit, slots, slot) + KindBonusOf(slots) + EmptyBonusOf(slots)
-                + IsolatedBonusOf(slots, slot) + TripsBonusOf(unit, slots);
+                + IsolatedBonusOf(slots, slot) + TripsBonusOf(unit, slots) + TopRowBonusOf(slot) + SqueezeBonusOf(slots, slot);
         }
 
         // 조건과 보드 배치에 따라 더하는 값의 합
@@ -442,11 +583,39 @@ namespace PokerDefense.Game
             return corner ? Sum(HouseStat.CornerRate) : 0f;
         }
 
+        // slot이 있는 가로줄이 유닛으로 꽉 찼으면 공격 속도 배율에 더하는 값
+        public float FullRingRateOf(IReadOnlyList<UnitInstance> slots, int slot)
+        {
+            float bonus = Sum(HouseStat.FullRingRate);
+            if (bonus == 0f || slot < 0)
+            {
+                return 0f;
+            }
+
+            int first = slot - slot % GridBoard.Columns;
+            for (int i = first; i < first + GridBoard.Columns; i++)
+            {
+                if (slots[i] == null)
+                {
+                    return 0f;
+                }
+            }
+
+            return bonus;
+        }
+
+        // 보드 배치에 따라 공격 속도 배율에 더하는 값의 합
+        public float BoardRateOf(IReadOnlyList<UnitInstance> slots, int slot) => CornerRateOf(slot) + FullRingRateOf(slots, slot);
+
         // 웨이브를 시작한 지 elapsed초일 때 공격 속도 배율에 더하는 값
         public float ClockRateOf(float elapsed) => elapsed <= ClockSeconds ? Sum(HouseStat.StealRate) : 0f;
 
-        // 제한 시간이 remaining초 남았을 때 공격력 배율에 더하는 값
-        public float ClockPowerOf(float remaining) => remaining <= ClockSeconds ? Sum(HouseStat.LastCallPower) : 0f;
+        // 웨이브를 시작한 지 elapsed초이고 제한 시간이 remaining초 남았을 때 공격력 배율에 더하는 값
+        public float ClockPowerOf(float elapsed, float remaining)
+        {
+            return (elapsed <= ClockSeconds ? Sum(HouseStat.EarlyPower) : 0f)
+                + (remaining <= ClockSeconds ? Sum(HouseStat.LastCallPower) : 0f);
+        }
 
         // unit이 족보 계열 효과를 받을 수 있는지 (하이카드와 재료에 계열이 없는 유닛은 와일드 테이블이 있어야 함)
         public bool HasFamily(UnitDefinition unit) => FamilyOf(unit) != Family.None || Sum(HouseStat.WildFamily) > 0f;
@@ -536,6 +705,9 @@ namespace PokerDefense.Game
                 bonus += Sum(HouseStat.HighCardPower);
             }
 
+            bonus += unit.CombinationOnly ? Sum(HouseStat.ComboPower) : unit.Special ? Sum(HouseStat.SpecialPower) : 0f;
+            bonus += unit.Rarity == UnitRarity.Common ? Sum(HouseStat.CommonPower) : 0f;
+
             return Mathf.Max(MinMultiplier, 1f + bonus);
         }
 
@@ -570,7 +742,7 @@ namespace PokerDefense.Game
         }
 
         // 빅 핸드의 배율은 다른 공격 속도 효과를 합친 뒤에 곱함
-        // bonus - 유닛만으로 정해지지 않는 값 (CornerRateOf와 ClockRateOf, 화면에 보일 공격 속도면 ClockRateOf는 뺌)
+        // bonus - 유닛만으로 정해지지 않는 값 (BoardRateOf와 ClockRateOf, 화면에 보일 공격 속도면 ClockRateOf는 뺌)
         public static float RateOf(UnitInstance unit, HouseRule rule, HouseMoment moment = default, float bonus = 0f)
         {
             if (rule == null)
@@ -579,7 +751,8 @@ namespace PokerDefense.Game
             }
 
             float bigHand = moment.IsBigHand ? 1f + rule.Sum(HouseStat.BigHandRate) : 1f;
-            return unit.AttacksPerSecond * rule.RateOf(unit.Definition, bonus) * bigHand;
+            float finalTable = moment.IsBossWave ? rule.Sum(HouseStat.FinalTableRate) : 0f;
+            return unit.AttacksPerSecond * rule.RateOf(unit.Definition, bonus + finalTable) * bigHand;
         }
 
         public static float RangeOf(UnitInstance unit, HouseRule rule)
@@ -628,6 +801,9 @@ namespace PokerDefense.Game
                 }
             }
         }
+
+        // 두 손패의 계열이 겹치는지 (하이카드는 계열이 없어 늘 false)
+        public static bool SharesFamily(HandCategory a, HandCategory b) => (FamilyOf(a) & FamilyOf(b)) != 0;
 
         static Family FamilyOf(HandCategory hand)
         {

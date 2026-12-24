@@ -1,4 +1,3 @@
-using System.Linq;
 using System.Text;
 using PokerDefense.Game;
 using TMPro;
@@ -12,7 +11,8 @@ namespace PokerDefense.UI
      *
      * 하우스 룰 판의 카드 선택 창과 지금 적용 중인 룰 목록 창
      * 선택 창 - GameFlowController가 고를 차례를 알리면 후보 3장을 띄우고, 하나를 눌러야 닫힘
-     * 목록 창 - 고른 카드가 있으면 보이는 "룰 N" 버튼으로 열고, 열려 있는 동안 게임을 멈춤 (전투 중에도 열 수 있음)
+     * 목록 창 - 효과 탭과 고른 카드 탭으로 나뉨
+     *           고른 카드가 있으면 보이는 "룰 N" 버튼으로 열고, 열려 있는 동안 게임을 멈춤 (전투 중에도 열 수 있음)
      */
     public sealed class HouseRuleScreen : MonoBehaviour
     {
@@ -22,27 +22,10 @@ namespace PokerDefense.UI
         // 전투 중에 버튼을 올리는 거리 (전투 중에는 적 구성 바가 사라지므로 그 자리로 올려 트랙의 적을 가리지 않음)
         const float FightingLift = 60f;
 
-        // 목록 창에서 합산 효과를 보여주는 순서 (신화, 이로운 값, 페널티 순서, 즉시 받는 조커와 라이프는 이미 받아 제외)
-        static readonly HouseStat[] TotalOrder =
-        {
-            HouseStat.WildFamily, HouseStat.FoldHp, HouseStat.BigHandRate, HouseStat.WaveJokers,
-            HouseStat.DoubleTap, HouseStat.Overkill, HouseStat.DoubleUp, HouseStat.ReEntry, HouseStat.NoCommon, HouseStat.PenaltyCut,
-            HouseStat.AllPower, HouseStat.PairPower, HouseStat.SetPower, HouseStat.StraightPower, HouseStat.FlushPower, HouseStat.HighCardPower,
-            HouseStat.SinglePower, HouseStat.MultiPower, HouseStat.OneStarPower, HouseStat.TwoStarPower, HouseStat.MaxStarPower,
-            HouseStat.BossPower, HouseStat.OpeningPower, HouseStat.ValuePower, HouseStat.RiverPower, HouseStat.LastCallPower,
-            HouseStat.StandPatPower, HouseStat.BluffPower, HouseStat.HotHandPower, HouseStat.ShortStackPower, HouseStat.DeepStackPower,
-            HouseStat.JokerBankPower, HouseStat.RushPower,
-            HouseStat.MatePower, HouseStat.IsolatedPower, HouseStat.TripsPower, HouseStat.KindPower, HouseStat.EmptyPower,
-            HouseStat.AllRate, HouseStat.StraightRate, HouseStat.StealRate, HouseStat.CornerRate, HouseStat.FlushRange, HouseStat.Spread, HouseStat.Area,
-            HouseStat.TimeLimit, HouseStat.BossJokers, HouseStat.LossJokers, HouseStat.EnemyHp,
-            HouseStat.StraightFlushPower, HouseStat.AllRange, HouseStat.EnemyCount, HouseStat.LifeDamage, HouseStat.Exchange,
-        };
-
-        const string BuffHex = "#6FD08C";
-
         [SerializeField] GameFlowController flow;
         [SerializeField] StageController stage;
         [SerializeField] CombatController combat;
+        [SerializeField] PlacementController placement;
 
         [Header("선택 창")]
         [SerializeField] GameObject pickPanel;
@@ -56,6 +39,8 @@ namespace PokerDefense.UI
         [SerializeField] Button openButton;
         [SerializeField] GameObject listPanel;
         [SerializeField] TMP_Text listTitle;
+        [SerializeField] Button effectTab;
+        [SerializeField] Button cardTab;
         [SerializeField] TMP_Text listBody;
         [SerializeField] ScrollRect listScroll;
         [SerializeField] Button closeButton;
@@ -85,6 +70,8 @@ namespace PokerDefense.UI
 
             openButton.onClick.AddListener(OpenList);
             closeButton.onClick.AddListener(CloseList);
+            effectTab.onClick.AddListener(() => ShowTab(false));
+            cardTab.onClick.AddListener(() => ShowTab(true));
             flow.HousePickRequested += ShowPick;
             pickPanel.SetActive(false);
             listPanel.SetActive(false);
@@ -125,11 +112,9 @@ namespace PokerDefense.UI
         {
             HouseRule rule = stage.House.Rule;
             HouseCard[] offer = stage.HouseOffer();
-            int picked = stage.House.Picks.Count;
 
             pickTitle.text = Loc.T("house.pick_title");
-            pickNote.text = Loc.F("house.pick_note",
-                HouseCardText.Percent(HouseRule.EnemyHpBonusFor(picked)), HouseCardText.Percent(HouseRule.EnemyHpBonusFor(picked + 1)));
+            pickNote.text = Loc.T("house.pick_note");
 
             for (int i = 0; i < cards.Length; i++)
             {
@@ -149,7 +134,7 @@ namespace PokerDefense.UI
             var text = new StringBuilder();
 
             text.Append($"<size=80%>{UnitRarityNames.Tag(rarity)}</size>\n<size=135%><b>{HouseCardText.Name(card.Id)}</b></size>");
-            AppendEffect(text, card.Stat, card.Value, rule, BuffHex);
+            AppendEffect(text, card.Stat, HouseRule.ValueOf(rule, card), rule, HouseCardText.BuffHex);
 
             if (card.PenaltyStat.HasValue)
             {
@@ -161,13 +146,15 @@ namespace PokerDefense.UI
 
         static void AppendEffect(StringBuilder text, HouseStat stat, float amount, HouseRule rule, string color)
         {
-            text.Append($"\n<color={color}>{HouseCardText.Effect(stat, amount)}</color>");
+            float now = rule == null || HouseCardText.IsInstant(stat) ? 0f : HouseCardText.Applied(stat, rule.Sum(stat));
+            float total = HouseCardText.Applied(stat, HouseRule.SumAfter(rule, stat, amount));
+            // 장수로 세는 값은 실제로 달라지는 만큼 적음 (인슈어런스로 0.5장씩 줄면 두 장을 골라야 1장이 줄어듦)
+            bool whole = stat == HouseStat.Exchange || stat == HouseStat.Spread;
+            text.Append($"\n<color={color}>{HouseCardText.Effect(stat, whole ? total - now : amount)}</color>");
 
-            // 즉시 받는 조커와 라이프는 쌓이는 값이 아니라 합계를 적지 않음
-            float now = rule == null || stat == HouseStat.InstantJokers || stat == HouseStat.InstantLife ? 0f : rule.Sum(stat);
             if (now != 0f)
             {
-                string after = HouseCardText.Value(stat, HouseRule.SumAfter(rule, stat, amount));
+                string after = HouseCardText.Value(stat, total);
                 text.Append($"\n<size=82%><color={UiStyle.MutedHex}>{Loc.F("house.now", HouseCardText.Value(stat, now), after)}</color></size>");
             }
         }
@@ -199,50 +186,24 @@ namespace PokerDefense.UI
             }
 
             listTitle.text = Loc.T("house.list_title");
-            listBody.text = ListText(stage.House);
             listPanel.SetActive(true);
-            // 열 때마다 맨 위부터 보여줌
-            listScroll.StopMovement();
-            listScroll.content.anchoredPosition = Vector2.zero;
+            ShowTab(false);
             GameSession.SetPaused(true);
         }
 
-        // 위에는 합산 효과, 아래에는 고른 카드 이름과 장수 (한 줄에 두 종류, 높은 등급을 먼저 두고 많이 고른 순서)
-        // 이름 색은 카드 등급
-        static string ListText(HouseRun house)
+        // showCards - 고른 카드 탭이면 true, 효과 탭이면 false
+        void ShowTab(bool showCards)
         {
-            var text = new StringBuilder($"<color={UiStyle.GoldHex}><b>{Loc.T("house.list_total")}</b></color>");
-            HouseRule rule = house.Rule;
+            effectTab.GetComponent<ButtonSkin>().StyleTab(showCards == false);
+            cardTab.GetComponent<ButtonSkin>().StyleTab(showCards);
+            effectTab.GetComponentInChildren<TMP_Text>(true).text = Loc.T("house.list_total");
+            cardTab.GetComponentInChildren<TMP_Text>(true).text = Loc.F("house.list_picks", stage.House.Picks.Count);
+            listBody.text = showCards ? HouseListText.Cards(stage.House)
+                : HouseListText.Effects(stage.House, stage.Stage, placement.Board, combat.CurrentMoment);
 
-            foreach (HouseStat stat in TotalOrder)
-            {
-                float value = rule.Sum(stat);
-                if (value != 0f)
-                {
-                    string color = IsGood(stat, value) ? BuffHex : UiStyle.WarningHex;
-                    text.Append($"\n<color={color}>{HouseCardText.Effect(stat, value)}</color>");
-                }
-            }
-
-            text.Append($"\n<color={UiStyle.WarningHex}>{Loc.F("house.list_enemy_hp", HouseCardText.Percent(rule.EnemyHpBonus))}</color>");
-            text.Append($"\n\n<color={UiStyle.GoldHex}><b>{Loc.F("house.list_picks", house.Picks.Count)}</b></color>");
-
-            int shown = 0;
-            foreach (var group in house.Picks.GroupBy(card => card)
-                .OrderByDescending(group => group.Key.Grade).ThenByDescending(group => group.Count()))
-            {
-                text.Append(shown++ % 2 == 0 ? "\n" : "<pos=52%>")
-                    .Append($"<color={UnitRarityNames.HexOf(HouseCardText.RarityOf(group.Key.Grade))}>{HouseCardText.Name(group.Key.Id)}</color> x{group.Count()}");
-            }
-
-            return text.ToString();
-        }
-
-        // 적의 수와 라이프 피해는 늘면, 적의 체력은 줄면 이로움이 뒤집히는 값
-        static bool IsGood(HouseStat stat, float value)
-        {
-            bool lowerIsBetter = stat == HouseStat.EnemyHp || stat == HouseStat.EnemyCount || stat == HouseStat.LifeDamage;
-            return lowerIsBetter ? value < 0f : value > 0f;
+            // 탭을 바꿀 때마다 맨 위부터 보여줌
+            listScroll.StopMovement();
+            listScroll.content.anchoredPosition = Vector2.zero;
         }
 
         void CloseList()

@@ -30,6 +30,12 @@ namespace PokerDefense.Game
         // 연속으로 클리어한 웨이브 수와 리엔트리를 썼는지 (이 값이 없던 저장은 0과 false로 읽힘)
         public int clearStreak;
         public bool hasReEntered;
+        // 하우스 룰 조건이 보는 기록 (이 값이 없던 저장은 0과 false로 읽힘)
+        // lastHand는 족보 번호에 1을 더한 값 (0이면 없음)
+        public bool hasRetired;
+        public int lastHand;
+        public int handStreak;
+        public float potPower;
 
         // Run 진행
         public int roundNumber;
@@ -59,6 +65,10 @@ namespace PokerDefense.Game
         // 배치 대기 유닛 - 없으면 빈 문자열과 랭크 0
         public string pendingUnitId = string.Empty;
         public int pendingStar;
+        // 배치 대기 유닛 뒤에 이어서 나올 같은 유닛 수
+        public int pendingCopies;
+        // 이번 손패로 소환한 유닛이 있는 칸 (n번 비트 = n번 칸)
+        public int summonedSlots;
 
         // 결과 기록 - 최고 족보가 없으면 -1, 최고 유닛이 없으면 빈 문자열과 랭크 0
         public int summons;

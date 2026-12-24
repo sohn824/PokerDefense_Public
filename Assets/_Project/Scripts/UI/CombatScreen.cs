@@ -1360,7 +1360,7 @@ namespace PokerDefense.UI
 
             // 퇴장할지 바로 정할 수 있게 0이어도 늘 보여줌
             jokerHud ??= new JokerHud(jokerLabel, jokerCardFront, jokerEmblem);
-            jokerHud.Show(stage.Jokers, stage.RetirePoints);
+            jokerHud.Show(stage.Jokers, stage.RetirePoints, stage.RetireGoal);
 
             if (stage.IsGameOver)
             {

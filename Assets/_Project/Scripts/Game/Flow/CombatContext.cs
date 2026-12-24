@@ -257,7 +257,7 @@ namespace PokerDefense.Game
         public HouseMoment Moment { get; }
 
         // 클리어했을 때 받는 조커 (웨이브 보상 + 하우스 룰 효과)
-        public int JokerReward => Wave.JokerReward + (Rule == null ? 0 : Rule.WaveJokersOf(Wave.WaveNumber) + (HasBoss() ? Rule.BossJokers : 0));
+        public int JokerReward => Wave.JokerReward + (Rule == null ? 0 : Rule.WaveJokersOf(Wave.WaveNumber) + (Wave.HasBoss ? Rule.BossJokers : 0));
 
         // 시간 초과로 끝났을 때 받는 조커 (하우스 룰 효과)
         public int LossJokers => Rule == null ? 0 : Rule.LossJokers;
@@ -265,23 +265,10 @@ namespace PokerDefense.Game
         // 하우스 룰을 적용한 제한 시간
         public float TimeLimit => HouseRule.TimeLimitOf(Wave, Rule);
 
-        bool HasBoss()
-        {
-            foreach (WaveDefinition.SpawnEntry entry in Wave.Entries)
-            {
-                if (entry.enemy != null && entry.enemy.Type == EnemyType.Boss)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
         // 하우스 룰을 적용한 유닛의 사거리·초당 공격 횟수·폭발 반경·관통 길이 (룰이 없으면 유닛 값 그대로)
         float RangeOf(UnitInstance unit) => HouseRule.RangeOf(unit, Rule);
         public float RateOf(UnitInstance unit, int slot)
-            => HouseRule.RateOf(unit, Rule, Moment, Rule == null ? 0f : Rule.CornerRateOf(slot) + Rule.ClockRateOf(ElapsedTime));
+            => HouseRule.RateOf(unit, Rule, Moment, Rule == null ? 0f : Rule.BoardRateOf(board.Slots, slot) + Rule.ClockRateOf(ElapsedTime));
         float SplashRadiusOf(UnitInstance unit) => unit.Definition.SplashRadius * (Rule == null ? 1f : Rule.AreaScale);
         float PierceLengthOf(UnitInstance unit) => unit.Definition.PierceLength * (Rule == null ? 1f : Rule.AreaScale);
 
@@ -776,11 +763,13 @@ namespace PokerDefense.Game
 
             float dealt = 0f;
             float situation = Rule == null ? 0f : Rule.SituationBonusOf(unit.Definition, board.Slots, slot, Moment)
-                + Rule.ClockPowerOf(TimeLimit - ElapsedTime);
+                + Rule.ClockPowerOf(ElapsedTime, TimeLimit - ElapsedTime);
+            float heroScale = Rule != null && board.IsSummoned(unit) ? Rule.HeroScale : 1f;
+            int unresolved = UnresolvedEnemies;
 
             for (int i = 0; i < shotTargets.Count; i++)
             {
-                float power = HouseRule.PowerOf(unit, Rule, Rule == null ? 0f : situation + Rule.HitBonusOf(shotTargets[i], aims[unit].ShotCount));
+                float power = HouseRule.PowerOf(unit, Rule, Rule == null ? 0f : situation + Rule.HitBonusOf(shotTargets[i], aims[unit].ShotCount, unresolved)) * heroScale;
                 float hitPower = unit.Definition.Pattern == AttackPattern.Shotgun
                     ? power * pelletHits[shotTargets[i]] : power;
                 EnemyInstance enemy = shotTargets[i];

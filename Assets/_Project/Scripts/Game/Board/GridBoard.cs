@@ -56,6 +56,22 @@ namespace PokerDefense.Game
         // 칸 번호 순서의 유닛 (빈 칸은 null)
         public IReadOnlyList<UnitInstance> Slots => slots;
 
+        // 이번 손패로 소환한 유닛 (합치거나 조합하면 결과 유닛이 이어받음, 히어로 콜이 씀)
+        readonly HashSet<UnitInstance> summoned = new HashSet<UnitInstance>();
+
+        public bool IsSummoned(UnitInstance unit) => summoned.Contains(unit);
+        public void MarkSummoned(int index) => summoned.Add(slots[index]);
+        public void ClearSummoned() => summoned.Clear();
+
+        // a나 b가 이번 손패로 소환한 유닛이면 slot의 유닛도 그렇게 봄
+        void InheritSummoned(int slot, UnitInstance a, UnitInstance b)
+        {
+            if (summoned.Contains(a) || summoned.Contains(b))
+            {
+                summoned.Add(slots[slot]);
+            }
+        }
+
         // 슬롯 번호 -> 보드 중심을 원점으로 하는 로컬 좌표
         // 번호 = 행 × 5 + 열 (예: 0번 좌상단, 7번 정중앙 = 원점, 14번 우하단)
         public static Vector2 SlotToLocalPosition(int index)
@@ -243,8 +259,11 @@ namespace PokerDefense.Game
                 return PlacementResult.Rejected;
             }
 
-            slots[to] = slots[to].Promoted();
+            UnitInstance source = slots[from];
+            UnitInstance target = slots[to];
+            slots[to] = target.Promoted();
             slots[from] = null;
+            InheritSummoned(to, source, target);
             return PlacementResult.Merged;
         }
 
@@ -261,6 +280,7 @@ namespace PokerDefense.Game
             UnitInstance result = new UnitInstance(recipe.result);
             slots[from] = null;
             slots[to] = result;
+            InheritSummoned(to, expectedFrom, expectedTo);
             return true;
         }
 
@@ -310,6 +330,25 @@ namespace PokerDefense.Game
             slots[from] = slots[to];
             slots[to] = temp;
             return true;
+        }
+
+        // index 유닛의 랭크를 1 올림 (올릴 수 없으면 예외, 하우스 룰용)
+        public void PromoteAt(int index) => slots[index] = slots[index].Promoted();
+
+        // 랭크를 올릴 수 있는 유닛이 있는 슬롯 번호
+        public List<int> PromotableSlots()
+        {
+            var result = new List<int>();
+
+            for (int i = 0; i < SlotCount; i++)
+            {
+                if (slots[i] != null && slots[i].CanPromote)
+                {
+                    result.Add(i);
+                }
+            }
+
+            return result;
         }
 
         // index 슬롯을 비움 (유닛 퇴장용)

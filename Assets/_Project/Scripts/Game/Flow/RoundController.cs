@@ -156,7 +156,7 @@ namespace PokerDefense.Game
         {
             InvalidateOdds();
             LastSeed = seedSource.Next();
-            round = nextTop == null ? new RoundContext(LastSeed, ExchangeLimit) : new RoundContext(LastSeed, nextTop);
+            round = nextTop == null ? new RoundContext(LastSeed, ExchangeLimit, ExchangeTurns) : new RoundContext(LastSeed, nextTop);
             nextTop = null;
             round.Draw();
 
@@ -167,6 +167,9 @@ namespace PokerDefense.Game
         // 라운드마다 교체할 수 있는 장수 (하우스 룰 카드가 줄이지 않으면 손패 전부)
         int ExchangeLimit => stage.House?.Rule?.ExchangeLimit ?? RoundContext.HandSize;
 
+        // 라운드마다 교체할 수 있는 횟수 (하우스 룰 카드가 줄이지 않으면 제한 없음)
+        int ExchangeTurns => stage.House?.Rule?.ExchangeTurns ?? int.MaxValue;
+
         // 이어하기로 복원한 라운드를 화면에 알리는 중인지
         // 이때 오는 이벤트는 플레이어의 새 행동이 아니므로 딜 연출·소환 컷인을 생략함 (RoundScreen·SummonCutIn)
         public bool IsRestoring { get; private set; }
@@ -175,7 +178,7 @@ namespace PokerDefense.Game
         // 족보를 확정한 라운드여도 Evaluated는 보내지 않음 (배치 대기 유닛과 최고 족보는 따로 복원하므로)
         public void Restore(int seed, IReadOnlyList<RoundAction> actions)
         {
-            RoundContext restored = RoundContext.Replay(seed, actions, ExchangeLimit);
+            RoundContext restored = RoundContext.Replay(seed, actions, ExchangeLimit, ExchangeTurns);
             InvalidateOdds();
             LastSeed = seed;
             round = restored;
@@ -234,6 +237,8 @@ namespace PokerDefense.Game
             InvalidateOdds();
 
             HandResult result = round.Evaluate();
+            // 화면이 이벤트를 받아 하우스 룰 효과를 그리기 전에 기록함
+            stage.Stage.RecordHand(result.Category);
             PhaseChanged?.Invoke(round.Phase);
             Evaluated?.Invoke(result);
         }

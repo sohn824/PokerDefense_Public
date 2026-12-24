@@ -44,27 +44,48 @@ namespace PokerDefense.Game
         public HouseRun House => GameSession.IsHouseRules == false ? null
             : house ?? (house = new HouseRun(new System.Random().Next(1, int.MaxValue), unitTable));
 
-        // 다음에 고를 하우스 룰 후보 3장 (선택 창과 시뮬레이터가 읽음)
-        public HouseCard[] HouseOffer() => House.Offer(Stage.Life, Stage.StartingLife);
+        // 딜러스 초이스가 랭크를 올릴 보드 (PlacementController가 Awake에서 넣음)
+        public GridBoard Board { get; set; }
 
-        // 후보 중 index번째 하우스 룰 카드를 고르고, 즉시 바뀌는 조커나 라이프가 있으면 반영함 (호출부는 GameFlowController)
+        bool HasPromotable => Board != null && Board.PromotableSlots().Count > 0;
+
+        // 보드 유닛의 랭크를 올리는 카드를 골랐을 때 발생 (인자: 올릴 유닛 수, 구독 - PlacementController)
+        public event Action<int> PromotionPicked;
+
+        // 다음에 고를 하우스 룰 후보 3장 (선택 창과 시뮬레이터가 읽음)
+        public HouseCard[] HouseOffer() => House.Offer(Stage.Life, Stage.MaxLife, HasPromotable);
+
+        // 후보 중 index번째 하우스 룰 카드를 고르고, 즉시 바뀌는 조커, 라이프, 퇴장 점수, 랭크가 있으면 반영함 (호출부는 GameFlowController)
         public void PickHouseCard(int index)
         {
-            HouseCard card = House.Pick(index, Stage.Life, Stage.StartingLife);
+            HouseCard card = House.Pick(index, Stage.Life, Stage.MaxLife, HasPromotable);
+            int amount = Mathf.RoundToInt(HouseRule.ValueOf(House.Rule, card));
 
             if (card.Stat == HouseStat.InstantJokers)
             {
-                Stage.AddJokers(Mathf.RoundToInt(card.Value));
+                Stage.AddJokers(amount);
             }
             else if (card.Stat == HouseStat.InstantLife)
             {
-                Stage.AddLife(Mathf.RoundToInt(card.Value));
+                Stage.AddLife(amount);
+            }
+            else if (card.Stat == HouseStat.InstantRetire)
+            {
+                Stage.AddRetirePoints(amount);
+            }
+            else if (card.Stat == HouseStat.InstantPromote)
+            {
+                PromotionPicked?.Invoke(amount);
             }
 
-            if (card.PenaltyStat == HouseStat.InstantLife)
+            if (card.PenaltyStat == HouseStat.MaxLife)
             {
                 Stage.AddLife(Mathf.RoundToInt(HouseRule.PenaltyOf(House.Rule, card)));
             }
+
+            // 인슈어런스를 고르면 이미 줄어든 최대 라이프도 일부 돌아옴
+            Stage.SetMaxLifeBonus(House.Rule.MaxLifeBonus);
+            Stage.SetRetireGoalBonus(House.Rule.RetireGoalBonus);
 
             Changed?.Invoke();
         }
@@ -100,11 +121,15 @@ namespace PokerDefense.Game
             Changed?.Invoke();
         }
 
+        // unit을 퇴장시킬 때 받는 퇴장 점수 (하우스 룰 적용)
+        public int RetirePointsOf(UnitInstance unit) => House?.Rule?.RetirePointsOf(unit.RetirePoints) ?? unit.RetirePoints;
+
         // 퇴장한 유닛만큼 퇴장 점수를 더함 (호출부는 PlacementController)
         // 이번에 받은 조커 수를 반환
         public int RewardRetire(UnitInstance unit)
         {
-            int gained = Stage.AddRetirePoints(unit.RetirePoints);
+            Stage.MarkRetired();
+            int gained = Stage.AddRetirePoints(RetirePointsOf(unit));
             Changed?.Invoke();
             return gained;
         }
@@ -124,6 +149,8 @@ namespace PokerDefense.Game
                 throw new ArgumentOutOfRangeException(nameof(combinations), $"조합 수는 0 이상이어야 함: {combinations}");
             }
 
+            Stage.SetMaxLifeBonus(house?.Rule?.MaxLifeBonus ?? 0);
+            Stage.SetRetireGoalBonus(house?.Rule?.RetireGoalBonus ?? 0);
             Stage.Restore(life, jokers, waveIndex, retirePoints, clearStreak, hasReEntered);
             Stats.Restore(summons, bestHand, bestUnit, combinations);
             Changed?.Invoke();
@@ -132,6 +159,12 @@ namespace PokerDefense.Game
         public void ApplyCombatResult(CombatOutcome outcome, int lifeDamage, int unresolvedBosses, int bonusJokers = 0)
         {
             Stage.ApplyResult(outcome, lifeDamage, unresolvedBosses, bonusJokers);
+
+            if (outcome == CombatOutcome.Cleared)
+            {
+                Stage.AddPotPower(House?.Rule?.Sum(HouseStat.PotPower) ?? 0f);
+            }
+
             HasJustReEntered = Stage.TryReEnter(House?.Rule?.ReEntryLife ?? 0, bonusJokers);
             Changed?.Invoke();
         }

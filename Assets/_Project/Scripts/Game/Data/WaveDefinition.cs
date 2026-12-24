@@ -61,5 +61,22 @@ namespace PokerDefense.Game
         public float TimeLimit => timeLimit;
         public int JokerReward => jokerReward;
         public IReadOnlyList<SpawnEntry> Entries => entries;
+
+        // 보스가 나오는 웨이브인지
+        public bool HasBoss
+        {
+            get
+            {
+                foreach (SpawnEntry entry in entries)
+                {
+                    if (entry.enemy != null && entry.enemy.Type == EnemyType.Boss)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
     }
 }

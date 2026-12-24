@@ -48,6 +48,9 @@ namespace PokerDefense.Game
         // 이번 라운드에 교체할 수 있는 총 장수 (하우스 룰 카드가 줄일 수 있음)
         readonly int exchangeLimit = HandSize;
 
+        // 이번 라운드에 더 교체할 수 있는 횟수 (한 번에 여러 장을 바꿔도 1회, 하우스 룰 카드가 제한함)
+        int exchangeTurns = int.MaxValue;
+
         // 이번 라운드에서 성공한 행동 기록
         readonly List<RoundAction> actions = new List<RoundAction>();
 
@@ -62,15 +65,15 @@ namespace PokerDefense.Game
 
         // seed로 새 RoundContext를 만들고 actions를 순서대로 재현함
         // 기록이 이 시드의 라운드와 맞지 않으면(잠긴 자리 교체 등) 예외
-        // exchangeLimit - 저장할 때와 같은 교체 가능 장수
-        public static RoundContext Replay(int seed, IReadOnlyList<RoundAction> actions, int exchangeLimit = HandSize)
+        // exchangeLimit, exchangeTurns - 저장할 때와 같은 교체 가능 장수와 횟수
+        public static RoundContext Replay(int seed, IReadOnlyList<RoundAction> actions, int exchangeLimit = HandSize, int exchangeTurns = int.MaxValue)
         {
             if (actions == null)
             {
                 throw new ArgumentNullException(nameof(actions));
             }
 
-            RoundContext round = new RoundContext(seed, exchangeLimit);
+            RoundContext round = new RoundContext(seed, exchangeLimit, exchangeTurns);
 
             foreach (RoundAction action in actions)
             {
@@ -157,9 +160,10 @@ namespace PokerDefense.Game
                 && Array.IndexOf(hand, card) < 0);  // ForceHand로 손패에 들어온 카드 제외 (Array.IndexOf는 없으면 -1 반환)
         }
 
-        public RoundContext(int seed, int exchangeLimit = HandSize)
+        public RoundContext(int seed, int exchangeLimit = HandSize, int exchangeTurns = int.MaxValue)
         {
             Seed = seed;
+            this.exchangeTurns = exchangeTurns;
             this.exchangeLimit = exchangeLimit;
             deck = new Deck(seed);
         }
@@ -202,7 +206,7 @@ namespace PokerDefense.Game
 
         public int UsedExchanges => exchangedCount;
 
-        // 아직 일반 교체할 수 있는 장수 (잠기지 않은 자리 수와 남은 교체 장수 중 작은 값)
+        // 아직 일반 교체할 수 있는 장수 (잠기지 않은 자리 수와 남은 교체 장수 중 작은 값, 남은 횟수가 없으면 0)
         public int ExchangeableCount
         {
             get
@@ -217,7 +221,7 @@ namespace PokerDefense.Game
                     }
                 }
 
-                return Math.Min(count, exchangeLimit - exchangedCount);
+                return exchangeTurns <= 0 ? 0 : Math.Min(count, exchangeLimit - exchangedCount);
             }
         }
 
@@ -251,6 +255,10 @@ namespace PokerDefense.Game
             {
                 throw new InvalidOperationException($"이번 라운드에는 {exchangeLimit}장까지만 교체할 수 있습니다");
             }
+            if (exchangeTurns <= 0)
+            {
+                throw new InvalidOperationException("이번 라운드에는 더 교체할 수 없습니다");
+            }
             if (indices.Count > deck.Remaining)
             {
                 throw new InvalidOperationException("교체할 카드가 덱에 부족합니다");
@@ -264,6 +272,7 @@ namespace PokerDefense.Game
             }
 
             exchangedCount += indices.Count;
+            exchangeTurns--;
             actions.Add(RoundAction.Exchange(indices));
         }
 

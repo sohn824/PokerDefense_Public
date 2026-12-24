@@ -211,6 +211,10 @@ namespace PokerDefense.Game
                 waveIndex = context.WaveIndex,
                 clearStreak = context.ClearStreak,
                 hasReEntered = context.HasReEntered,
+                hasRetired = context.HasRetired,
+                lastHand = context.LastHand.HasValue ? (int)context.LastHand.Value + 1 : 0,
+                handStreak = context.HandStreak,
+                potPower = context.PotPower,
                 roundNumber = flow.RoundNumber,
                 elapsedSeconds = flow.CurrentElapsedSeconds,
                 houseRules = GameSession.IsHouseRules,
@@ -245,12 +249,14 @@ namespace PokerDefense.Game
                 UnitInstance unit = placement.Board[i];
                 data.boardUnitIds[i] = unit == null ? string.Empty : unit.Definition.Id;
                 data.boardStars[i] = unit == null ? 0 : unit.Star;
+                data.summonedSlots |= unit != null && placement.Board.IsSummoned(unit) ? 1 << i : 0;
             }
 
             if (placement.Pending != null)
             {
                 data.pendingUnitId = placement.Pending.Definition.Id;
                 data.pendingStar = placement.Pending.Star;
+                data.pendingCopies = placement.PendingCopies;
             }
 
             if (stats.BestUnit != null)
@@ -357,7 +363,8 @@ namespace PokerDefense.Game
             }
 
             // 재현해 보고 기록이 맞지 않으면 여기서 예외 (RoundController에 넣기 전에 확인)
-            RoundContext replayed = RoundContext.Replay(data.roundSeed, actions, house?.Rule?.ExchangeLimit ?? RoundContext.HandSize);
+            RoundContext replayed = RoundContext.Replay(data.roundSeed, actions, house?.Rule?.ExchangeLimit ?? RoundContext.HandSize,
+                house?.Rule?.ExchangeTurns ?? int.MaxValue);
 
             if (data.roundNumber < 1)
             {
@@ -376,7 +383,8 @@ namespace PokerDefense.Game
             stage.RestoreHouse(house);
             stage.Restore(data.life, data.jokers, data.waveIndex, data.summons, bestHand, bestUnit, data.combinations, data.retirePoints,
                 data.clearStreak, data.hasReEntered);
-            placement.Restore(slots, pending);
+            stage.Stage.RestoreHouseProgress(data.hasRetired, data.lastHand > 0 ? (HandCategory?)(data.lastHand - 1) : null, data.handStreak, data.potPower);
+            placement.Restore(slots, pending, data.pendingCopies, slot => (data.summonedSlots & (1 << slot)) != 0);
             stage.Stats.RestoreHighlights(data.firstMythicWave, data.damageTotals);
             placement.RestoreGoal(data.goalResultId, data.goalFirstId);
             round.Restore(data.roundSeed, actions);

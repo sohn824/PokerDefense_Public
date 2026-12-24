@@ -1,4 +1,5 @@
 using System;
+using PokerDefense.Poker;
 
 namespace PokerDefense.Game
 {
@@ -12,7 +13,7 @@ namespace PokerDefense.Game
      */
     public sealed class StageContext
     {
-        // 조커 1장을 받는 데 필요한 퇴장 점수
+        // 조커 1장을 받는 데 필요한 퇴장 점수 (하우스 룰이 줄이기 전의 값)
         public const int RetirePointsPerJoker = 8;
 
         readonly StageDefinition definition;
@@ -20,13 +21,16 @@ namespace PokerDefense.Game
         public StageContext(StageDefinition definition)
         {
             this.definition = definition ?? throw new ArgumentNullException(nameof(definition));
-            Life = definition.StartingLife;
+            Life = MaxLife = definition.StartingLife;
         }
 
         public int Life { get; private set; }
         public int Jokers { get; private set; }
 
-        // 다음 조커까지 모은 퇴장 점수 (0~RetirePointsPerJoker - 1)
+        // 지금 조커 1장을 받는 데 필요한 퇴장 점수
+        public int RetireGoal { get; private set; } = RetirePointsPerJoker;
+
+        // 다음 조커까지 모은 퇴장 점수 (0~RetireGoal - 1)
         public int RetirePoints { get; private set; }
         public int WaveIndex { get; private set; }
         public int TotalWaves => definition.Waves.Count;
@@ -34,15 +38,30 @@ namespace PokerDefense.Game
         // 난이도가 급격히 오르기 시작하는 웨이브 번호 (없으면 0)
         public int SurgeWave => definition.SurgeWave;
 
-        // 시작 라이프 (회복할 수 있는 최대치)
         public int StartingLife => definition.StartingLife;
-        public bool IsLifeFull => Life >= StartingLife;
+
+        // 회복할 수 있는 최대 라이프 (시작 라이프에서 하우스 룰 페널티만큼 줄어듦)
+        public int MaxLife { get; private set; }
+        public bool IsLifeFull => Life >= MaxLife;
 
         // 라이프 위험 기준 (CombatScreen의 Vignette 기준)
         public int DangerLife => definition.DangerLife;
 
         // 직전까지 연속으로 클리어한 웨이브 수 (시간 초과면 0으로 돌아감)
         public int ClearStreak { get; private set; }
+
+        // 직전 웨이브가 시간 초과였는지
+        public bool LostLastWave => WaveIndex > 0 && ClearStreak == 0;
+
+        // 이번 웨이브에 유닛을 퇴장시켰는지 (전투 결과를 반영하면 지움)
+        public bool HasRetired { get; private set; }
+
+        // 마지막으로 확정한 손패와, 같은 계열로 이어서 확정한 횟수
+        public HandCategory? LastHand { get; private set; }
+        public int HandStreak { get; private set; }
+
+        // 빌드 더 팟으로 쌓인 공격력
+        public float PotPower { get; private set; }
 
         // 리엔트리로 이미 한 번 이어 갔는지
         public bool HasReEntered { get; private set; }
@@ -84,7 +103,26 @@ namespace PokerDefense.Game
                 ClearStreak++;
                 Jokers += CurrentWave.JokerReward + bonusJokers;
             }
+            HasRetired = false;
             WaveIndex++;
+        }
+
+        // 확정한 손패를 기록하고 직전 손패와 계열이 같으면 연속 횟수를 늘림
+        public void RecordHand(HandCategory hand)
+        {
+            HandStreak = LastHand.HasValue && HouseRule.SharesFamily(LastHand.Value, hand) ? HandStreak + 1 : 0;
+            LastHand = hand;
+        }
+
+        public void MarkRetired()
+        {
+            HasRetired = true;
+        }
+
+        // 웨이브를 클리어할 때 빌드 더 팟의 공격력을 쌓음
+        public void AddPotPower(float power)
+        {
+            PotPower += power;
         }
 
         // 하우스 룰 카드를 고르는 즉시 받는 조커를 더함
@@ -103,16 +141,30 @@ namespace PokerDefense.Game
                 return false;
             }
 
-            Life = Math.Min(StartingLife, life);
+            Life = Math.Min(MaxLife, life);
             HasReEntered = true;
             Jokers += lossJokers;
             return true;
         }
 
-        // 하우스 룰 카드를 고르는 즉시 라이프를 더하거나 뺌 (시작 라이프까지)
+        // 하우스 룰 카드를 고르는 즉시 라이프를 더하거나 뺌 (최대 라이프까지)
         public void AddLife(int count)
         {
-            Life = Math.Min(StartingLife, Life + count);
+            Life = Math.Min(MaxLife, Life + count);
+        }
+
+        // 최대 라이프를 시작 라이프에 bonus를 더한 값으로 정함 (1 이상, 넘치는 라이프는 버림)
+        public void SetMaxLifeBonus(int bonus)
+        {
+            MaxLife = Math.Max(1, StartingLife + bonus);
+            Life = Math.Min(MaxLife, Life);
+        }
+
+        // 조커 1장에 필요한 퇴장 점수를 기본값에 bonus를 더한 값으로 정함 (이미 모은 점수가 넘으면 바로 조커를 받음)
+        public void SetRetireGoalBonus(int bonus)
+        {
+            RetireGoal = RetirePointsPerJoker + bonus;
+            AddRetirePoints(0);
         }
 
         public bool TryUseJoker()
@@ -133,13 +185,14 @@ namespace PokerDefense.Game
             }
 
             int total = RetirePoints + points;
-            int gained = total / RetirePointsPerJoker;
-            RetirePoints = total % RetirePointsPerJoker;
+            int gained = total / RetireGoal;
+            RetirePoints = total % RetireGoal;
             Jokers += gained;
             return gained;
         }
 
         // 이어하기 - 저장해 둔 라이프·조커·웨이브 번호·퇴장 점수로 되돌림
+        // 최대 라이프와 퇴장 점수 기준은 먼저 SetMaxLifeBonus와 SetRetireGoalBonus로 정해 두어야 함 (넘치는 라이프는 버림)
         // 끝난 Run(라이프 0, 모든 웨이브 클리어)은 저장하지 않으므로 그런 값이 오면 예외
         public void Restore(int life, int jokers, int waveIndex, int retirePoints = 0, int clearStreak = 0, bool hasReEntered = false)
         {
@@ -156,9 +209,9 @@ namespace PokerDefense.Game
                 throw new ArgumentOutOfRangeException(nameof(waveIndex), $"웨이브 번호는 0~{TotalWaves - 1}이어야 함: {waveIndex}");
             }
 
-            if (retirePoints < 0 || retirePoints >= RetirePointsPerJoker)
+            if (retirePoints < 0 || retirePoints >= RetireGoal)
             {
-                throw new ArgumentOutOfRangeException(nameof(retirePoints), $"퇴장 점수는 0~{RetirePointsPerJoker - 1}이어야 함: {retirePoints}");
+                throw new ArgumentOutOfRangeException(nameof(retirePoints), $"퇴장 점수는 0~{RetireGoal - 1}이어야 함: {retirePoints}");
             }
 
             if (clearStreak < 0 || clearStreak > waveIndex)
@@ -166,13 +219,27 @@ namespace PokerDefense.Game
                 throw new ArgumentOutOfRangeException(nameof(clearStreak), $"연속 클리어는 0~{waveIndex}이어야 함: {clearStreak}");
             }
 
-            Life = life;
+            Life = Math.Min(MaxLife, life);
             Jokers = jokers;
             ClearStreak = clearStreak;
             HasReEntered = hasReEntered;
             RetirePoints = retirePoints;
             WaveIndex = waveIndex;
             LastLifeLost = 0;
+        }
+
+        // 이어하기 - 하우스 룰 조건이 보는 기록을 되돌림
+        public void RestoreHouseProgress(bool hasRetired, HandCategory? lastHand, int handStreak, float potPower)
+        {
+            if (handStreak < 0 || potPower < 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(handStreak), $"하우스 룰 기록은 0 이상이어야 함: {handStreak}, {potPower}");
+            }
+
+            HasRetired = hasRetired;
+            LastHand = lastHand;
+            HandStreak = handStreak;
+            PotPower = potPower;
         }
     }
 }

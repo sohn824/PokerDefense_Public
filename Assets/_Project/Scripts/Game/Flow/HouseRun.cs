@@ -49,13 +49,14 @@ namespace PokerDefense.Game
         public bool NeedsPick(int waveNumber) => picks.Count < PicksDue(waveNumber);
 
         // 다음에 고를 후보 3장 (NeedsPick일 때만 부름)
-        // life, maxLife - 지금 라이프와 시작 라이프 (게임에서는 StageController.HouseOffer가 넣어 부름)
-        public HouseCard[] Offer(int life = 1, int maxLife = int.MaxValue) => HouseCard.Offer(Seed, picks.Count, FirstPickWave + picks.Count, Rule, life, maxLife);
+        // life, maxLife, canPromote - 지금 라이프, 최대 라이프, 랭크를 올릴 유닛이 있는지 (게임에서는 StageController.HouseOffer가 넣어 부름)
+        public HouseCard[] Offer(int life = 1, int maxLife = int.MaxValue, bool canPromote = true)
+            => HouseCard.Offer(Seed, picks.Count, FirstPickWave + picks.Count, Rule, life, maxLife, canPromote);
 
-        // 후보 중 index번째를 고름 (고른 카드를 반환, 라이프는 후보를 보여줄 때와 같아야 함)
-        public HouseCard Pick(int index, int life = 1, int maxLife = int.MaxValue)
+        // 후보 중 index번째를 고름 (고른 카드를 반환, 나머지 인자는 후보를 보여줄 때와 같아야 함)
+        public HouseCard Pick(int index, int life = 1, int maxLife = int.MaxValue, bool canPromote = true)
         {
-            HouseCard pick = Offer(life, maxLife)[index];
+            HouseCard pick = Offer(life, maxLife, canPromote)[index];
             picks.Add(pick);
             Rebuild();
             return pick;

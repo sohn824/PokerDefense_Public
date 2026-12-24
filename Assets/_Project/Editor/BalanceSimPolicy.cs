@@ -57,8 +57,9 @@ namespace PokerDefense.EditorTools
         const float ExchangeValue = 0.05f;
         const float LifeDamageValue = 0.05f;
 
-        // 라이프 1, 시간 초과 때 받는 조커 한 장을 보드 점수 비율로 친 값 (대략값)
+        // 라이프 1, 최대 라이프 1, 시간 초과 때 받는 조커 한 장을 보드 점수 비율로 친 값 (대략값)
         const float LifeValue = 0.02f;
+        const float MaxLifeValue = 0.03f;
         const float LossJokerValue = 0.03f;
 
         // 전체 피해 중 보스에게, 체력이 많이 남은 적에게 들어가는 비율 (대략값)
@@ -78,12 +79,34 @@ namespace PokerDefense.EditorTools
         const float LastCallShare = 0.3f;
         const float ValueShare = 0.45f;
 
+        // 적 종류마다, 처음 맞는 적에게, 적이 얼마 남지 않았을 때 넣는 피해의 비율 (대략값)
+        const float SwarmShare = 0.25f;
+        const float RunnerShare = 0.15f;
+        const float TankShare = 0.2f;
+        const float OverbetShare = 0.15f;
+        const float DeadMoneyShare = 0.35f;
+
+        // 손패와 웨이브 조건을 채우는 비율, 같은 계열 손패가 이어지는 평균 횟수 (대략값)
+        const float TiltShare = 0.15f;
+        const float ColdCallShare = 0.1f;
+        const float WildDrawShare = 0.2f;
+        const float MuckShare = 0.6f;
+        const float HandStreakAverage = 0.5f;
+
         // 보드 점수로 잴 수 없는 신화 카드를 보드 점수 비율로 친 값 (대략값)
         const float OverkillValue = 0.1f;
         const float DoubleUpValue = 0.12f;
         const float ReEntryValue = 0.15f;
-        const float NoCommonValue = 0.2f;
+        const float NoCommonValue = 0.1f;
+        const float HighOddsValue = 0.2f;
         const float PenaltyCutValue = 0.02f;
+        const float HeroValue = 0.08f;
+        const float SummonTwiceValue = 0.1f;
+        const float DoubleStackValue = 0.25f;
+        const float PromoteValue = 0.05f;
+        const float RetirePointValue = 0.0025f;
+        const float RetireGoalValue = 0.03f;
+        const float ExchangeTurnsValue = 0.1f;
 
         // 이번 웨이브에만 받는 공격력을 계속 남는 보드 점수와 견줄 때의 비중
         const float WaveBonusWeight = 0.15f;
@@ -154,8 +177,9 @@ namespace PokerDefense.EditorTools
                 }
 
                 float boardBonus = Rule == null ? 0f : kindBonus + Rule.MateBonusOf(unit.Definition, slots, i)
-                    + Rule.IsolatedBonusOf(slots, i) + Rule.TripsBonusOf(unit.Definition, slots);
-                float value = EffectiveDps(unit, boardBonus, Rule == null ? 0f : Rule.CornerRateOf(i)) * Coverage(i, HouseRule.RangeOf(unit, Rule)) * Weight(unit.Definition);
+                    + Rule.IsolatedBonusOf(slots, i) + Rule.TripsBonusOf(unit.Definition, slots)
+                    + Rule.TopRowBonusOf(i) + Rule.SqueezeBonusOf(slots, i);
+                float value = EffectiveDps(unit, boardBonus, Rule == null ? 0f : Rule.BoardRateOf(slots, i)) * Coverage(i, HouseRule.RangeOf(unit, Rule)) * Weight(unit.Definition);
 
                 // 종류마다 가장 센 한 기만 기억해 두었다가 끝에 덤을 더함
                 if (kinds != null && (kinds.TryGetValue(unit.Definition, out float kindBest) == false || value > kindBest))
@@ -405,8 +429,8 @@ namespace PokerDefense.EditorTools
                 return 0f;
             }
 
-            // 교체를 모두 쓰고 라이프가 많은 것으로 두어 손패에 따른 효과만 남김
-            var moment = new HouseMoment(hand, RoundContext.HandSize, int.MaxValue);
+            // 스탠드 팻과 콜드 콜에 들지 않는 교체 장수와 많은 라이프로 두어 손패에 따른 효과만 남김
+            var moment = new HouseMoment(hand, RoundContext.HandSize - 1, int.MaxValue);
             return WaveGain(slots, unit => Rule.MomentBonusOf(unit, moment));
         }
 
@@ -548,20 +572,26 @@ namespace PokerDefense.EditorTools
             float average = Rule == null ? 0f : Rule.Sum(HouseStat.BossPower) * BossShare
                 + Rule.Sum(HouseStat.OpeningPower) * OpeningShare + Rule.Sum(HouseStat.RiverPower) / HouseRule.RiverShots
                 + Rule.Sum(HouseStat.ValuePower) * ValueShare + Rule.Sum(HouseStat.LastCallPower) * LastCallShare
+                + Rule.Sum(HouseStat.EarlyPower) * StealShare
                 + Rule.Sum(HouseStat.StandPatPower) * StandPatShare + Rule.Sum(HouseStat.BluffPower) * BluffShare
                 + (Now.IsDeepStack ? Rule.Sum(HouseStat.DeepStackPower) * DeepStackShare : 0f)
                 + Now.Jokers * Rule.Sum(HouseStat.JokerBankPower) + Now.ClearStreak * Rule.Sum(HouseStat.RushPower)
+                + Rule.Sum(HouseStat.SwarmPower) * SwarmShare + Rule.Sum(HouseStat.RunnerPower) * RunnerShare + Rule.Sum(HouseStat.TankPower) * TankShare
+                + Rule.Sum(HouseStat.OverbetPower) * OverbetShare + Rule.Sum(HouseStat.DeadMoneyPower) * DeadMoneyShare
+                + Rule.Sum(HouseStat.TiltPower) * TiltShare + Rule.Sum(HouseStat.ColdCallPower) * ColdCallShare
+                + Rule.Sum(HouseStat.WildDrawPower) * WildDrawShare + Rule.Sum(HouseStat.MuckPower) * MuckShare
+                + Rule.Sum(HouseStat.HandStreakPower) * HandStreakAverage + Now.PotPower
                 + Rule.Sum(HouseStat.ShortStackPower) * (IsShortStack ? 1f : ShortStackShare)
                 + (Rule.HasFamily(unit.Definition) ? Rule.Sum(HouseStat.HotHandPower) * HotHandShare : 0f);
             float bigHand = Rule == null ? 1f : 1f + Rule.Sum(HouseStat.BigHandRate) * BigHandShare;
             float doubleTap = Rule == null ? 1f : 1f + Rule.Sum(HouseStat.DoubleTap) / HouseRule.DoubleTapShots;
-            float rate = Rule == null ? 0f : rateBonus + Rule.Sum(HouseStat.StealRate) * StealShare;
+            float rate = Rule == null ? 0f : rateBonus + Rule.Sum(HouseStat.StealRate) * StealShare + Rule.Sum(HouseStat.FinalTableRate) * BossShare;
             return HouseRule.PowerOf(unit, Rule, average + boardBonus) * HouseRule.RateOf(unit, Rule, default, rate) * bigHand * doubleTap * Targets(unit.Definition);
         }
 
         // 하우스 룰 후보 중 지금 보드에 가장 이로운 카드를 고름
         // 고른 뒤 보드 점수 × 제한 시간을 적 체력 총량으로 나눈 값에 조커·라이프·페널티의 대략값을 더해 비교함
-        // missingLife - 시작 라이프에서 모자란 만큼
+        // missingLife - 최대 라이프에서 모자란 만큼
         public int ChooseHouseCard(HouseRun house, HouseCard[] offer, UnitInstance[] slots, int wavesLeft, int missingLife)
         {
             HouseRule before = Rule;
@@ -575,25 +605,37 @@ namespace PokerDefense.EditorTools
                 Rule = after;
                 float value = Score(slots) / baseScore * EnemyLoad(before) / EnemyLoad(after) * TimeOf(after) / TimeOf(before);
                 HouseCard card = offer[i];
+                float amount = HouseRule.ValueOf(before, card);
 
                 if (card.Stat == HouseStat.InstantJokers)
                 {
-                    value += card.Value * JokerValue;
+                    value += amount * JokerValue;
                 }
 
                 if (card.Stat == HouseStat.InstantLife)
                 {
-                    value += Mathf.Min(missingLife, card.Value) * LifeValue;
+                    value += Mathf.Min(missingLife, amount) * LifeValue;
                 }
 
-                if (card.PenaltyStat == HouseStat.InstantLife)
+                if (card.PenaltyStat == HouseStat.MaxLife)
                 {
-                    value += HouseRule.PenaltyOf(before, card) * LifeValue;
+                    value += HouseRule.PenaltyOf(before, card) * MaxLifeValue;
                 }
 
+                value += card.Stat == HouseStat.InstantRetire ? amount * RetirePointValue : 0f;
+                value += card.Stat == HouseStat.InstantPromote ? PromoteValue : 0f;
+                // 웨이브마다 쌓이는 공격력은 남은 웨이브의 평균값으로 침
+                value += Change(before, after, HouseStat.PotPower) * wavesLeft * 0.5f / (baseScore / Mathf.Max(1f, BareScore(slots)));
+                value += Change(before, after, HouseStat.HeroPower) * HeroValue;
+                value += Change(before, after, HouseStat.SummonTwice) * SummonTwiceValue * wavesLeft / 100f;
+                value += Change(before, after, HouseStat.DoubleStack) * DoubleStackValue * wavesLeft / 100f;
+                value -= Change(before, after, HouseStat.RetireGoal) * RetireGoalValue * 0.5f;
+                value += Change(before, after, HouseStat.RetireRate) * RetireGoalValue * 2f;
+                value -= Change(before, after, HouseStat.ExchangeTurns) * ExchangeTurnsValue;
                 value += Change(before, after, HouseStat.Overkill) * OverkillValue;
                 value += Change(before, after, HouseStat.DoubleUp) * DoubleUpValue * wavesLeft / 100f;
                 value += Change(before, after, HouseStat.NoCommon) * NoCommonValue * wavesLeft / 100f;
+                value += Change(before, after, HouseStat.HighOdds) * HighOddsValue * wavesLeft / 100f;
                 value += card.Stat == HouseStat.ReEntry ? ReEntryValue : 0f;
                 value += card.Stat == HouseStat.PenaltyCut ? PenaltyCutValue * house.Picks.Count(pick => pick.PenaltyStat.HasValue) : 0f;
                 value += Change(before, after, HouseStat.LossJokers) * LossJokerValue;
@@ -611,6 +653,16 @@ namespace PokerDefense.EditorTools
 
             Rule = before;
             return best;
+        }
+
+        // 하우스 룰이 없을 때의 보드 점수
+        float BareScore(UnitInstance[] slots)
+        {
+            HouseRule current = Rule;
+            Rule = null;
+            float score = Score(slots);
+            Rule = current;
+            return score;
         }
 
         // 보스가 아닌 적의 체력 총량 배율 (폴드로 깎지 않아도 되는 체력은 뺌)

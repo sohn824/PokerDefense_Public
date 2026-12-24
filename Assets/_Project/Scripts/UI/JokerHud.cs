@@ -12,7 +12,7 @@ namespace PokerDefense.UI
      *
      * 왼쪽 - 조커 카드 그림 (조커가 없으면 흐리게)
      * 오른쪽 위 - 조커 수와 퇴장 점수
-     * 오른쪽 아래 - 다음 조커까지의 퇴장 점수 게이지 (1점에 한 칸)
+     * 오른쪽 아래 - 다음 조커까지의 퇴장 점수 게이지 (1점에 한 칸, 하우스 룰로 필요한 점수가 줄면 칸도 줄어듦)
      */
     public sealed class JokerHud
     {
@@ -40,6 +40,7 @@ namespace PokerDefense.UI
 
         int shownJokers = -1;
         int shownPoints = -1;
+        int shownGoal = -1;
 
         // label - 씬에 놓인 조커 글자 (조커 수 표시로 쓰고, 복제해 퇴장 점수 글자를 만듦)
         public JokerHud(TMP_Text label, Sprite cardFront, Sprite emblem)
@@ -66,21 +67,37 @@ namespace PokerDefense.UI
             SetUpText(jokerLabel, 40f, UiStyle.TextPrimary, TextAlignmentOptions.MidlineLeft);
             SetUpText(retireLabel, 30f, UiStyle.TextBody, TextAlignmentOptions.MidlineRight);
 
-            float width = (InfoWidth - GaugeGap * (cells.Length - 1)) / cells.Length;
-
             for (int i = 0; i < cells.Length; i++)
             {
                 cells[i] = NewImage("RetireCell", bar, null);
+            }
+        }
+
+        // 조커 1장에 필요한 점수만큼 칸을 폭에 맞춰 늘어놓음
+        void LayOutCells(int goal)
+        {
+            float width = (InfoWidth - GaugeGap * (goal - 1)) / goal;
+
+            for (int i = 0; i < cells.Length; i++)
+            {
+                cells[i].gameObject.SetActive(i < goal);
                 Place(cells[i].rectTransform, InfoX + i * (width + GaugeGap), GaugeY, new Vector2(width, GaugeHeight));
             }
         }
 
         // 값이 바뀐 때만 다시 그림
-        public void Show(int jokers, int points)
+        // goal - 조커 1장에 필요한 퇴장 점수
+        public void Show(int jokers, int points, int goal)
         {
-            if (jokers == shownJokers && points == shownPoints)
+            if (jokers == shownJokers && points == shownPoints && goal == shownGoal)
             {
                 return;
+            }
+
+            if (goal != shownGoal)
+            {
+                shownGoal = goal;
+                LayOutCells(goal);
             }
 
             shownJokers = jokers;
@@ -88,7 +105,7 @@ namespace PokerDefense.UI
 
             card.alpha = jokers > 0 ? 1f : EmptyAlpha;
             jokerLabel.text = Loc.F("hud.joker", jokers);
-            retireLabel.text = Loc.F("hud.retire", points, cells.Length);
+            retireLabel.text = Loc.F("hud.retire", points, goal);
 
             for (int i = 0; i < cells.Length; i++)
             {

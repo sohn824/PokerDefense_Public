@@ -93,8 +93,14 @@ namespace PokerDefense.Editor
             RectTransform listPage = HouseWindow("ListPanel", root, out GameObject listPanel);
             TMP_Text listTitle = Label("Title", listPage, "적용 중인 하우스 룰", new Vector2(0f, 640f), new Vector2(840f, 90f), 56f);
             listTitle.color = UiStyle.TitleGold;
+            // 탭 두 개 (효과, 고른 카드)
+            Button effectTab = Button("EffectTab", listPage, "효과", 495f, UiStyle.ButtonSecondary);
+            Button cardTab = Button("CardTab", listPage, "고른 카드", 495f, UiStyle.ButtonSecondary);
+            PlaceTab(effectTab, -215f);
+            PlaceTab(cardTab, 215f);
+
             // 카드 종류가 많으면 창보다 길어지므로 세로로 스크롤함 (투명 Image는 드래그를 받기 위함)
-            RectTransform viewport = Rect("Viewport", listPage, new Vector2(0f, -15f), new Vector2(840f, 1080f));
+            RectTransform viewport = Rect("Viewport", listPage, new Vector2(0f, -70f), new Vector2(840f, 970f));
             viewport.gameObject.AddComponent<Image>().color = Color.clear;
             viewport.gameObject.AddComponent<RectMask2D>();
             ScrollRect scroll = viewport.gameObject.AddComponent<ScrollRect>();
@@ -118,6 +124,7 @@ namespace PokerDefense.Editor
             Set(screen, "flow", UnityEngine.Object.FindAnyObjectByType<GameFlowController>());
             Set(screen, "stage", UnityEngine.Object.FindAnyObjectByType<StageController>());
             Set(screen, "combat", UnityEngine.Object.FindAnyObjectByType<CombatController>());
+            Set(screen, "placement", UnityEngine.Object.FindAnyObjectByType<PlacementController>());
             Set(screen, "pickPanel", pickPanel);
             Set(screen, "pickTitle", pickTitle);
             Set(screen, "pickNote", pickNote);
@@ -127,6 +134,8 @@ namespace PokerDefense.Editor
             Set(screen, "openButton", open);
             Set(screen, "listPanel", listPanel);
             Set(screen, "listTitle", listTitle);
+            Set(screen, "effectTab", effectTab);
+            Set(screen, "cardTab", cardTab);
             Set(screen, "listBody", listBody);
             Set(screen, "listScroll", scroll);
             Set(screen, "closeButton", close);
@@ -138,6 +147,14 @@ namespace PokerDefense.Editor
             // 실행 때도 꺼진 채 시작하지만 씬에서 보드를 가리지 않게 꺼 둠
             pickPanel.SetActive(false);
             listPanel.SetActive(false);
+        }
+
+        static void PlaceTab(Button tab, float x)
+        {
+            RectTransform rect = (RectTransform)tab.transform;
+            rect.anchoredPosition = new Vector2(x, rect.anchoredPosition.y);
+            rect.sizeDelta = new Vector2(410f, 84f);
+            tab.GetComponentInChildren<TMP_Text>(true).fontSize = 32f;
         }
 
         static RectTransform SafeArea(Transform parent)

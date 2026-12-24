@@ -91,6 +91,29 @@ namespace PokerDefense.Tests
         }
 
         [Test]
+        public void 최대_라이프가_줄면_그만큼만_회복하고_넘치는_저장도_이어진다()
+        {
+            StageDefinition definition = MakeStage(20, 3, MakeWave(1, 0), MakeWave(2, 0));
+            var stage = new StageContext(definition);
+            stage.AddLife(-5);
+            stage.SetMaxLifeBonus(-5);
+            Assert.AreEqual(15, stage.Life);
+            Assert.IsTrue(stage.IsLifeFull);
+            stage.AddLife(2);
+            Assert.AreEqual(15, stage.Life);
+
+            stage.SetMaxLifeBonus(-2);
+            Assert.AreEqual(15, stage.Life, "최대치가 돌아와도 낸 라이프는 그대로");
+            stage.AddLife(9);
+            Assert.AreEqual(18, stage.Life);
+
+            var restored = new StageContext(definition);
+            restored.SetMaxLifeBonus(-12);
+            restored.Restore(10, 0, 1);
+            Assert.AreEqual(8, restored.Life);
+        }
+
+        [Test]
         public void 보스가_남으면_라이프와_관계없이_패배한다()
         {
             var stage = new StageContext(MakeStage(15, 3, MakeWave(1, 1), MakeWave(2, 0)));
@@ -154,6 +177,40 @@ namespace PokerDefense.Tests
             restored.Restore(10, 1, 0, 3);
             Assert.AreEqual(3, restored.RetirePoints);
             Assert.Throws<ArgumentOutOfRangeException>(() => restored.Restore(10, 1, 0, 8));
+
+            // 필요한 점수가 줄면 이미 모은 점수로 바로 조커를 받음
+            stage.AddRetirePoints(4);
+            stage.SetRetireGoalBonus(-2);
+            Assert.AreEqual(2, stage.Jokers);
+            Assert.AreEqual(1, stage.RetirePoints);
+            Assert.AreEqual(1, stage.AddRetirePoints(5));
+        }
+
+        [Test]
+        public void 같은_계열_손패의_연속_횟수와_퇴장_기록을_센다()
+        {
+            var stage = new StageContext(MakeStage(15, 5, MakeWave(1, 0), MakeWave(2, 0), MakeWave(3, 0)));
+            int Streak(HandCategory hand)
+            {
+                stage.RecordHand(hand);
+                return stage.HandStreak;
+            }
+
+            Assert.AreEqual(0, Streak(HandCategory.OnePair));
+            Assert.AreEqual(1, Streak(HandCategory.TwoPair));
+            Assert.AreEqual(0, Streak(HandCategory.Straight));
+            Assert.AreEqual(1, Streak(HandCategory.StraightFlush));
+            Assert.AreEqual(2, Streak(HandCategory.Flush), "스트레이트 플러시는 두 계열 모두");
+            Assert.AreEqual(0, Streak(HandCategory.HighCard));
+            Assert.AreEqual(0, Streak(HandCategory.HighCard), "하이카드는 계열이 없음");
+
+            Assert.IsFalse(stage.LostLastWave, "첫 웨이브");
+            stage.MarkRetired();
+            stage.ApplyResult(CombatOutcome.TimedOut, 1, 0);
+            Assert.IsTrue(stage.LostLastWave);
+            Assert.IsFalse(stage.HasRetired);
+            stage.ApplyResult(CombatOutcome.Cleared, 0, 0);
+            Assert.IsFalse(stage.LostLastWave);
         }
 
         // ---------- Run 통계 ----------

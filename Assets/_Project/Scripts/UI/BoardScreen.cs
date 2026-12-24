@@ -411,15 +411,16 @@ namespace PokerDefense.UI
         string RetireRewardText(UnitInstance unit)
         {
             int now = placement.RetirePoints;
-            int next = now + unit.RetirePoints;
-            int goal = StageContext.RetirePointsPerJoker;
+            int points = placement.RetirePointsOf(unit);
+            int next = now + points;
+            int goal = placement.RetireGoal;
             string warning = placement.IsGoalMaterial(unit.Definition)
                 ? Loc.F("board.goal_material", placement.Goal.result.DisplayName)
                 : unit.Definition.Rarity == UnitRarity.Mythic || unit.Definition.Special
                     ? Loc.T("board.rare_unit") : "";
             return warning + (next >= goal
-                ? Loc.F("board.retire_joker", unit.RetirePoints)
-                : Loc.F("board.retire_points", unit.RetirePoints, now, next, goal));
+                ? Loc.F("board.retire_joker", points)
+                : Loc.F("board.retire_points", points, now, next, goal));
         }
 
         // 퇴장 점수로 조커를 받으면 효과음을 냄

@@ -10,6 +10,8 @@ namespace PokerDefense.Game
         Common,
         // 조건이나 가벼운 페널티가 있는 카드
         Rare,
+        // 모든 유닛이나 보스에게 두루 듣거나 후보를 바꾸는 카드
+        Epic,
         // 효과나 페널티가 큰 카드
         Legendary,
         // 규칙을 바꾸는 카드 (판마다 한 번만 고를 수 있음)
@@ -129,6 +131,61 @@ namespace PokerDefense.Game
         NoCommon,
         // 고른 카드의 페널티가 줄어드는 비율
         PenaltyCut,
+        // 회복할 수 있는 최대 라이프 (줄어들면 지금 라이프도 같은 만큼 깎임)
+        MaxLife,
+        // 전설과 신화가 후보에 나올 확률
+        HighOdds,
+        // 스웜, 러너, 탱커에게 주는 피해
+        SwarmPower,
+        RunnerPower,
+        TankPower,
+        // 조합 전용 유닛과 특수 유닛의 공격력
+        ComboPower,
+        SpecialPower,
+        // 일반 등급 유닛의 공격력
+        CommonPower,
+        // 보드 맨 윗줄에 있는 유닛의 공격력
+        TopRowPower,
+        // 고르는 즉시 받는 퇴장 점수
+        InstantRetire,
+        // 직전 웨이브가 시간 초과였던 웨이브의 모든 유닛 공격력
+        TiltPower,
+        // 5장을 모두 교체하고 확정한 웨이브의 모든 유닛 공격력
+        ColdCallPower,
+        // 조커를 넣어 확정한 웨이브의 모든 유닛 공격력
+        WildDrawPower,
+        // 전투 전에 유닛을 퇴장시킨 웨이브의 모든 유닛 공격력
+        MuckPower,
+        // 보스 웨이브의 모든 유닛 공격 속도
+        FinalTableRate,
+        // 남은 적이 적을 때의 피해
+        DeadMoneyPower,
+        // 아직 맞지 않은 적에게 주는 피해
+        OverbetPower,
+        // 퇴장할 때 받는 퇴장 점수
+        RetireRate,
+        // 같은 계열 손패를 연속으로 확정할 때마다 모든 유닛 공격력
+        HandStreakPower,
+        // 유닛으로 꽉 찬 가로줄의 공격 속도
+        FullRingRate,
+        // 양옆에 모두 유닛이 있는 유닛의 공격력
+        SqueezePower,
+        // 웨이브 초반 적이 받는 피해
+        EarlyPower,
+        // 고르는 즉시 랭크가 오르는 유닛 수
+        InstantPromote,
+        // 조커 1장을 받는 데 필요한 퇴장 점수
+        RetireGoal,
+        // 고른 뒤 클리어한 웨이브마다 쌓이는 모든 유닛 공격력
+        PotPower,
+        // 이번 손패로 소환한 유닛의 공격력에 곱하는 배율 (1을 뺀 값)
+        HeroPower,
+        // 손패마다 교체를 한 번만 할 수 있음 (1이면 한 번, 인슈어런스로 줄면 두 번)
+        ExchangeTurns,
+        // 정해진 웨이브마다 같은 유닛을 2기 소환함 (1이면 켜짐)
+        SummonTwice,
+        // 이후 고르는 일반과 희귀 카드의 이로운 값이 2배 (1이면 켜짐)
+        DoubleStack,
     }
 
     /**
@@ -167,44 +224,72 @@ namespace PokerDefense.Game
             Common("time_bank", HouseStat.TimeLimit, 0.5f),
             Common("joker_tip", HouseStat.InstantJokers, 1f),
             Common("rebuy", HouseStat.InstantLife, 2f),
+            Common("small_ball", HouseStat.SwarmPower, 0.2f),
+            Common("chase", HouseStat.RunnerPower, 0.2f),
+            Common("heavy_call", HouseStat.TankPower, 0.2f),
+            Common("combo_draw", HouseStat.ComboPower, 0.12f),
+            Common("premium_hand", HouseStat.SpecialPower, 0.12f),
+            Common("early_position", HouseStat.TopRowPower, 0.12f),
+            Common("comp", HouseStat.InstantRetire, 4f),
 
             Rare("bad_beat", HouseStat.LossJokers, 1f),
-            Rare("stand_pat", HouseStat.StandPatPower, 0.13f),
             Rare("bluff", HouseStat.BluffPower, 0.2f),
             Rare("short_stack", HouseStat.ShortStackPower, 0.25f),
             Rare("deep_stack", HouseStat.DeepStackPower, 0.1f),
             Rare("table_mate", HouseStat.MatePower, 0.1f),
             Rare("mixed_game", HouseStat.KindPower, 0.008f),
             Rare("short_handed", HouseStat.EmptyPower, 0.01f),
-            Rare("steal", HouseStat.StealRate, 0.2f),
             Rare("last_call", HouseStat.LastCallPower, 0.25f),
+            Rare("tilt", HouseStat.TiltPower, 0.4f),
+            Rare("cold_call", HouseStat.ColdCallPower, 0.15f),
+            Rare("wild_draw", HouseStat.WildDrawPower, 0.25f),
+            Rare("muck", HouseStat.MuckPower, 0.12f),
+            Rare("final_table", HouseStat.FinalTableRate, 0.15f),
+            Rare("underdog", HouseStat.CommonPower, 0.3f),
+            Rare("dead_money", HouseStat.DeadMoneyPower, 0.3f),
+            Rare("overbet", HouseStat.OverbetPower, 0.4f),
             Rare("pair_all_in", HouseStat.PairPower, 0.32f).WithPenalty(HouseStat.StraightFlushPower, -0.12f),
             Rare("set_mining", HouseStat.SetPower, 0.28f).WithPenalty(HouseStat.PairPower, -0.12f),
             Rare("gutshot", HouseStat.StraightRate, 0.25f).WithPenalty(HouseStat.SetPower, -0.12f),
             Rare("suited", HouseStat.FlushPower, 0.3f).WithPenalty(HouseStat.PairPower, -0.12f),
             Rare("tight_play", HouseStat.SinglePower, 0.28f).WithPenalty(HouseStat.Spread, -1f),
-            Rare("splash_the_pot", HouseStat.Spread, 3f).WithPenalty(HouseStat.SinglePower, -0.1f),
             Rare("late_position", HouseStat.AllRange, 0.3f).WithPenalty(HouseStat.AllRate, -0.06f),
-            Rare("slow_play", HouseStat.TimeLimit, 2f).WithPenalty(HouseStat.AllRate, -0.08f),
-            Rare("speed_table", HouseStat.AllRate, 0.13f).WithPenalty(HouseStat.TimeLimit, -1.5f),
-            Rare("loose_call", HouseStat.InstantJokers, 2f).WithPenalty(HouseStat.InstantLife, -2f),
+            Rare("loose_call", HouseStat.InstantJokers, 2f).WithPenalty(HouseStat.MaxLife, -2f),
+            Rare("straddle", HouseStat.AllPower, 0.12f).WithPenalty(HouseStat.TimeLimit, -0.5f),
+            Rare("rake", HouseStat.AllPower, 0.12f).WithPenalty(HouseStat.RetireRate, -0.5f),
 
-            Legendary("river", HouseStat.RiverPower, 0.3f),
+            Epic("stand_pat", HouseStat.StandPatPower, 0.13f),
+            Epic("steal", HouseStat.StealRate, 0.2f),
+            Epic("river", HouseStat.RiverPower, 0.3f),
+            Epic("button", HouseStat.CornerRate, 0.25f),
+            Epic("trips", HouseStat.TripsPower, 0.18f),
+            Epic("vip_table", HouseStat.HighOdds, 0.5f),
+            Epic("hot_streak", HouseStat.HandStreakPower, 0.06f),
+            Epic("full_ring", HouseStat.FullRingRate, 0.15f),
+            Epic("squeeze", HouseStat.SqueezePower, 0.2f),
+            Epic("cooler", HouseStat.EarlyPower, 0.25f),
+            Epic("dealers_choice", HouseStat.InstantPromote, 1f),
+            Epic("vip_comp", HouseStat.RetireGoal, -2f),
+            Epic("splash_the_pot", HouseStat.Spread, 3f).WithPenalty(HouseStat.SinglePower, -0.1f),
+            Epic("slow_play", HouseStat.TimeLimit, 2f).WithPenalty(HouseStat.AllRate, -0.08f),
+            Epic("speed_table", HouseStat.AllRate, 0.13f).WithPenalty(HouseStat.TimeLimit, -1.5f),
+            Epic("glass_cannon", HouseStat.AllPower, 0.16f).WithPenalty(HouseStat.AllRange, -0.15f),
+            Epic("marker", HouseStat.AllPower, 0.25f).WithPenalty(HouseStat.MaxLife, -5f),
+            Epic("knockout", HouseStat.BossPower, 0.6f).WithPenalty(HouseStat.EnemyHp, 0.1f),
+            Epic("blood_bet", HouseStat.BossJokers, 2f).WithPenalty(HouseStat.LifeDamage, 0.75f),
+
             Legendary("spread_season", HouseStat.Spread, 2f),
             Legendary("hot_hand", HouseStat.HotHandPower, 0.2f),
-            Legendary("joker_bank", HouseStat.JokerBankPower, 0.015f),
+            Legendary("joker_bank", HouseStat.JokerBankPower, 0.03f),
             Legendary("rush", HouseStat.RushPower, 0.02f),
-            Legendary("heads_up", HouseStat.IsolatedPower, 0.4f),
-            Legendary("button", HouseStat.CornerRate, 0.25f),
-            Legendary("trips", HouseStat.TripsPower, 0.18f),
-            Legendary("glass_cannon", HouseStat.AllPower, 0.16f).WithPenalty(HouseStat.AllRange, -0.15f),
-            Legendary("blind_all_in", HouseStat.AllPower, 0.22f).WithPenalty(HouseStat.Exchange, -1f),
-            Legendary("marker", HouseStat.AllPower, 0.25f).WithPenalty(HouseStat.InstantLife, -5f),
-            Legendary("knockout", HouseStat.BossPower, 0.6f).WithPenalty(HouseStat.EnemyHp, 0.1f),
+            Legendary("heads_up", HouseStat.IsolatedPower, 0.75f),
+            Legendary("build_the_pot", HouseStat.PotPower, 0.005f),
+            Legendary("hero_call", HouseStat.HeroPower, 2f),
+            Legendary("blind_all_in", HouseStat.AllPower, 0.35f).WithPenalty(HouseStat.Exchange, -1f),
             Legendary("swarm_night", HouseStat.EnemyHp, -0.45f).WithPenalty(HouseStat.EnemyCount, 0.55f),
             Legendary("heavy_night", HouseStat.EnemyCount, -0.35f).WithPenalty(HouseStat.EnemyHp, 0.3f),
-            Legendary("blood_bet", HouseStat.BossJokers, 2f).WithPenalty(HouseStat.LifeDamage, 0.75f),
-            Legendary("no_change", HouseStat.InstantJokers, 4f).WithPenalty(HouseStat.Exchange, -1f),
+            Legendary("no_change", HouseStat.InstantJokers, 6f).WithPenalty(HouseStat.Exchange, -1f),
+            Legendary("under_the_gun", HouseStat.AllPower, 0.4f).WithPenalty(HouseStat.ExchangeTurns, 1f),
 
             Mythic("wild_table", HouseStat.WildFamily, 0.5f),
             Mythic("fold", HouseStat.FoldHp, 0.1f),
@@ -216,6 +301,8 @@ namespace PokerDefense.Game
             Mythic("re_entry", HouseStat.ReEntry, 10f),
             Mythic("card_counter", HouseStat.NoCommon, 1f),
             Mythic("insurance", HouseStat.PenaltyCut, 0.5f),
+            Mythic("run_it_twice", HouseStat.SummonTwice, 1f),
+            Mythic("double_stack", HouseStat.DoubleStack, 1f),
         };
 
         HouseCard(string id, HouseGrade grade, HouseStat stat, float value)
@@ -228,6 +315,7 @@ namespace PokerDefense.Game
 
         static HouseCard Common(string id, HouseStat stat, float value) => new HouseCard(id, HouseGrade.Common, stat, value);
         static HouseCard Rare(string id, HouseStat stat, float value) => new HouseCard(id, HouseGrade.Rare, stat, value);
+        static HouseCard Epic(string id, HouseStat stat, float value) => new HouseCard(id, HouseGrade.Epic, stat, value);
         static HouseCard Legendary(string id, HouseStat stat, float value) => new HouseCard(id, HouseGrade.Legendary, stat, value);
         static HouseCard Mythic(string id, HouseStat stat, float value) => new HouseCard(id, HouseGrade.Mythic, stat, value);
 
@@ -263,20 +351,41 @@ namespace PokerDefense.Game
             throw new ArgumentException($"알 수 없는 하우스 룰 카드: {id}", nameof(id));
         }
 
-        // waveNumber 웨이브를 앞두고 고를 때 등급이 나올 확률 (일반·희귀·전설·신화 순서, 합 1)
+        // waveNumber 웨이브를 앞두고 고를 때 등급이 나올 확률 (HouseGrade 순서, 합 1)
         // 신화는 판마다 몇 장만 만나 판마다 조합이 달라지도록 낮게 둠
-        static float[] OddsFor(int waveNumber)
+        // VIP 테이블 - 전설과 신화의 확률을 키우고, 늘어난 만큼 나머지 등급을 같은 비율로 줄임
+        // 카드 카운터 - 일반의 몫을 희귀와 영웅에 나눔 (전설과 신화의 확률은 그대로)
+        static float[] OddsFor(int waveNumber, HouseRule rule)
         {
-            return waveNumber <= 20 ? new[] { 0.6f, 0.3f, 0.085f, 0.015f }
-                : waveNumber <= 50 ? new[] { 0.45f, 0.35f, 0.17f, 0.03f }
-                : new[] { 0.3f, 0.38f, 0.27f, 0.05f };
+            float[] odds = waveNumber <= 20 ? new[] { 0.62f, 0.28f, 0.08f, 0.017f, 0.003f }
+                : waveNumber <= 50 ? new[] { 0.48f, 0.33f, 0.14f, 0.04f, 0.01f }
+                : new[] { 0.35f, 0.35f, 0.21f, 0.07f, 0.02f };
+
+            if (rule == null)
+            {
+                return odds;
+            }
+
+            odds[(int)HouseGrade.Common] *= rule.Sum(HouseStat.NoCommon) > 0f ? 0f : 1f;
+            odds[(int)HouseGrade.Legendary] *= 1f + rule.Sum(HouseStat.HighOdds);
+            odds[(int)HouseGrade.Mythic] *= 1f + rule.Sum(HouseStat.HighOdds);
+
+            float high = odds[(int)HouseGrade.Legendary] + odds[(int)HouseGrade.Mythic];
+            float low = odds[(int)HouseGrade.Common] + odds[(int)HouseGrade.Rare] + odds[(int)HouseGrade.Epic];
+            for (int grade = 0; grade < (int)HouseGrade.Legendary; grade++)
+            {
+                odds[grade] *= (1f - high) / low;
+            }
+
+            return odds;
         }
 
-        // 더 고를 수 없는 카드인지 (이미 고른 신화이거나 효과나 페널티가 한도에 닿음)
+        // 더 고를 수 없는 카드인지 (이미 고른 신화이거나, 효과나 페널티가 한도에 닿았거나, 교체 장수가 줄어 조건을 채울 수 없음)
         static bool IsUsedUp(HouseCard card, HouseRule rule)
         {
             return rule != null && ((card.Grade == HouseGrade.Mythic && rule.Sum(card.Stat) != 0f)
-                || rule.IsMaxed(card.Stat, card.Value)
+                || rule.IsMaxed(card.Stat, HouseRule.ValueOf(rule, card))
+                || (card.Stat == HouseStat.ColdCallPower && rule.ExchangeLimit < RoundContext.HandSize)
                 || (card.PenaltyStat.HasValue && rule.IsMaxed(card.PenaltyStat.Value, card.Penalty)));
         }
 
@@ -284,30 +393,35 @@ namespace PokerDefense.Game
         static bool IsLifeBlocked(HouseCard card, HouseRule rule, int life, int maxLife)
         {
             return (card.Stat == HouseStat.InstantLife && life >= maxLife)
-                || (card.PenaltyStat == HouseStat.InstantLife && life + HouseRule.PenaltyOf(rule, card) < 1f);
+                || (card.PenaltyStat == HouseStat.MaxLife && life + HouseRule.PenaltyOf(rule, card) < 1f);
         }
 
         // 후보 3장 - 판 시드와 지금까지 고른 횟수가 같으면 늘 같음 (이어하기로 다시 뽑을 수 없게)
         // 장마다 등급을 먼저 뽑고 그 등급의 카드에서 고름 (남은 카드가 없으면 한 등급 아래에서 고름)
         // 같은 카드는 한 번만, 페널티 카드는 한 장까지만 나옴
         // rule에서 효과나 페널티가 이미 한도에 닿은 카드는 나오지 않음 (골라도 달라지지 않거나 페널티 없이 이득만 받으므로)
-        // life, maxLife - 지금 라이프와 시작 라이프 (고를 수 없는 라이프 카드가 나오지 않게 함)
-        public static HouseCard[] Offer(int seed, int pickCount, int waveNumber, HouseRule rule = null, int life = 1, int maxLife = int.MaxValue)
+        // life, maxLife - 지금 라이프와 최대 라이프 (고를 수 없는 라이프 카드가 나오지 않게 함)
+        // canPromote - 보드에 랭크를 올릴 수 있는 유닛이 있는지 (없으면 딜러스 초이스가 나오지 않음)
+        public static HouseCard[] Offer(int seed, int pickCount, int waveNumber, HouseRule rule = null, int life = 1, int maxLife = int.MaxValue,
+            bool canPromote = true)
         {
             var random = new Random(unchecked(seed * 486187739 + pickCount * 16777619));
-            float[] odds = OddsFor(waveNumber);
+            float[] odds = OddsFor(waveNumber, rule);
             var pool = new List<HouseCard>(All);
-            pool.RemoveAll(card => IsUsedUp(card, rule) || IsLifeBlocked(card, rule, life, maxLife));
+            pool.RemoveAll(card => IsUsedUp(card, rule) || IsLifeBlocked(card, rule, life, maxLife)
+                || (card.Stat == HouseStat.InstantPromote && canPromote == false));
             var offer = new HouseCard[OfferSize];
-            // 카드 카운터 - 일반을 빼고 남은 등급의 비율대로 뽑음
-            float skipped = rule != null && rule.Sum(HouseStat.NoCommon) > 0f ? odds[0] : 0f;
 
             for (int i = 0; i < offer.Length; i++)
             {
-                double roll = skipped + random.NextDouble() * (1f - skipped);
-                HouseGrade grade = roll < odds[0] ? HouseGrade.Common
-                    : roll < odds[0] + odds[1] ? HouseGrade.Rare
-                    : roll < odds[0] + odds[1] + odds[2] ? HouseGrade.Legendary : HouseGrade.Mythic;
+                double roll = random.NextDouble();
+                HouseGrade grade = HouseGrade.Common;
+                while (grade < HouseGrade.Mythic && roll >= odds[(int)grade])
+                {
+                    roll -= odds[(int)grade];
+                    grade++;
+                }
+
                 List<HouseCard> choices = pool.FindAll(card => card.Grade == grade);
 
                 while (choices.Count == 0)
