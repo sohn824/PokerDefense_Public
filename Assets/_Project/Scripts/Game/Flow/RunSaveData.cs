@@ -27,6 +27,9 @@ namespace PokerDefense.Game
         // 이 값이 없던 저장은 0으로 읽힘 (형식 버전은 그대로 둠)
         public int retirePoints;
         public int waveIndex;
+        // 연속으로 클리어한 웨이브 수와 리엔트리를 썼는지 (이 값이 없던 저장은 0과 false로 읽힘)
+        public int clearStreak;
+        public bool hasReEntered;
 
         // Run 진행
         public int roundNumber;
@@ -34,9 +37,10 @@ namespace PokerDefense.Game
         public bool usedDevSkip;
         // 하우스 룰 판인지 (이 값이 없던 저장은 false로 읽혀 클래식으로 이어짐)
         public bool houseRules;
-        // 하우스 룰 후보를 정하는 시드 (0이면 카드를 고르기 전 방식의 저장이라 이어하지 않음)와 고른 카드
+        // 하우스 룰 후보를 정하는 시드 (0이면 카드를 고르기 전 방식의 저장이라 이어하지 않음)와 고른 카드의 id
+        // 등급마다 값이 달랐던 예전 저장은 이 목록이 비어 카드 수가 맞지 않으므로 이어하지 않음
         public int houseSeed;
-        public List<HousePick> housePicks = new List<HousePick>();
+        public List<string> houseCards = new List<string>();
         // 카드 선택 창을 띄운 채 저장했는지 (이어하면 같은 후보로 다시 띄움)
         public bool waitingForHousePick;
         public bool inCombat;

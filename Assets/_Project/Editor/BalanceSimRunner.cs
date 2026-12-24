@@ -75,9 +75,10 @@ namespace PokerDefense.EditorTools
         static int jokersGained;
         static int lastJokers;
 
-        // 하우스 룰 조건을 채운 웨이브 수 (스탠드 팻, 숏 스택)와 핫 핸드를 받은 유닛 비율, 유닛 종류 수의 합 (요약 파일에 웨이브 평균으로 씀)
+        // 하우스 룰 조건을 채운 웨이브 수 (스탠드 팻, 숏 스택, 빅 핸드)와 핫 핸드를 받은 유닛 비율, 유닛 종류 수의 합 (요약 파일에 웨이브 평균으로 씀)
         static int foughtWaves;
         static int standPatWaves;
+        static int bigHandWaves;
         static int shortStackWaves;
         static float hotHandSum;
         static float mateSum;
@@ -234,13 +235,13 @@ namespace PokerDefense.EditorTools
             flow.MarkSimulated();
 
             HandUnitTable table = AssetDatabase.LoadAssetAtPath<HandUnitTable>(UnitTablePath);
-            conditionProbe = new HouseRule(new[] { new HousePick("hot_hand", HouseGrade.Rare), new HousePick("table_mate", HouseGrade.Rare) }, table);
+            conditionProbe = new HouseRule(new[] { HouseCard.Of("hot_hand"), HouseCard.Of("table_mate") }, table);
             policy = new BalanceSimPolicy(strategy, table, runId.GetHashCode());
             cardRandom = new System.Random(runId.GetHashCode());
             organized = false;
             combos = 0;
             jokersGained = 0;
-            foughtWaves = standPatWaves = shortStackWaves = kindSum = 0;
+            foughtWaves = standPatWaves = shortStackWaves = bigHandWaves = kindSum = 0;
             hotHandSum = mateSum = 0f;
             lastJokers = stageCtrl.Stage.Jokers;
             stageCtrl.Changed += () =>
@@ -287,15 +288,16 @@ namespace PokerDefense.EditorTools
 
             policy.Rule = stageCtrl.House?.Rule;
             policy.IsShortStack = stageCtrl.Stage.Life <= HouseMoment.ShortStackLife;
+            policy.Now = combat.CurrentMoment;
 
             if (flow.IsWaitingForHousePick)
             {
-                HousePick[] offer = stageCtrl.HouseOffer();
+                HouseCard[] offer = stageCtrl.HouseOffer();
                 int left = stageCtrl.Stage.TotalWaves - stageCtrl.Stage.WaveIndex;
-                int wanted = System.Array.FindIndex(offer, pick => HouseCard.Of(pick.id).Stat.ToString() == cardPolicy);
+                int wanted = System.Array.FindIndex(offer, card => card.Stat.ToString() == cardPolicy);
                 flow.PickHouseCard(cardPolicy == "random" ? cardRandom.Next(HouseCard.OfferSize)
                     : wanted >= 0 ? wanted : policy.ChooseHouseCard(stageCtrl.House, offer, BalanceSimPolicy.Snapshot(placement.Board),
-                        left / 10, stageCtrl.Stage.StartingLife - stageCtrl.Stage.Life));
+                        left, stageCtrl.Stage.StartingLife - stageCtrl.Stage.Life));
                 return;
             }
 
@@ -347,6 +349,7 @@ namespace PokerDefense.EditorTools
             foughtWaves++;
             standPatWaves += moment.IsStandPat ? 1 : 0;
             shortStackWaves += moment.IsShortStack ? 1 : 0;
+            bigHandWaves += moment.IsBigHand ? 1 : 0;
             kindSum += units.Select(unit => unit.Definition).Distinct().Count();
 
             if (units.Count > 0 && moment.Hand.HasValue)
@@ -705,12 +708,12 @@ namespace PokerDefense.EditorTools
                 return "house=";
             }
 
-            IEnumerable<string> picks = house.Picks.GroupBy(p => p.id).Select(g => g.Key + ":" + g.Count());
+            IEnumerable<string> picks = house.Picks.GroupBy(p => p.Id).Select(g => g.Key + ":" + g.Count());
             IEnumerable<string> sums = System.Enum.GetValues(typeof(HouseStat)).Cast<HouseStat>()
                 .Select(stat => stat + ":" + house.Rule.Sum(stat).ToString("F2", CultureInfo.InvariantCulture));
             string Average(float total) => (total / Mathf.Max(1, foughtWaves)).ToString("F2", CultureInfo.InvariantCulture);
             return $"house={cardPolicy},picks={string.Join(";", picks)},sums={string.Join(";", sums)}"
-                + $",standPat={Average(standPatWaves)},shortStack={Average(shortStackWaves)},hotHand={Average(hotHandSum)},mate={Average(mateSum)},kinds={Average(kindSum)}";
+                + $",standPat={Average(standPatWaves)},shortStack={Average(shortStackWaves)},bigHand={Average(bigHandWaves)},hotHand={Average(hotHandSum)},mate={Average(mateSum)},kinds={Average(kindSum)},reEntered={stageCtrl.Stage.HasReEntered}";
         }
 
         static void FinalizeRun()

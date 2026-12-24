@@ -41,6 +41,12 @@ namespace PokerDefense.Game
         // 라이프 위험 기준 (CombatScreen의 Vignette 기준)
         public int DangerLife => definition.DangerLife;
 
+        // 직전까지 연속으로 클리어한 웨이브 수 (시간 초과면 0으로 돌아감)
+        public int ClearStreak { get; private set; }
+
+        // 리엔트리로 이미 한 번 이어 갔는지
+        public bool HasReEntered { get; private set; }
+
         // 마지막 전투 결과로 깎인 라이프 (클리어면 0)
         public int LastLifeLost { get; private set; }
 
@@ -69,11 +75,13 @@ namespace PokerDefense.Game
             {
                 LastLifeLost = unresolvedBosses > 0 ? Life : Math.Min(lifeDamage, Life);
                 Life -= LastLifeLost;
+                ClearStreak = 0;
                 Jokers += IsGameOver ? 0 : bonusJokers;
             }
             else
             {
                 LastLifeLost = 0;
+                ClearStreak++;
                 Jokers += CurrentWave.JokerReward + bonusJokers;
             }
             WaveIndex++;
@@ -85,7 +93,23 @@ namespace PokerDefense.Game
             Jokers += count;
         }
 
-        // 하우스 룰 카드를 고르는 즉시 라이프를 회복함 (시작 라이프까지)
+        // 리엔트리 - 진 판을 라이프 life로 한 번만 이어 감 (이어 갔으면 true)
+        // 마지막 웨이브에서 지면 이어 갈 웨이브가 없으므로 쓰지 않음
+        // lossJokers - 시간 초과로 받을 조커 (ApplyResult는 진 판에 주지 않으므로 이어 갈 때 줌)
+        public bool TryReEnter(int life, int lossJokers = 0)
+        {
+            if (life <= 0 || HasReEntered || IsGameOver == false || IsAllWavesCleared)
+            {
+                return false;
+            }
+
+            Life = Math.Min(StartingLife, life);
+            HasReEntered = true;
+            Jokers += lossJokers;
+            return true;
+        }
+
+        // 하우스 룰 카드를 고르는 즉시 라이프를 더하거나 뺌 (시작 라이프까지)
         public void AddLife(int count)
         {
             Life = Math.Min(StartingLife, Life + count);
@@ -117,7 +141,7 @@ namespace PokerDefense.Game
 
         // 이어하기 - 저장해 둔 라이프·조커·웨이브 번호·퇴장 점수로 되돌림
         // 끝난 Run(라이프 0, 모든 웨이브 클리어)은 저장하지 않으므로 그런 값이 오면 예외
-        public void Restore(int life, int jokers, int waveIndex, int retirePoints = 0)
+        public void Restore(int life, int jokers, int waveIndex, int retirePoints = 0, int clearStreak = 0, bool hasReEntered = false)
         {
             if (life <= 0 || life > definition.StartingLife)
             {
@@ -137,8 +161,15 @@ namespace PokerDefense.Game
                 throw new ArgumentOutOfRangeException(nameof(retirePoints), $"퇴장 점수는 0~{RetirePointsPerJoker - 1}이어야 함: {retirePoints}");
             }
 
+            if (clearStreak < 0 || clearStreak > waveIndex)
+            {
+                throw new ArgumentOutOfRangeException(nameof(clearStreak), $"연속 클리어는 0~{waveIndex}이어야 함: {clearStreak}");
+            }
+
             Life = life;
             Jokers = jokers;
+            ClearStreak = clearStreak;
+            HasReEntered = hasReEntered;
             RetirePoints = retirePoints;
             WaveIndex = waveIndex;
             LastLifeLost = 0;

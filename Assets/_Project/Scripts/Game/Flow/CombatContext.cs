@@ -256,8 +256,8 @@ namespace PokerDefense.Game
         // 전투를 시작할 때 정한 하우스 룰 조건
         public HouseMoment Moment { get; }
 
-        // 클리어했을 때 받는 조커 (웨이브 보상 + 하우스 룰의 보스 웨이브 보상)
-        public int JokerReward => Wave.JokerReward + (Rule != null && HasBoss() ? Rule.BossJokers : 0);
+        // 클리어했을 때 받는 조커 (웨이브 보상 + 하우스 룰 효과)
+        public int JokerReward => Wave.JokerReward + (Rule == null ? 0 : Rule.WaveJokersOf(Wave.WaveNumber) + (HasBoss() ? Rule.BossJokers : 0));
 
         // 시간 초과로 끝났을 때 받는 조커 (하우스 룰 효과)
         public int LossJokers => Rule == null ? 0 : Rule.LossJokers;
@@ -280,7 +280,8 @@ namespace PokerDefense.Game
 
         // 하우스 룰을 적용한 유닛의 사거리·초당 공격 횟수·폭발 반경·관통 길이 (룰이 없으면 유닛 값 그대로)
         float RangeOf(UnitInstance unit) => HouseRule.RangeOf(unit, Rule);
-        float RateOf(UnitInstance unit) => HouseRule.RateOf(unit, Rule);
+        public float RateOf(UnitInstance unit, int slot)
+            => HouseRule.RateOf(unit, Rule, Moment, Rule == null ? 0f : Rule.CornerRateOf(slot) + Rule.ClockRateOf(ElapsedTime));
         float SplashRadiusOf(UnitInstance unit) => unit.Definition.SplashRadius * (Rule == null ? 1f : Rule.AreaScale);
         float PierceLengthOf(UnitInstance unit) => unit.Definition.PierceLength * (Rule == null ? 1f : Rule.AreaScale);
 
@@ -615,7 +616,7 @@ namespace PokerDefense.Game
                     ShotCount = previous.ShotCount + 1,
                 };
 
-                float interval = 1f / RateOf(unit);
+                float interval = 1f / RateOf(unit, slot);
                 if (salvo != null)
                 {
                     // 한 세트의 남은 시간은 마지막 발 뒤에 둔다.
@@ -624,6 +625,17 @@ namespace PokerDefense.Game
                     interval = salvo.Fired == SalvoSize ? interval - gap * (SalvoSize - 1) : gap;
                 }
                 Fire(slot, slotPosition, unit, target);
+
+                // 더블 탭 - 첫 발에 죽었으면 다음 적을 쏨 (발사 횟수에는 넣지 않음)
+                if (Rule != null && Rule.IsDoubleTap(aims[unit].ShotCount))
+                {
+                    EnemyInstance again = target.IsAlive ? target : FindTarget(slotPosition, unit);
+                    if (again != null)
+                    {
+                        Fire(slot, slotPosition, unit, again);
+                    }
+                }
+
                 if (salvo?.Fired == SalvoSize) salvo.Fired = 0;
                 // 여기까지 온 cooldown은 0 이하이고, 0보다 작은 만큼이 늦게 쏜 시간임 (예: -0.01이면 0.01초 늦음)
                 // 다음 쿨타임을 그만큼 짧게 채우면 늦어진 시간이 상쇄되어 평균 발사 간격이 정확히 맞음
@@ -763,31 +775,63 @@ namespace PokerDefense.Game
             }
 
             float dealt = 0f;
-            float situation = Rule == null ? 0f : Rule.SituationBonusOf(unit.Definition, board.Slots, slot, Moment);
+            float situation = Rule == null ? 0f : Rule.SituationBonusOf(unit.Definition, board.Slots, slot, Moment)
+                + Rule.ClockPowerOf(TimeLimit - ElapsedTime);
 
             for (int i = 0; i < shotTargets.Count; i++)
             {
-                // HP는 0 아래로 내려가지 않으므로 줄어든 HP만큼이 실제로 넣은 피해임
-                float before = shotTargets[i].Hp;
                 float power = HouseRule.PowerOf(unit, Rule, Rule == null ? 0f : situation + Rule.HitBonusOf(shotTargets[i], aims[unit].ShotCount));
                 float hitPower = unit.Definition.Pattern == AttackPattern.Shotgun
                     ? power * pelletHits[shotTargets[i]] : power;
-                shotTargets[i].TakeDamage(hitPower);
-                dealt += before - shotTargets[i].Hp;
-                hits.Add(new HitEvent
+                EnemyInstance enemy = shotTargets[i];
+
+                // 오버킬이 있으면 처치하고 남은 피해가 없어질 때까지 뒤의 적에게 이어 줌
+                while (enemy != null)
                 {
-                    Position = shotTargets[i].Position,
-                    SalvoRound = salvoRound,
-                    Time = ElapsedTime,
-                    Source = unit.Definition,
-                    Origin = slotPosition,
-                    Direction = aim,
-                });
+                    // HP는 0 아래로 내려가지 않으므로 줄어든 HP만큼이 실제로 넣은 피해임
+                    float before = enemy.Hp;
+                    enemy.TakeDamage(hitPower);
+                    if (Rule != null && Rule.IsFolded(enemy))
+                    {
+                        enemy.TakeDamage(enemy.Hp);
+                    }
+
+                    dealt += before - enemy.Hp;
+                    hits.Add(new HitEvent
+                    {
+                        Position = enemy.Position,
+                        SalvoRound = salvoRound,
+                        Time = ElapsedTime,
+                        Source = unit.Definition,
+                        Origin = slotPosition,
+                        Direction = aim,
+                    });
+
+                    hitPower -= before;
+                    enemy = hitPower > 0f && Rule != null && Rule.HasOverkill ? NextBehind(enemy) : null;
+                }
             }
 
             float total;
             damageDealt.TryGetValue(unit, out total);
             damageDealt[unit] = total + dealt;
+        }
+
+        // 살아 있는 적 중 enemy 바로 뒤를 따라오는 적 (없으면 null, 나란히 있는 적도 뒤로 봄)
+        EnemyInstance NextBehind(EnemyInstance enemy)
+        {
+            EnemyInstance next = null;
+
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                EnemyInstance other = enemies[i];
+                if (other.IsAlive && other != enemy && other.Progress <= enemy.Progress && (next == null || other.Progress > next.Progress))
+                {
+                    next = other;
+                }
+            }
+
+            return next;
         }
 
         // 0.5초(EffectMemorySeconds)보다 오래된 이펙트 기록(피격·관통·폭발)을 지움
@@ -856,7 +900,7 @@ namespace PokerDefense.Game
             if (forward.sqrMagnitude < 0.0001f) forward = Vector2.up;
             float radius = definition.PelletHitRadius;
             float range = RangeOf(unit);
-            int pelletCount = definition.PelletCount + (Rule == null ? 0 : Rule.SpreadBonus);
+            int pelletCount = Mathf.Max(1, definition.PelletCount + (Rule == null ? 0 : Rule.SpreadBonus));
             for (int p = 0; p < pelletCount; p++)
             {
                 float angle = pelletCount == 1 ? 0f

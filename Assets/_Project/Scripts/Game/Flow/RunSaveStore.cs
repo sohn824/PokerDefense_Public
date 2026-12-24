@@ -116,7 +116,7 @@ namespace PokerDefense.Game
                 && data.boardUnitIds != null && data.boardUnitIds.Length == GridBoard.SlotCount
                 && data.boardStars != null && data.boardStars.Length == GridBoard.SlotCount
                 && data.roundActions != null
-                && (data.houseRules == false || (data.houseSeed != 0 && data.housePicks != null));
+                && (data.houseRules == false || (data.houseSeed != 0 && data.houseCards != null));
         }
 
         void MoveAside()

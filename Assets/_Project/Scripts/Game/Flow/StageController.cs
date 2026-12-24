@@ -45,21 +45,25 @@ namespace PokerDefense.Game
             : house ?? (house = new HouseRun(new System.Random().Next(1, int.MaxValue), unitTable));
 
         // 다음에 고를 하우스 룰 후보 3장 (선택 창과 시뮬레이터가 읽음)
-        public HousePick[] HouseOffer() => House.Offer(Stage.IsLifeFull);
+        public HouseCard[] HouseOffer() => House.Offer(Stage.Life, Stage.StartingLife);
 
-        // 후보 중 index번째 하우스 룰 카드를 고르고, 즉시 받는 조커나 라이프가 있으면 더함 (호출부는 GameFlowController)
+        // 후보 중 index번째 하우스 룰 카드를 고르고, 즉시 바뀌는 조커나 라이프가 있으면 반영함 (호출부는 GameFlowController)
         public void PickHouseCard(int index)
         {
-            HousePick pick = House.Pick(index, Stage.IsLifeFull);
-            HouseCard card = HouseCard.Of(pick.id);
+            HouseCard card = House.Pick(index, Stage.Life, Stage.StartingLife);
 
             if (card.Stat == HouseStat.InstantJokers)
             {
-                Stage.AddJokers(Mathf.RoundToInt(card.ValueOf(pick.grade)));
+                Stage.AddJokers(Mathf.RoundToInt(card.Value));
             }
             else if (card.Stat == HouseStat.InstantLife)
             {
-                Stage.AddLife(Mathf.RoundToInt(card.ValueOf(pick.grade)));
+                Stage.AddLife(Mathf.RoundToInt(card.Value));
+            }
+
+            if (card.PenaltyStat == HouseStat.InstantLife)
+            {
+                Stage.AddLife(Mathf.RoundToInt(HouseRule.PenaltyOf(House.Rule, card)));
             }
 
             Changed?.Invoke();
@@ -70,6 +74,9 @@ namespace PokerDefense.Game
         {
             house = saved;
         }
+
+        // 직전 전투에서 지고 리엔트리로 이어 갔는지 (라운드 결과 화면이 읽음)
+        public bool HasJustReEntered { get; private set; }
 
         // Run 결과 기록 (최종 결과 화면·결과 전송이 읽음)
         public RunStats Stats { get; } = new RunStats();
@@ -104,7 +111,8 @@ namespace PokerDefense.Game
 
         // 이어하기 - 라이프·조커·웨이브·퇴장 점수와 결과 기록을 되돌림 (호출부는 RunSaver)
         // 값이 범위 밖이면 아무것도 바꾸지 않고 예외
-        public void Restore(int life, int jokers, int waveIndex, int summons, HandCategory? bestHand, UnitInstance bestUnit, int combinations, int retirePoints)
+        public void Restore(int life, int jokers, int waveIndex, int summons, HandCategory? bestHand, UnitInstance bestUnit, int combinations, int retirePoints,
+            int clearStreak = 0, bool hasReEntered = false)
         {
             if (summons < 0)
             {
@@ -116,7 +124,7 @@ namespace PokerDefense.Game
                 throw new ArgumentOutOfRangeException(nameof(combinations), $"조합 수는 0 이상이어야 함: {combinations}");
             }
 
-            Stage.Restore(life, jokers, waveIndex, retirePoints);
+            Stage.Restore(life, jokers, waveIndex, retirePoints, clearStreak, hasReEntered);
             Stats.Restore(summons, bestHand, bestUnit, combinations);
             Changed?.Invoke();
         }
@@ -124,6 +132,7 @@ namespace PokerDefense.Game
         public void ApplyCombatResult(CombatOutcome outcome, int lifeDamage, int unresolvedBosses, int bonusJokers = 0)
         {
             Stage.ApplyResult(outcome, lifeDamage, unresolvedBosses, bonusJokers);
+            HasJustReEntered = Stage.TryReEnter(House?.Rule?.ReEntryLife ?? 0, bonusJokers);
             Changed?.Invoke();
         }
     }

@@ -41,11 +41,16 @@ namespace PokerDefense.Game
 
         // 이번 웨이브의 하우스 룰 조건 (전투 중에는 시작할 때 정한 값)
         public HouseMoment CurrentMoment => IsFighting ? LatestCombatContext.Moment
-            : new HouseMoment(round.ConfirmedHand, round.UsedExchanges, Stage.Life);
+            : new HouseMoment(round.ConfirmedHand, round.UsedExchanges, Stage.Life, Stage.IsLifeFull, Stage.Jokers, Stage.ClearStreak);
 
         // unit이 slot에 있을 때 조건과 보드 배치로 더 받는 공격력 배율 (아직 놓지 않은 유닛이면 slot은 -1)
         public float SituationBonusOf(UnitInstance unit, int slot)
             => CurrentRule == null ? 0f : CurrentRule.SituationBonusOf(unit.Definition, placement.Board.Slots, slot, CurrentMoment);
+
+        // unit이 slot에 있을 때의 초당 공격 횟수 (전투 중에는 시간에 따라 달라지는 효과까지, 아직 놓지 않은 유닛이면 slot은 -1)
+        public float RateOf(UnitInstance unit, int slot)
+            => IsFighting ? LatestCombatContext.RateOf(unit, slot)
+                : HouseRule.RateOf(unit, CurrentRule, CurrentMoment, CurrentRule == null ? 0f : CurrentRule.CornerRateOf(slot));
 
         // 전투가 진행 중인지 (끝난 전투가 남아 있어도 false)
         public bool IsFighting => LatestCombatContext != null && LatestCombatContext.Outcome == CombatOutcome.InProgress;

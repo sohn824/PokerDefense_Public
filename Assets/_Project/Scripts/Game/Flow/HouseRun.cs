@@ -16,11 +16,11 @@ namespace PokerDefense.Game
         const int FirstPickWave = 2;
 
         readonly HandUnitTable table;
-        readonly List<HousePick> picks;
+        readonly List<HouseCard> picks;
 
         // picks - 이어하기로 되돌릴 때 이미 고른 카드 (새 판이면 생략)
-        // 시드가 0이거나 모르는 카드·등급이 있으면 예외
-        public HouseRun(int seed, HandUnitTable table, IReadOnlyList<HousePick> picks = null)
+        // 시드가 0이면 예외
+        public HouseRun(int seed, HandUnitTable table, IEnumerable<HouseCard> picks = null)
         {
             if (seed == 0)
             {
@@ -29,16 +29,7 @@ namespace PokerDefense.Game
 
             Seed = seed;
             this.table = table;
-            this.picks = picks == null ? new List<HousePick>() : new List<HousePick>(picks);
-
-            foreach (HousePick pick in this.picks)
-            {
-                HouseCard.Of(pick.id);
-                if (Enum.IsDefined(typeof(HouseGrade), pick.grade) == false)
-                {
-                    throw new ArgumentException($"알 수 없는 등급: {pick.grade}", nameof(picks));
-                }
-            }
+            this.picks = picks == null ? new List<HouseCard>() : new List<HouseCard>(picks);
 
             Rebuild();
         }
@@ -46,7 +37,7 @@ namespace PokerDefense.Game
         public int Seed { get; }
 
         // 고른 순서대로의 카드
-        public IReadOnlyList<HousePick> Picks => picks;
+        public IReadOnlyList<HouseCard> Picks => picks;
 
         // 고른 카드의 합산 값 (아직 고른 카드가 없으면 null)
         public HouseRule Rule { get; private set; }
@@ -58,13 +49,13 @@ namespace PokerDefense.Game
         public bool NeedsPick(int waveNumber) => picks.Count < PicksDue(waveNumber);
 
         // 다음에 고를 후보 3장 (NeedsPick일 때만 부름)
-        // lifeFull - 라이프가 가득 찼는지 (게임에서는 StageController.HouseOffer가 넣어 부름)
-        public HousePick[] Offer(bool lifeFull = false) => HouseCard.Offer(Seed, picks.Count, FirstPickWave + picks.Count, Rule, lifeFull);
+        // life, maxLife - 지금 라이프와 시작 라이프 (게임에서는 StageController.HouseOffer가 넣어 부름)
+        public HouseCard[] Offer(int life = 1, int maxLife = int.MaxValue) => HouseCard.Offer(Seed, picks.Count, FirstPickWave + picks.Count, Rule, life, maxLife);
 
-        // 후보 중 index번째를 고름 (고른 카드를 반환, lifeFull은 후보를 보여줄 때와 같아야 함)
-        public HousePick Pick(int index, bool lifeFull = false)
+        // 후보 중 index번째를 고름 (고른 카드를 반환, 라이프는 후보를 보여줄 때와 같아야 함)
+        public HouseCard Pick(int index, int life = 1, int maxLife = int.MaxValue)
         {
-            HousePick pick = Offer(lifeFull)[index];
+            HouseCard pick = Offer(life, maxLife)[index];
             picks.Add(pick);
             Rebuild();
             return pick;

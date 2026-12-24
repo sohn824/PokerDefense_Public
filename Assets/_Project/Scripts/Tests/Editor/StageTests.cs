@@ -276,6 +276,52 @@ namespace PokerDefense.Tests
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        // ---------- 하우스 룰 ----------
+
+        [Test]
+        public void 리엔트리는_진_판을_한_번만_이어_가고_마지막_웨이브에서는_쓰지_않는다()
+        {
+            var context = new StageContext(MakeStage(20, 3, MakeWave(1, 0), MakeWave(2, 0), MakeWave(3, 0), MakeWave(4, 0)));
+            Assert.IsFalse(context.TryReEnter(10), "지지 않음");
+
+            context.ApplyResult(CombatOutcome.TimedOut, 0, 1, 2);
+            Assert.IsFalse(context.TryReEnter(0, 2), "카드 없음");
+            Assert.AreEqual(0, context.Jokers);
+            Assert.IsTrue(context.TryReEnter(10, 2));
+            Assert.AreEqual(2, context.Jokers, "시간 초과로 받는 조커도 받음");
+            Assert.AreEqual(10, context.Life);
+            Assert.AreEqual(1, context.WaveIndex);
+
+            context.ApplyResult(CombatOutcome.TimedOut, 10, 0);
+            Assert.IsFalse(context.TryReEnter(10, 2), "두 번째");
+            Assert.AreEqual(2, context.Jokers);
+            Assert.IsTrue(context.IsGameOver);
+
+            var last = new StageContext(MakeStage(20, 3, MakeWave(1, 0)));
+            last.ApplyResult(CombatOutcome.TimedOut, 0, 1);
+            Assert.IsFalse(last.TryReEnter(10));
+            Assert.IsFalse(last.IsCleared);
+        }
+
+        [Test]
+        public void 연속_클리어는_시간_초과면_처음부터_세고_이어하기로_되돌아온다()
+        {
+            StageDefinition stage = MakeStage(20, 3, MakeWave(1, 0), MakeWave(2, 0), MakeWave(3, 0), MakeWave(4, 0));
+            var context = new StageContext(stage);
+            context.ApplyResult(CombatOutcome.Cleared, 0, 0);
+            context.ApplyResult(CombatOutcome.Cleared, 0, 0);
+            Assert.AreEqual(2, context.ClearStreak);
+
+            var restored = new StageContext(stage);
+            restored.Restore(context.Life, context.Jokers, context.WaveIndex, 0, context.ClearStreak, true);
+            Assert.AreEqual(2, restored.ClearStreak);
+            Assert.IsTrue(restored.HasReEntered);
+            Assert.Throws<ArgumentOutOfRangeException>(() => new StageContext(stage).Restore(20, 0, 1, 0, 2));
+
+            restored.ApplyResult(CombatOutcome.TimedOut, 1, 0);
+            Assert.AreEqual(0, restored.ClearStreak);
+        }
+
         // ---------- 이어하기 복원 ----------
 
         [Test]

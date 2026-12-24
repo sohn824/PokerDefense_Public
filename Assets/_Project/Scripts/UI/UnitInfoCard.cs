@@ -69,12 +69,13 @@ namespace PokerDefense.UI
         // unit 정보와 아래 안내 한 줄(hint)을 표시
         // rule - 고른 하우스 룰 카드의 합산 값 (없으면 null)
         // currentBonus, incomingBonus - 두 유닛이 조건과 보드 배치로 더 받는 공격력 배율
+        // currentRate, incomingRate - 하우스 룰을 적용한 두 유닛의 초당 공격 횟수
         public void ShowComparison(UnitInstance current, UnitInstance incoming, float? share, bool goal, bool combine, HouseRule rule,
-            float currentBonus, float incomingBonus)
+            float currentBonus, float incomingBonus, float currentRate, float incomingRate)
         {
             ShowPortrait(VisualOf(incoming.Definition));
             string Name(UnitInstance u) => $"<color={UnitRarityNames.HexOf(u.Definition.Rarity)}>{ShortNameOf(u.Definition)}{(u.HasStars ? u.GradeLabel : "")}</color>";
-            string Stats(UnitInstance u, float bonus) => Loc.F("info.compare_stats", UnitRarityNames.Tag(u.Definition.Rarity), AttackPatternNames.Of(u.Definition.Pattern), HouseRule.PowerOf(u, rule, bonus), HouseRule.RateOf(u, rule), u.Definition.Pattern == AttackPattern.RoyalSalvo ? Loc.T("info.per_set") : Loc.T("info.per_shot"), HouseRule.RangeOf(u, rule));
+            string Stats(UnitInstance u, float bonus, float rate) => Loc.F("info.compare_stats", UnitRarityNames.Tag(u.Definition.Rarity), AttackPatternNames.Of(u.Definition.Pattern), HouseRule.PowerOf(u, rule, bonus), rate, u.Definition.Pattern == AttackPattern.RoyalSalvo ? Loc.T("info.per_set") : Loc.T("info.per_shot"), HouseRule.RangeOf(u, rule));
             nameLabel.text = Loc.F("info.compare_title", Name(current), Name(incoming));
             string shareText = share.HasValue ? Loc.F("info.last_share", share.Value * 100) : Loc.T("info.no_last");
             var paths = new System.Collections.Generic.List<string>();
@@ -85,12 +86,13 @@ namespace PokerDefense.UI
             string note = paths.Count == 0 ? "" : Loc.F("info.material_of", string.Join("/", paths));
             if (goal) note = Loc.T("info.goal_material") + note;
             string hint = combine ? Loc.T("info.hint_compare_combine") : Loc.T("info.hint_compare");
-            bodyLabel.text = Loc.F("info.compare_body", Stats(current, currentBonus), Stats(incoming, incomingBonus), shareText, note, hint);
+            bodyLabel.text = Loc.F("info.compare_body", Stats(current, currentBonus, currentRate), Stats(incoming, incomingBonus, incomingRate), shareText, note, hint);
             FitHeight();
         }
 
         // bonus - 조건과 보드 배치로 더 받는 공격력 배율
-        public void Show(UnitInstance unit, string hint, HouseRule rule, float bonus)
+        // rate - 하우스 룰을 적용한 초당 공격 횟수
+        public void Show(UnitInstance unit, string hint, HouseRule rule, float bonus, float rate)
         {
             UnitDefinition definition = unit.Definition;
             SummonVisualTable.Entry visual = null;
@@ -118,7 +120,6 @@ namespace PokerDefense.UI
             nameLabel.text = $"{prefix}<b><color={rarity}>{displayName}</color></b> <color={UiStyle.GoldHex}>{unit.GradeLabel}</color>  <size=70%>{UnitRarityNames.Tag(definition.Rarity)} <color={UiStyle.MutedHex}>{kind}</color></size>";
 
             float power = HouseRule.PowerOf(unit, rule, bonus);
-            float rate = HouseRule.RateOf(unit, rule);
             string shown = ChangeText(unit.AttackPower, power, out bool powerChanged);
             string shownRate = ChangeText(unit.AttacksPerSecond, rate, out bool rateChanged);
             string shownRange = ChangeText(unit.Range, HouseRule.RangeOf(unit, rule), out bool rangeChanged);

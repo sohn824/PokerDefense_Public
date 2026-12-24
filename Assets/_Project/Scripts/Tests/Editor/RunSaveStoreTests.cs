@@ -162,14 +162,14 @@ namespace PokerDefense.Tests
             var saved = Sample();
             saved.houseRules = true;
             saved.houseSeed = 77;
-            saved.housePicks.Add(new HousePick("pair_table", HouseGrade.Mythic));
-            saved.housePicks.Add(new HousePick("no_change", HouseGrade.Rare));
+            saved.houseCards.Add("pair_table");
+            saved.houseCards.Add("no_change");
             var store = new RunSaveStore(directory);
             store.Save(saved);
 
             Assert.AreEqual(RunSaveLoadResult.Loaded, store.TryLoad(out RunSaveData loaded));
             Assert.AreEqual(77, loaded.houseSeed);
-            CollectionAssert.AreEqual(saved.housePicks, loaded.housePicks);
+            CollectionAssert.AreEqual(saved.houseCards, loaded.houseCards);
 
             saved.houseSeed = 0;
             store.Save(saved);

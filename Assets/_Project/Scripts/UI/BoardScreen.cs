@@ -235,14 +235,14 @@ namespace PokerDefense.UI
                 // 전투가 끝나면 마지막 방향은 유지하고 반동과 연격 표시만 초기화한다.
                 if (!fighting)
                 {
-                    slots[i].SetAim(combatContext?.AimOf(unit) ?? AimDirection.Down, -1f, HouseRule.RateOf(unit, combat?.CurrentRule), 0);
+                    slots[i].SetAim(combatContext?.AimOf(unit) ?? AimDirection.Down, -1f, RateOf(unit, i), 0);
                     continue;
                 }
 
                 // 각 슬롯(UnitSlotView)의 SetAim에
                 // CombatContext에서 얻은 조준 방향과 발사 반동 정보를 넘겨줌
                 slots[i].SetAim(combatContext.AimOf(unit), combatContext.SecondsSinceShot(unit),
-                    HouseRule.RateOf(unit, combatContext.Rule), combatContext.ShotCountOf(unit));
+                    RateOf(unit, i), combatContext.ShotCountOf(unit));
             }
         }
 
@@ -614,6 +614,7 @@ namespace PokerDefense.UI
             return recipe != null ? Loc.F("board.hint_combine", unitCard.ShortNameOf(recipe.result)) : Loc.T("board.hint_swap");
         }
 
+        float RateOf(UnitInstance unit, int slot) => combat == null ? unit.AttacksPerSecond : combat.RateOf(unit, slot);
         float SituationBonusOf(UnitInstance unit, int slot) => combat == null ? 0f : combat.SituationBonusOf(unit, slot);
 
         // 버튼 interactable·라벨 문구·안내 문구 갱신
@@ -630,25 +631,25 @@ namespace PokerDefense.UI
                         var old = placement.Board[inspected];
                         unitCard.ShowComparison(old, pending, combat?.LatestCombatContext?.DamageShareOf(old),
                             placement.IsGoalMaterial(old.Definition), IsCombineMaterial(inspected), combat?.CurrentRule,
-                            SituationBonusOf(old, inspected), SituationBonusOf(pending, inspected));
+                            SituationBonusOf(old, inspected), SituationBonusOf(pending, inspected), RateOf(old, inspected), RateOf(pending, inspected));
                         return;
                     }
                     string note = IsCombineMaterial(inspected) == false ? Loc.T("board.note_place")
                         : Loc.T("board.note_combine");
-                    unitCard.Show(placement.Board[inspected], note, combat?.CurrentRule, SituationBonusOf(placement.Board[inspected], inspected));
+                    unitCard.Show(placement.Board[inspected], note, combat?.CurrentRule, SituationBonusOf(placement.Board[inspected], inspected), RateOf(placement.Board[inspected], inspected));
                     return;
                 }
 
                 unitCard.Show(pending, pending.HasStars == false
                     ? placement.CombinationHint(pending)
-                    : Loc.F("board.merge_place", pending.Star + 1), combat?.CurrentRule, SituationBonusOf(pending, NoSelection));
+                    : Loc.F("board.merge_place", pending.Star + 1), combat?.CurrentRule, SituationBonusOf(pending, NoSelection), RateOf(pending, NoSelection));
                 return;
             }
 
             if (selected != NoSelection)
             {
                 sellLabel.text = Loc.T("board.retire_hold");
-                unitCard.Show(placement.Board[selected], MergeHintFor(selected), combat?.CurrentRule, SituationBonusOf(placement.Board[selected], selected));
+                unitCard.Show(placement.Board[selected], MergeHintFor(selected), combat?.CurrentRule, SituationBonusOf(placement.Board[selected], selected), RateOf(placement.Board[selected], selected));
                 return;
             }
 

@@ -23,7 +23,7 @@ namespace PokerDefense.Game
         // 전투 한 판을 마친 직후의 요약 (라운드 결과 화면이 사용)
         public readonly struct RoundSummary
         {
-            public RoundSummary(int wave, int lifeLost, int nextAct, CombatContext combat, int surgeWave = 0)
+            public RoundSummary(int wave, int lifeLost, int nextAct, CombatContext combat, int surgeWave = 0, bool reEntered = false)
             {
                 Wave = wave;
                 SurgeWave = surgeWave;
@@ -32,6 +32,7 @@ namespace PokerDefense.Game
                 LifeLost = lifeLost;
                 JokerGained = Cleared ? combat.JokerReward : combat.LossJokers;
                 NextAct = nextAct;
+                ReEntered = reEntered;
                 BossLeft = combat.UnresolvedBosses;
                 Unresolved = combat.CollectUnresolved();
                 Damage = combat.CollectDamage();
@@ -77,6 +78,9 @@ namespace PokerDefense.Game
             public int EnemiesLeft { get; }
             public int LifeLost { get; }
             public int JokerGained { get; }
+
+            // 지고 리엔트리로 이어 가는지
+            public bool ReEntered { get; }
 
             // 다음 라운드가 새 Act를 여는 경우 그 번호(2~5), 아니면 0
             // (Act = 10웨이브씩 나눈 구간, 각 Act는 보스 웨이브로 끝남, 예고는 Act 5까지)
@@ -239,7 +243,8 @@ namespace PokerDefense.Game
             int next = RoundNumber + 1;
             int nextAct = next == 11 || next == 21 || next == 31 || next == 41 ? next / 10 + 1 : 0;
 
-            return new RoundSummary(RoundNumber, stage.Stage.LastLifeLost, nextAct, combat.LatestCombatContext, stage.Stage.SurgeWave);
+            return new RoundSummary(RoundNumber, stage.Stage.LastLifeLost, nextAct, combat.LatestCombatContext, stage.Stage.SurgeWave,
+                stage.HasJustReEntered);
         }
 
         // DismissBreak - 라운드 결과 화면이 닫혔다는 신호, 대기를 풀고 다음 라운드로 넘김

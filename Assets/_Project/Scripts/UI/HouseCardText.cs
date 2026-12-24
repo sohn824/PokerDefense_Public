@@ -16,13 +16,14 @@ namespace PokerDefense.UI
         public static UnitRarity RarityOf(HouseGrade grade)
         {
             return grade == HouseGrade.Mythic ? UnitRarity.Mythic
-                : grade == HouseGrade.Legendary ? UnitRarity.Legendary : UnitRarity.Rare;
+                : grade == HouseGrade.Legendary ? UnitRarity.Legendary
+                : grade == HouseGrade.Rare ? UnitRarity.Rare : UnitRarity.Common;
         }
 
         // 효과 한 줄 (예: 모든 유닛 공격력 +25%)
         public static string Effect(HouseStat stat, float value) => Loc.F($"house.stat.{stat}", Value(stat, value));
 
-        // 배율은 퍼센트, 사거리와 제한 시간은 소수, 나머지는 정수로 부호와 함께 적음
+        // 배율은 퍼센트, 사거리와 제한 시간은 소수, 나머지는 장수나 마릿수로 부호와 함께 적음 (신화 카드의 기준값과 곱하는 배율은 부호 없이)
         public static string Value(HouseStat stat, float value)
         {
             switch (stat)
@@ -37,9 +38,22 @@ namespace PokerDefense.UI
                 case HouseStat.InstantLife:
                 case HouseStat.LossJokers:
                 case HouseStat.Exchange:
-                    return value.ToString("+0;-0;0");
+                case HouseStat.WaveJokers:
+                    // 인슈어런스로 페널티가 절반이 되면 소수가 됨
+                    return value.ToString("+0.#;-0.#;0");
+                // 기준이 되는 비율이라 부호를 붙이지 않음
+                case HouseStat.FoldHp:
+                case HouseStat.WildFamily:
+                case HouseStat.PenaltyCut:
+                    return $"{value * 100f:0}%";
+                case HouseStat.BigHandRate:
+                    return $"{1f + value:0.#}";
+                case HouseStat.ReEntry:
+                    return $"{value:0}";
                 // 값이 작아 소수 한 자리까지 적음
                 case HouseStat.KindPower:
+                case HouseStat.EmptyPower:
+                case HouseStat.JokerBankPower:
                     return (value * 100f).ToString("+0.#;-0.#;0") + "%";
                 default:
                     return Percent(value);

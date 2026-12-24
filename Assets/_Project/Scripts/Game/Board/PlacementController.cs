@@ -118,11 +118,15 @@ namespace PokerDefense.Game
             round.Evaluated += OnEvaluated;
         }
 
-        // 족보 확정 시 호출 - ★1 유닛을 Pending에 두고 PendingChanged로 알림
+        // 족보 확정 시 호출 - ★1 유닛(더블 업 웨이브면 ★2)을 Pending에 두고 PendingChanged로 알림
         // 소환 수(RunStats)는 여기가 아니라 Pending을 실제로 놓을 때 셈, 소환을 포기한 유닛은 세지 않기 위함
         void OnEvaluated(HandResult result)
         {
             Pending = new UnitInstance(unitTable.GetDefinition(result.Category));
+            if (Pending.HasStars && stage.House?.Rule?.IsDoubleUp(stage.Stage.WaveIndex + 1) == true)
+            {
+                Pending = Pending.Promoted();
+            }
             PendingChanged?.Invoke(Pending);
         }
 

@@ -168,6 +168,11 @@ namespace PokerDefense.UI
                     line += Loc.F("break.loss_joker", s.JokerGained);
                 }
 
+                if (s.ReEntered)
+                {
+                    line += Loc.T("break.re_entry");
+                }
+
                 string left = EnemyTypeNames.Unresolved(s.Unresolved);
 
                 if (string.IsNullOrEmpty(left) == false)

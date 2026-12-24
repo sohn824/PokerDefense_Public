@@ -22,13 +22,18 @@ namespace PokerDefense.UI
         // 전투 중에 버튼을 올리는 거리 (전투 중에는 적 구성 바가 사라지므로 그 자리로 올려 트랙의 적을 가리지 않음)
         const float FightingLift = 60f;
 
-        // 목록 창에서 합산 효과를 보여주는 순서 (이로운 값, 페널티 순서, 즉시 받는 조커와 라이프는 이미 받아 제외)
+        // 목록 창에서 합산 효과를 보여주는 순서 (신화, 이로운 값, 페널티 순서, 즉시 받는 조커와 라이프는 이미 받아 제외)
         static readonly HouseStat[] TotalOrder =
         {
-            HouseStat.AllPower, HouseStat.PairPower, HouseStat.SetPower, HouseStat.FlushPower, HouseStat.SinglePower,
-            HouseStat.MaxStarPower, HouseStat.BossPower, HouseStat.OpeningPower, HouseStat.RiverPower,
-            HouseStat.StandPatPower, HouseStat.HotHandPower, HouseStat.ShortStackPower, HouseStat.MatePower, HouseStat.KindPower,
-            HouseStat.AllRate, HouseStat.StraightRate, HouseStat.FlushRange, HouseStat.Spread, HouseStat.Area,
+            HouseStat.WildFamily, HouseStat.FoldHp, HouseStat.BigHandRate, HouseStat.WaveJokers,
+            HouseStat.DoubleTap, HouseStat.Overkill, HouseStat.DoubleUp, HouseStat.ReEntry, HouseStat.NoCommon, HouseStat.PenaltyCut,
+            HouseStat.AllPower, HouseStat.PairPower, HouseStat.SetPower, HouseStat.StraightPower, HouseStat.FlushPower, HouseStat.HighCardPower,
+            HouseStat.SinglePower, HouseStat.MultiPower, HouseStat.OneStarPower, HouseStat.TwoStarPower, HouseStat.MaxStarPower,
+            HouseStat.BossPower, HouseStat.OpeningPower, HouseStat.ValuePower, HouseStat.RiverPower, HouseStat.LastCallPower,
+            HouseStat.StandPatPower, HouseStat.BluffPower, HouseStat.HotHandPower, HouseStat.ShortStackPower, HouseStat.DeepStackPower,
+            HouseStat.JokerBankPower, HouseStat.RushPower,
+            HouseStat.MatePower, HouseStat.IsolatedPower, HouseStat.TripsPower, HouseStat.KindPower, HouseStat.EmptyPower,
+            HouseStat.AllRate, HouseStat.StraightRate, HouseStat.StealRate, HouseStat.CornerRate, HouseStat.FlushRange, HouseStat.Spread, HouseStat.Area,
             HouseStat.TimeLimit, HouseStat.BossJokers, HouseStat.LossJokers, HouseStat.EnemyHp,
             HouseStat.StraightFlushPower, HouseStat.AllRange, HouseStat.EnemyCount, HouseStat.LifeDamage, HouseStat.Exchange,
         };
@@ -119,7 +124,7 @@ namespace PokerDefense.UI
         void ShowPick()
         {
             HouseRule rule = stage.House.Rule;
-            HousePick[] offer = stage.HouseOffer();
+            HouseCard[] offer = stage.HouseOffer();
             int picked = stage.House.Picks.Count;
 
             pickTitle.text = Loc.T("house.pick_title");
@@ -128,7 +133,7 @@ namespace PokerDefense.UI
 
             for (int i = 0; i < cards.Length; i++)
             {
-                cardPlates[i].Configure(UiStyle.Plate, UnitRarityNames.ColorOf(HouseCardText.RarityOf(offer[i].grade)), false);
+                cardPlates[i].Configure(UiStyle.Plate, UnitRarityNames.ColorOf(HouseCardText.RarityOf(offer[i].Grade)), false);
                 cardLabels[i].text = CardText(offer[i], rule);
             }
 
@@ -138,18 +143,17 @@ namespace PokerDefense.UI
         }
 
         // 등급과 이름, 효과, 붉은 페널티, 이미 쌓인 값이 있으면 고른 뒤 합계
-        static string CardText(HousePick pick, HouseRule rule)
+        static string CardText(HouseCard card, HouseRule rule)
         {
-            HouseCard card = HouseCard.Of(pick.id);
-            UnitRarity rarity = HouseCardText.RarityOf(pick.grade);
+            UnitRarity rarity = HouseCardText.RarityOf(card.Grade);
             var text = new StringBuilder();
 
-            text.Append($"<size=80%>{UnitRarityNames.Tag(rarity)}</size>\n<size=135%><b>{HouseCardText.Name(pick.id)}</b></size>");
-            AppendEffect(text, card.Stat, card.ValueOf(pick.grade), rule, BuffHex);
+            text.Append($"<size=80%>{UnitRarityNames.Tag(rarity)}</size>\n<size=135%><b>{HouseCardText.Name(card.Id)}</b></size>");
+            AppendEffect(text, card.Stat, card.Value, rule, BuffHex);
 
             if (card.PenaltyStat.HasValue)
             {
-                AppendEffect(text, card.PenaltyStat.Value, card.PenaltyOf(pick.grade), rule, UiStyle.WarningHex);
+                AppendEffect(text, card.PenaltyStat.Value, HouseRule.PenaltyOf(rule, card), rule, UiStyle.WarningHex);
             }
 
             return text.ToString();
@@ -203,8 +207,8 @@ namespace PokerDefense.UI
             GameSession.SetPaused(true);
         }
 
-        // 위에는 합산 효과, 아래에는 고른 카드 이름과 장수 (한 줄에 두 종류, 많이 고른 순서)
-        // 이름 색은 그 카드로 고른 가장 높은 등급
+        // 위에는 합산 효과, 아래에는 고른 카드 이름과 장수 (한 줄에 두 종류, 높은 등급을 먼저 두고 많이 고른 순서)
+        // 이름 색은 카드 등급
         static string ListText(HouseRun house)
         {
             var text = new StringBuilder($"<color={UiStyle.GoldHex}><b>{Loc.T("house.list_total")}</b></color>");
@@ -224,11 +228,11 @@ namespace PokerDefense.UI
             text.Append($"\n\n<color={UiStyle.GoldHex}><b>{Loc.F("house.list_picks", house.Picks.Count)}</b></color>");
 
             int shown = 0;
-            foreach (var group in house.Picks.GroupBy(pick => pick.id).OrderByDescending(group => group.Count()))
+            foreach (var group in house.Picks.GroupBy(card => card)
+                .OrderByDescending(group => group.Key.Grade).ThenByDescending(group => group.Count()))
             {
-                UnitRarity best = HouseCardText.RarityOf(group.Max(pick => pick.grade));
                 text.Append(shown++ % 2 == 0 ? "\n" : "<pos=52%>")
-                    .Append($"<color={UnitRarityNames.HexOf(best)}>{HouseCardText.Name(group.Key)}</color> x{group.Count()}");
+                    .Append($"<color={UnitRarityNames.HexOf(HouseCardText.RarityOf(group.Key.Grade))}>{HouseCardText.Name(group.Key.Id)}</color> x{group.Count()}");
             }
 
             return text.ToString();

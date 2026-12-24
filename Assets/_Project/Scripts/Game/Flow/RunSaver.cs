@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using PokerDefense.Poker;
 using UnityEngine;
 
@@ -208,6 +209,8 @@ namespace PokerDefense.Game
                 jokers = context.Jokers,
                 retirePoints = context.RetirePoints,
                 waveIndex = context.WaveIndex,
+                clearStreak = context.ClearStreak,
+                hasReEntered = context.HasReEntered,
                 roundNumber = flow.RoundNumber,
                 elapsedSeconds = flow.CurrentElapsedSeconds,
                 houseRules = GameSession.IsHouseRules,
@@ -226,7 +229,7 @@ namespace PokerDefense.Game
             if (stage.House != null)
             {
                 data.houseSeed = stage.House.Seed;
-                data.housePicks.AddRange(stage.House.Picks);
+                data.houseCards.AddRange(stage.House.Picks.Select(card => card.Id));
             }
 #if UNITY_EDITOR
             data.usedDevSkip = flow.UsedDevSkip;
@@ -346,7 +349,7 @@ namespace PokerDefense.Game
                 actions.Add(action.ToAction());
             }
 
-            HouseRun house = data.houseRules ? new HouseRun(data.houseSeed, unitTable, data.housePicks) : null;
+            HouseRun house = data.houseRules ? new HouseRun(data.houseSeed, unitTable, data.houseCards.Select(HouseCard.Of)) : null;
 
             if (house != null && house.Picks.Count != HouseRun.PicksDue(data.roundNumber))
             {
@@ -371,7 +374,8 @@ namespace PokerDefense.Game
             restoreStarted = true;
             GameSession.RestoreHouseRules(data.houseRules);
             stage.RestoreHouse(house);
-            stage.Restore(data.life, data.jokers, data.waveIndex, data.summons, bestHand, bestUnit, data.combinations, data.retirePoints);
+            stage.Restore(data.life, data.jokers, data.waveIndex, data.summons, bestHand, bestUnit, data.combinations, data.retirePoints,
+                data.clearStreak, data.hasReEntered);
             placement.Restore(slots, pending);
             stage.Stats.RestoreHighlights(data.firstMythicWave, data.damageTotals);
             placement.RestoreGoal(data.goalResultId, data.goalFirstId);
