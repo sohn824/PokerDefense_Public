@@ -100,6 +100,9 @@ namespace net
         // 오래 조용한 연결을 끊는 일도 여기서 하므로 로직 스레드가 계속 불러야 함
         bool Wait(std::vector<NetEvent>& events, int timeoutMs);
 
+        // 기다리는 Wait를 바로 돌아오게 함, 다른 스레드(저장 스레드 등)가 로직 스레드에 할 일이 생겼다고 알릴 때 부름
+        void Wake();
+
         // frame - 길이 4바이트까지 붙은 메시지 (이미 끊긴 연결이면 아무 일도 하지 않음)
         void Send(SessionId id, const std::vector<uint8_t>& frame);
 
@@ -158,6 +161,7 @@ namespace net
         std::mutex eventsMutex;
         std::condition_variable eventsReady;
         std::vector<QueuedEvent> queue;
+        bool wakeRequested = false;
 
         // OS에 걸어 두고 아직 완료 처리를 마치지 않은 작업 수 (0이 돼야 Worker 스레드를 끌 수 있음)
         std::atomic<int> pendingOperations{0};

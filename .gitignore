@@ -20,6 +20,7 @@
 /Server/bin/
 /Server/obj/
 /Server/runs.txt
+/Server/match.db*
 
 # 공개하지 않는 에셋과 문서가 실수로 올라가지 않게 막음
 /Docs/

@@ -44,6 +44,7 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="tests\MatchTests.cpp" />
     <ClCompile Include="tests\NetTests.cpp" />
     <ClCompile Include="tests\Tests.cpp" />
   </ItemGroup>
@@ -52,6 +53,9 @@
     <ClInclude Include="tests\TestSupport.h" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="MatchCore.vcxproj">
+      <Project>{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B07}</Project>
+    </ProjectReference>
     <ProjectReference Include="NetCore.vcxproj">
       <Project>{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B04}</Project>
     </ProjectReference>

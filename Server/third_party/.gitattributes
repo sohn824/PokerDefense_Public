@@ -1,0 +1,2 @@
+# Keep downloaded sources byte-for-byte, and leave them out of GitHub language statistics
+* -text linguist-vendored

@@ -15,6 +15,10 @@ namespace net
         // AcceptEx가 두 주소를 적는 자리 - 주소 크기보다 16바이트씩 커야 함
         constexpr DWORD AddressSize = sizeof(sockaddr_in) + 16;
 
+        // 접속이 끝났지만 서버가 아직 받아 가지 않은 연결을 OS가 쌓아 두는 수, 넘으면 접속이 거절됨
+        // SOMAXCONN만 쓰면 200개 정도라, 서버를 다시 켠 직후처럼 한꺼번에 몰리면 모자람
+        constexpr int ListenBacklog = 4096;
+
         void CloseSocket(SOCKET& socket)
         {
             if (socket != INVALID_SOCKET)
@@ -149,7 +153,7 @@ namespace net
         DWORD bytes = 0;
         if (listener == INVALID_SOCKET
             || bind(listener, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0
-            || listen(listener, SOMAXCONN) != 0
+            || listen(listener, SOMAXCONN_HINT(ListenBacklog)) != 0
             || WSAIoctl(listener, SIO_GET_EXTENSION_FUNCTION_POINTER, &acceptExId, sizeof(acceptExId),
                 &acceptEx, sizeof(acceptEx), &bytes, nullptr, nullptr) != 0
             || CreateIoCompletionPort(reinterpret_cast<HANDLE>(listener), completionPort, 0, 0) == nullptr)
@@ -636,8 +640,9 @@ namespace net
         std::vector<QueuedEvent> items;
         {
             std::unique_lock<std::mutex> lock(eventsMutex);
-            eventsReady.wait_for(lock, std::chrono::milliseconds(timeoutMs), [this] { return queue.empty() == false; });
+            eventsReady.wait_for(lock, std::chrono::milliseconds(timeoutMs), [this] { return wakeRequested || queue.empty() == false; });
             items.swap(queue);
+            wakeRequested = false;
         }
 
         events.reserve(items.size());
@@ -652,6 +657,16 @@ namespace net
         }
 
         return events.empty() == false;
+    }
+
+    void IocpServer::Wake()
+    {
+        {
+            std::lock_guard<std::mutex> lock(eventsMutex);
+            wakeRequested = true;
+        }
+
+        eventsReady.notify_one();
     }
 
     void IocpServer::Push(std::vector<QueuedEvent>& items)
