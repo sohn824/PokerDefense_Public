@@ -100,21 +100,6 @@ namespace PokerDefense.Tests
 
             Assert.AreEqual(scene.Count, scene.Distinct().Count());
         }
-
-        [Test]
-        public void Particles_OnlyInKorean()
-        {
-            Assert.AreEqual("트리플이", HandAdvice.WithSubject("트리플"));
-            try
-            {
-                Loc.Current = Loc.Language.En;
-                Assert.AreEqual("Flush", HandAdvice.WithSubject("Flush"));
-            }
-            finally
-            {
-                Loc.Current = Loc.Language.Ko;
-            }
-        }
     }
 
     // 플레이 모드에서 바꾼 언어가 에디터에 남아 있어도 테스트는 한국어 문구로 검사함

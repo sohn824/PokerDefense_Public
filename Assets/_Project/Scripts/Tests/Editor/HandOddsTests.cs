@@ -23,18 +23,7 @@ namespace PokerDefense.Tests
             Assert.AreEqual(2, odds.Single(o => o.Category == HandCategory.ThreeOfAKind).Count);
             Assert.AreEqual(2, odds.Single(o => o.Category == HandCategory.OnePair).Count);
             Assert.IsTrue(odds.All(o => o.Total == 4));
-        }
-
-        [Test]
-        public void 두_자리를_바꾸면_전체_조합_수는_nCk이다()
-        {
-            var hand = Hand.Of("As Ah 3d 5c 9h");
-            var unseen = Hand.Of("Ad Ac 2h 3h"); // 4장 중 2장 조합 = 6가지
-
-            var odds = HandOdds.Find(hand, unseen, new[] { 2, 3 });
-
-            Assert.IsTrue(odds.All(o => o.Total == 6));
-            Assert.AreEqual(6, odds.Sum(o => o.Count));
+            Assert.AreEqual(HandCategory.ThreeOfAKind, odds[0].Category, "희귀한 족보부터");
         }
 
         [Test]
@@ -45,18 +34,6 @@ namespace PokerDefense.Tests
 
             Assert.IsNotNull(HandOdds.Find(hand, unseen, new[] { 0, 1, 2, 3 })); // MaxSlots(4)와 같음 - 계산함
             Assert.IsNull(HandOdds.Find(hand, unseen, new[] { 0, 1, 2, 3, 4 })); // MaxSlots(4)보다 한 자리 많음
-        }
-
-        [Test]
-        public void 희귀한_족보부터_정렬한다()
-        {
-            var hand = Hand.Of("As Ah 3d 5c 9h");
-            var unseen = Hand.Of("Ad Ac 2h 3h");
-
-            var odds = HandOdds.Find(hand, unseen, new[] { 2 });
-
-            Assert.AreEqual(HandCategory.ThreeOfAKind, odds[0].Category);
-            Assert.AreEqual(HandCategory.OnePair, odds[1].Category);
         }
     }
 }

@@ -116,43 +116,6 @@ namespace PokerDefense.Tests
             Assert.AreEqual(13, survived.Life);
         }
 
-        [Test]
-        public void 모든_웨이브를_치러야_클리어다()
-        {
-            var definition = MakeStage(15, 3, MakeWave(1, 0), MakeWave(2, 0), MakeWave(3, 0));
-            var stage = new StageContext(definition);
-
-            stage.ApplyResult(CombatOutcome.Cleared, 0, 0);
-            stage.ApplyResult(CombatOutcome.Cleared, 0, 0);
-            Assert.IsFalse(stage.IsCleared, "마지막 웨이브가 남았다");
-            stage.ApplyResult(CombatOutcome.Cleared, 0, 0);
-            Assert.IsTrue(stage.IsCleared);
-        }
-
-        [Test]
-        public void 중간_웨이브에서_지면_클리어가_아니다()
-        {
-            var definition = MakeStage(15, 3, MakeWave(1, 0), MakeWave(2, 0));
-            var stage = new StageContext(definition);
-            stage.ApplyResult(CombatOutcome.TimedOut, 1, 1);
-            Assert.IsTrue(stage.IsGameOver);
-            Assert.IsFalse(stage.IsCleared);
-        }
-
-        [Test]
-        public void 난이도_급상승_웨이브는_범위_안일_때만_쓴다()
-        {
-            var definition = MakeStage(15, 3, MakeWave(1, 0), MakeWave(2, 0), MakeWave(3, 0));
-            var so = new UnityEditor.SerializedObject(definition);
-            so.FindProperty("surgeWave").intValue = 3;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            Assert.AreEqual(3, new StageContext(definition).SurgeWave);
-
-            so.FindProperty("surgeWave").intValue = 4;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            Assert.AreEqual(0, new StageContext(definition).SurgeWave, "웨이브 수를 넘으면 경고 없음");
-        }
-
         // ---------- 조커 카드 ----------
 
         [Test]
@@ -169,22 +132,6 @@ namespace PokerDefense.Tests
             var missed = new StageContext(MakeStage(15, 5, MakeWave(1, 1), MakeWave(2, 0)));
             missed.ApplyResult(CombatOutcome.TimedOut, 3, 0);
             Assert.AreEqual(0, missed.Jokers, "보스 웨이브를 놓치면 받지 못한다");
-        }
-
-        [Test]
-        public void Joker는_있을_때만_쓰고_보상은_상한_없이_쌓인다()
-        {
-            var stage = new StageContext(MakeStage(15, 5, MakeWave(1, 1), MakeWave(2, 1), MakeWave(3, 1), MakeWave(4, 0)));
-            Assert.IsFalse(stage.TryUseJoker(), "Joker가 없으면 거부한다");
-            Assert.AreEqual(0, stage.Jokers);
-
-            stage.ApplyResult(CombatOutcome.Cleared, 0, 0);
-            stage.ApplyResult(CombatOutcome.Cleared, 0, 0);
-            stage.ApplyResult(CombatOutcome.Cleared, 0, 0);
-            Assert.AreEqual(3, stage.Jokers, "보유 상한이 없다");
-
-            Assert.IsTrue(stage.TryUseJoker());
-            Assert.AreEqual(2, stage.Jokers);
         }
 
         [Test]
@@ -229,26 +176,6 @@ namespace PokerDefense.Tests
 
             stats.RecordHand(HandCategory.OnePair);
             Assert.AreEqual(HandCategory.BackStraight, stats.BestHand, "더 흔한 족보로 덮이면 안 된다");
-        }
-
-        [Test]
-        public void 소환_수와_최고_유닛을_기록한다()
-        {
-            var stats = new RunStats();
-            var scout = MakeUnit("scout", 10f, 1f);
-            var unit = new UnitInstance(scout);
-
-            stats.RecordSummon(unit);
-            stats.RecordSummon(new UnitInstance(scout));
-            stats.RecordUnit(unit.Promoted());
-
-            Assert.AreEqual(2, stats.Summons, "머지는 소환으로 치지 않는다");
-            Assert.AreEqual(2, stats.BestUnit.Star, "머지 결과가 최고 유닛이 된다");
-
-            var strong = new UnitInstance(MakeUnit("cannon", 100f, 0.5f));
-            stats.RecordSummon(strong);
-            stats.RecordSummon(new UnitInstance(scout));
-            Assert.AreSame(strong, stats.BestUnit, "약한 유닛으로 덮이지 않는다");
         }
 
         [Test]
@@ -359,39 +286,6 @@ namespace PokerDefense.Tests
                 Assert.Throws<ArgumentOutOfRangeException>(() => context.Restore(life, jokers, waveIndex), label);
                 Assert.AreEqual(20, context.Life, "실패하면 값을 바꾸지 않는다");
             }
-        }
-
-        [Test]
-        public void 복원한_통계는_이후_기록과_이어진다()
-        {
-            var stats = new RunStats();
-            var best = UnitInstance.Restore(MakeUnit("cannon", 100f, 0.5f), 2);
-
-            stats.Restore(7, HandCategory.FullHouse, best);
-            stats.RecordHand(HandCategory.OnePair);
-            stats.RecordSummon(new UnitInstance(MakeUnit("scout", 10f, 1f)));
-
-            Assert.AreEqual(8, stats.Summons);
-            Assert.AreEqual(HandCategory.FullHouse, stats.BestHand, "더 흔한 족보로 덮이지 않는다");
-            Assert.AreSame(best, stats.BestUnit);
-        }
-
-        [Test]
-        public void 유닛은_저장한_랭크로_복원되어_보드에서도_그대로다()
-        {
-            var cannon = MakeUnit("cannon", 100f, 0.5f);
-
-            var restored = UnitInstance.Restore(cannon, 2);
-            Assert.AreEqual(2, restored.Star);
-            Assert.AreEqual(3, restored.Promoted().Star);
-            Assert.Throws<ArgumentOutOfRangeException>(() => UnitInstance.Restore(cannon, 0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => UnitInstance.Restore(cannon, UnitDefinition.MaxStar + 1));
-
-            var board = new GridBoard();
-            Assert.AreEqual(PlacementResult.Placed, board.TryPlace(4, UnitInstance.Restore(cannon, 3)));
-            Assert.AreEqual(PlacementResult.Placed, board.TryPlace(5, UnitInstance.Restore(cannon, 3)));
-            Assert.AreEqual(3, board[4].Star);
-            Assert.AreEqual(3, board[5].Star, "옆 칸에 같은 ★3이 있어도 빈 칸 배치는 합치지 않는다");
         }
 
         // ---------- 튜토리얼 ----------

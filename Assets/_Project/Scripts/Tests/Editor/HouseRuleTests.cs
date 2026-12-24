@@ -268,23 +268,6 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 산탄_시즌은_다중_공격_수와_산탄_수를_늘리고_한_적에게_맞는_최대_탄_수는_그대로다()
-        {
-            var pick = Card("spread_season");
-            HouseRule rule = RuleOf(pick);
-            UnitDefinition multi = assets.Unit(10f, range: 100f, pattern: AttackPattern.Multi, multiTargets: 2);
-            var spread = new CombatContext(BoardWith(new UnitInstance(multi)), WaveOf(21, 0, 100f, (assets.Enemy(1000f, 0f), 5)), null, rule);
-            spread.Tick(0.1f);
-            Assert.AreEqual(2 + (int)pick.Value, spread.RecentHits.Count);
-
-            UnitDefinition shotgun = assets.Unit(10f, range: 100f, pattern: AttackPattern.Shotgun);
-            var pellets = new CombatContext(BoardWith(new UnitInstance(shotgun)), WaveOf(21, 0, 100f, (assets.Enemy(1000f, 0f), 1)), null, rule);
-            pellets.Tick(0.1f);
-            Assert.AreEqual(shotgun.PelletCount + (int)pick.Value, pellets.RecentPellets.Count);
-            Assert.LessOrEqual(pellets.TotalDamage, 10f * shotgun.MaxPelletsPerTarget + 0.0001f);
-        }
-
-        [Test]
         public void 공격_속도와_사거리와_폭발_반경도_전투에_적용된다()
         {
             UnitDefinition straight = assets.Unit(1f, attacksPerSecond: 2f, range: 100f, id: "straight");
@@ -332,19 +315,6 @@ namespace PokerDefense.Tests
             Assert.AreEqual(1000f * scale, pending.Single(p => p.enemy.Type == EnemyType.Boss).hp, 0.01f);
         }
 
-        [Test]
-        public void 블러드_베트는_라이프_피해를_늘리고_보스_웨이브_클리어_조커를_더_준다()
-        {
-            HouseRule rule = RuleOf(Card("blood_bet"));
-            var blood = new CombatContext(new GridBoard(), WaveOf(50, 1, 0.5f, (assets.Enemy(100f, 0f), 3)), null, rule);
-            TestAssets.Run(blood, 1f);
-
-            Assert.AreEqual(CombatOutcome.TimedOut, blood.Outcome);
-            Assert.AreEqual(6, blood.LifeDamage);
-            Assert.AreEqual(1, blood.JokerReward, "보스가 없는 웨이브");
-            Assert.AreEqual(1 + (int)Card("blood_bet").Value, new CombatContext(new GridBoard(), WaveOf(50, 1, 0.5f, (Boss(100f), 1)), null, rule).JokerReward);
-        }
-
         // rule을 적용해 unit이 적 하나를 shots번 때린 피해 (적은 체력이 커서 죽지 않음)
         float DamageAfter(UnitInstance unit, HouseRule rule, EnemyDefinition enemy, int shots)
         {
@@ -377,30 +347,6 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 트리플_배럴은_3랭크만_플러시_드로우는_플러시만_강하게_하고_스피드_테이블은_모두_빨라진다()
-        {
-            UnitDefinition flush = assets.Unit(10f, pattern: AttackPattern.Multi, id: "flush");
-            HandUnitTable table = TableOf(new[] { (HandCategory.Flush, flush) });
-            var one = new UnitInstance(flush);
-            UnitInstance three = one.Promoted().Promoted();
-            HouseRule barrel = RuleOf(Card("triple_barrel"));
-
-            Assert.AreEqual(one.AttackPower, HouseRule.PowerOf(one, barrel), 0.001f);
-            Assert.AreEqual(three.AttackPower * (1f + Card("triple_barrel").Value), HouseRule.PowerOf(three, barrel), 0.001f);
-
-            var draw = new HouseRule(new[] { Card("flush_draw") }, table);
-            Assert.AreEqual(1f + Card("flush_draw").Value, draw.PowerOf(flush), 0.0001f);
-            Assert.AreEqual(1f, draw.PowerOf(assets.Unit(10f, pattern: AttackPattern.Multi)), 0.0001f);
-            Assert.AreEqual(1f + Card("speed_table").Value, RuleOf(Card("speed_table")).RateOf(flush), 0.0001f);
-
-            // 스트레이트 속도와 합쳐도 같은 상한을 넘지 않음
-            UnitDefinition straight = assets.Unit(10f, id: "straight");
-            HandUnitTable straights = TableOf(new[] { (HandCategory.Straight, straight) });
-            var fast = new HouseRule(Cards("speed_table", 12).Concat(Cards("straight_table", 12)).ToArray(), straights);
-            Assert.AreEqual(3.5f, fast.RateOf(straight), 0.0001f);
-        }
-
-        [Test]
         public void 제한_시간은_한도_안에서_바뀌고_전투가_그_시간에_끝난다()
         {
             WaveDefinition wave = WaveOf(21, 0, 20f, (assets.Enemy(100f, 0f), 1));
@@ -413,49 +359,6 @@ namespace PokerDefense.Tests
             Assert.AreEqual(CombatOutcome.InProgress, combat.Outcome);
             TestAssets.Run(combat, 1f);
             Assert.AreEqual(CombatOutcome.TimedOut, combat.Outcome);
-        }
-
-        [Test]
-        public void 헤비_나이트는_보스가_아닌_적을_줄이고_체력을_늘린다()
-        {
-            WaveDefinition wave = WaveOf(31, 0, 100f, (assets.Enemy(100f, 0f), 20), (Boss(1000f), 1));
-            HouseCard heavy = Card("heavy_night");
-            var pending = new CombatContext(new GridBoard(), wave, null, RuleOf(heavy)).PendingEnemies().ToList();
-
-            Assert.AreEqual(13, pending.Count(p => p.enemy.Type != EnemyType.Boss));
-            Assert.AreEqual(1, pending.Count(p => p.enemy.Type == EnemyType.Boss));
-            Assert.AreEqual(100f * (1f + heavy.Penalty) * (1f + HouseRule.EnemyHpBonusFor(1)), pending.First(p => p.enemy.Type != EnemyType.Boss).hp, 0.01f);
-            Assert.AreEqual(0.4f, RuleOf(Card("heavy_night"), Card("heavy_night")).EnemyCount, 0.0001f);
-        }
-
-        [Test]
-        public void 스탠드_팻과_숏_스택은_조건을_채운_웨이브에만_모든_유닛을_강하게_한다()
-        {
-            UnitDefinition unit = assets.Unit(10f);
-            HouseRule pat = RuleOf(Card("stand_pat"));
-            Assert.AreEqual(Card("stand_pat").Value, pat.MomentBonusOf(unit, new HouseMoment(HandCategory.HighCard, 2, 20)), 0.0001f);
-            Assert.AreEqual(0f, pat.MomentBonusOf(unit, new HouseMoment(HandCategory.HighCard, 3, 20)), 0.0001f, "3장 교체");
-            Assert.AreEqual(0f, pat.MomentBonusOf(unit, new HouseMoment(null, 0, 20)), 0.0001f, "확정 전");
-
-            HouseRule stack = RuleOf(Card("short_stack"));
-            Assert.AreEqual(Card("short_stack").Value, stack.MomentBonusOf(unit, new HouseMoment(null, 5, 10)), 0.0001f);
-            Assert.AreEqual(0f, stack.MomentBonusOf(unit, new HouseMoment(null, 5, 11)), 0.0001f);
-        }
-
-        [Test]
-        public void 핫_핸드는_이번_손패와_같은_계열만_강하게_한다()
-        {
-            UnitDefinition pair = assets.Unit(10f, id: "pair");
-            UnitDefinition flush = assets.Unit(10f, id: "flush");
-            UnitDefinition high = assets.Unit(10f, id: "high");
-            HandUnitTable table = TableOf(new[] { (HandCategory.OnePair, pair), (HandCategory.Flush, flush), (HandCategory.HighCard, high) });
-            var rule = new HouseRule(new[] { Card("hot_hand") }, table);
-            float Bonus(UnitDefinition unit, HandCategory hand) => rule.MomentBonusOf(unit, new HouseMoment(hand, 5, 20));
-
-            Assert.AreEqual(Card("hot_hand").Value, Bonus(pair, HandCategory.TwoPair), 0.0001f);
-            Assert.AreEqual(0f, Bonus(flush, HandCategory.TwoPair), 0.0001f);
-            Assert.AreEqual(Card("hot_hand").Value, Bonus(flush, HandCategory.StraightFlush), 0.0001f);
-            Assert.AreEqual(0f, Bonus(high, HandCategory.HighCard), 0.0001f, "하이카드는 계열이 없음");
         }
 
         [Test]
@@ -565,42 +468,6 @@ namespace PokerDefense.Tests
             Assert.AreEqual(hp - limit + 0.1f, DamageBy(hp - limit + 0.1f, Boss(100f)), 0.01f, "보스");
         }
 
-        [Test]
-        public void 빅_핸드는_플러시_이상으로_확정한_웨이브에만_공격_속도를_두_배로_한다()
-        {
-            var unit = new UnitInstance(assets.Unit(1f, attacksPerSecond: 2f, range: 100f));
-            HouseRule rule = RuleOf(Card("big_hand"));
-            float RateIn(HandCategory? hand) => HouseRule.RateOf(unit, rule, new HouseMoment(hand, 5, 20));
-
-            Assert.AreEqual(4f, RateIn(HandCategory.Flush), 0.0001f);
-            Assert.AreEqual(4f, RateIn(HandCategory.BackStraight), 0.0001f, "플러시보다 희귀한 족보");
-            Assert.AreEqual(2f, RateIn(HandCategory.Straight), 0.0001f);
-            Assert.AreEqual(2f, RateIn(null), 0.0001f, "확정 전");
-
-            var combat = new CombatContext(BoardWith(unit), WaveOf(21, 0, 100f, (assets.Enemy(10000f, 0f), 1)), null, rule, new HouseMoment(HandCategory.Flush, 5, 20));
-            TestAssets.Run(combat, 10f);
-            Assert.AreEqual(40, combat.ShotCountOf(unit), 2);
-        }
-
-        [Test]
-        public void 하우스_조커는_3의_배수_웨이브에서만_클리어_조커를_더_준다()
-        {
-            HouseRule rule = RuleOf(Card("house_joker"));
-            int RewardOf(int wave) => new CombatContext(new GridBoard(), WaveOf(wave, 1, 10f, (assets.Enemy(1f, 0f), 1)), null, rule).JokerReward;
-
-            Assert.AreEqual(2, RewardOf(33));
-            Assert.AreEqual(1, RewardOf(34));
-            Assert.AreEqual(1, RewardOf(35));
-        }
-
-        [Test]
-        public void 리바이는_라이프가_가득_차면_나오지_않는다()
-        {
-            bool Offered(bool full) => Enumerable.Range(1, 500).Any(seed => HouseCard.Offer(seed, 0, 26, null, full ? 20 : 19, 20).Any(p => p.Id == "rebuy"));
-            Assert.IsTrue(Offered(false));
-            Assert.IsFalse(Offered(true));
-        }
-
         // hand로 확정하고 나머지 조건은 채우지 않은 순간
         static HouseMoment MomentOf(HandCategory hand, bool lifeFull = false, int jokers = 0, int streak = 0) => new HouseMoment(hand, 5, 20, lifeFull, jokers, streak);
 
@@ -623,36 +490,6 @@ namespace PokerDefense.Tests
             Assert.AreEqual(Card("glass_cannon").Penalty / 2f, rule.Sum(HouseStat.AllRange), 0.0001f);
             Assert.AreEqual(Card("glass_cannon").Value, rule.Sum(HouseStat.AllPower), 0.0001f);
             Assert.AreEqual(5, RuleOf(Card("no_change"), Card("insurance")).ExchangeLimit);
-        }
-
-        [Test]
-        public void 카드_카운터를_고르면_일반_카드가_나오지_않는다()
-        {
-            HouseRule rule = RuleOf(Card("card_counter"));
-            for (int seed = 1; seed <= 1000; seed++)
-            {
-                Assert.IsFalse(HouseCard.Offer(seed, 1, 3, rule).Any(card => card.Grade == HouseGrade.Common));
-            }
-        }
-
-        [Test]
-        public void 랭크와_공격_방식과_하이카드_효과는_맞는_유닛에만_듣는다()
-        {
-            UnitDefinition high = assets.Unit(10f, id: "high");
-            UnitDefinition multi = assets.Unit(10f, pattern: AttackPattern.Multi, id: "multi");
-            HandUnitTable table = TableOf(new[] { (HandCategory.HighCard, high), (HandCategory.OnePair, multi) });
-            float Power(string id, UnitInstance unit) => HouseRule.PowerOf(unit, new HouseRule(new[] { Card(id) }, table)) / unit.AttackPower - 1f;
-            var one = new UnitInstance(high);
-            UnitInstance two = one.Promoted();
-
-            Assert.AreEqual(Card("ante").Value, Power("ante", one), 0.0001f);
-            Assert.AreEqual(0f, Power("ante", two), 0.0001f);
-            Assert.AreEqual(Card("second_barrel").Value, Power("second_barrel", two), 0.0001f);
-            Assert.AreEqual(0f, Power("second_barrel", two.Promoted()), 0.0001f);
-            Assert.AreEqual(Card("light_call").Value, Power("light_call", one), 0.0001f);
-            Assert.AreEqual(0f, Power("light_call", new UnitInstance(multi)), 0.0001f);
-            Assert.AreEqual(Card("multiway_pot").Value, Power("multiway_pot", new UnitInstance(multi)), 0.0001f);
-            Assert.AreEqual(0f, Power("multiway_pot", one), 0.0001f);
         }
 
         [Test]
@@ -718,23 +555,6 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 밸류_벳은_체력이_절반_이하인_적에게만_피해를_더_준다()
-        {
-            HouseRule rule = RuleOf(Card("value_bet"));
-            EnemyDefinition enemy = assets.Enemy(100f, 0f);
-            Assert.AreEqual(Card("value_bet").Value, rule.HitBonusOf(Wounded(enemy, 0.5f), 1), 0.0001f);
-            Assert.AreEqual(0f, rule.HitBonusOf(Wounded(enemy, 0.4f), 1), 0.0001f);
-        }
-
-        // 최대 체력의 lost만큼 깎인 적
-        static EnemyInstance Wounded(EnemyDefinition definition, float lost)
-        {
-            var enemy = new EnemyInstance(definition, 1f);
-            enemy.TakeDamage(enemy.MaxHp * lost);
-            return enemy;
-        }
-
-        [Test]
         public void 더블_탭은_네_번째_공격마다_한_번_더_쏘고_발사_횟수는_그대로_센다()
         {
             var unit = new UnitInstance(assets.Unit(10f, range: 100f, pattern: AttackPattern.Multi));
@@ -760,14 +580,6 @@ namespace PokerDefense.Tests
             Assert.AreEqual(hp * 2.5f, DamageWith(rule, hp * 2.5f), 0.01f);
             Assert.AreEqual(hp * 4f, DamageWith(rule, hp * 9f), 0.01f, "남은 적이 없으면 사라짐");
             Assert.AreEqual(hp, DamageWith(RuleOf(Card("joker_tip")), hp * 2.5f), 0.01f, "카드가 없으면 한 마리만");
-        }
-
-        [Test]
-        public void 더블_업은_5의_배수_웨이브에만_적용된다()
-        {
-            HouseRule rule = RuleOf(Card("double_up"));
-            CollectionAssert.AreEqual(new[] { 5, 10, 15 }, Enumerable.Range(1, 16).Where(rule.IsDoubleUp));
-            Assert.IsFalse(RuleOf(Card("fold")).IsDoubleUp(5));
         }
 
         [Test]

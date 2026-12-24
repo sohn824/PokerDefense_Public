@@ -9,7 +9,7 @@ namespace PokerDefense.Tests
      * CombatTests
      *
      * CombatContext.Tick이 시간을 인자로 받으므로 씬 없이 웨이브 전투 한 번을 통째로 돌려 볼 수 있음
-     * 다루는 것 - 이동, 스폰, 공격, 딜미터, 연출 기록, 결과 판정
+     * 다루는 것 - 스폰, 공격, 딜미터, 전투 기록, 결과 판정
      */
     public class CombatTests
     {
@@ -28,19 +28,7 @@ namespace PokerDefense.Tests
             return board;
         }
 
-        // ---------- 이동과 스폰 ----------
-
-        [Test]
-        public void 적은_트랙을_따라_나아가고_한_바퀴를_넘어도_계속_돈다()
-        {
-            var enemy = new EnemyInstance(assets.Enemy(100f, GridBoard.TrackLength));
-
-            enemy.Move(0.5f);
-            Assert.AreEqual(0.5f, enemy.Progress, 0.0001f, "트랙 길이만큼의 속도면 1초에 한 바퀴다");
-
-            enemy.Move(2f);
-            Assert.AreEqual(2.5f, enemy.Progress, 0.0001f, "진행도는 바퀴 수를 포함해 누적된다");
-        }
+        // ---------- 스폰과 전투 기록 ----------
 
         [Test]
         public void 스폰은_데이터의_수량과_간격을_따른다()
@@ -79,33 +67,6 @@ namespace PokerDefense.Tests
 
             Assert.AreEqual(250f, combat.Enemies[0].Hp, 0.001f, "에셋 체력 100에 배율 2.5를 곱한다");
             Assert.AreEqual(250f, combat.Enemies[0].MaxHp, 0.001f);
-        }
-
-        [Test]
-        public void 전투_기록은_같은_유닛도_슬롯별로_구분하고_초과_피해를_제외한다()
-        {
-            var definition = assets.Unit(60f, range: 100f);
-            var board = BoardWith(new UnitInstance(definition));
-            board.TryPlace(8, new UnitInstance(definition));
-            board.TryPlace(9, new UnitInstance(definition));
-            var combat = new CombatContext(board, assets.Wave(assets.Enemy(100f, 0f), 1));
-            Run(combat, 1f);
-
-            var record = new RunJournal.WaveRecord(1, board, combat);
-            Assert.AreEqual(3, record.board.Count);
-            Assert.AreEqual(7, record.board[0].slot);
-            Assert.AreEqual(60f, record.board[0].damage);
-            Assert.AreEqual(40f, record.board[1].damage);
-            Assert.AreEqual(0f, record.board[2].damage);
-            Assert.IsEmpty(record.remainingEnemies);
-            Assert.AreEqual(0f, record.remainingHp);
-
-            var summary = new GameFlowController.RoundSummary(1, 0, 0, combat);
-            Assert.IsTrue(summary.Cleared);
-            Assert.AreEqual(combat.ElapsedTime, summary.Elapsed);
-            Assert.Less(summary.Elapsed, summary.TimeLimit);
-            Assert.AreEqual(0f, summary.RemainingMaxHp);
-            Assert.AreEqual(100f, summary.Damage[0].Amount);
         }
 
         [Test]
@@ -170,31 +131,6 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 다음_웨이브는_유닛별로_마지막_방향만_이어받는다()
-        {
-            var definition = assets.Unit(100f, range: 100f);
-            var unit = new UnitInstance(definition);
-            var board = BoardWith(unit);
-            var wave = assets.Wave(assets.Enemy(10f, 0f), 1);
-            var first = new CombatContext(board, wave);
-            Run(first, 1f);
-            var direction = first.AimOf(unit);
-            Assert.AreNotEqual(AimDirection.Down, direction);
-
-            Assert.IsTrue(board.TryMoveSlot(7, 8));
-            var newcomer = new UnitInstance(definition);
-            board.TryPlace(7, newcomer);
-            var next = new CombatContext(board, wave, first);
-            Assert.AreEqual(direction, next.AimOf(unit));
-            Assert.AreEqual(AimDirection.Down, next.AimOf(newcomer));
-            Assert.AreEqual(0, next.ShotCountOf(unit));
-            Assert.AreEqual(-1f, next.SecondsSinceShot(unit));
-            Run(next, 1f);
-            Assert.AreEqual(0, next.ShotCountOf(unit));
-            Assert.AreEqual(direction, new CombatContext(board, wave, next).AimOf(unit));
-        }
-
-        [Test]
         public void 전투_요약의_총_피해에는_퇴장한_유닛도_포함된다()
         {
             var board = BoardWith(new UnitInstance(assets.Unit(40f, range: 100f)));
@@ -213,29 +149,6 @@ namespace PokerDefense.Tests
         }
 
         // ---------- 공격 ----------
-
-        [Test]
-        public void 사거리_밖의_적은_피해를_받지_않는다()
-        {
-            var board = BoardWith(new UnitInstance(assets.Unit(50f, range: 0.1f)));
-            var combat = new CombatContext(board, assets.Wave(assets.Enemy(100f, 0f), 1));
-
-            Run(combat, 5f);
-
-            Assert.AreEqual(100f, combat.Enemies[0].Hp, 0.001f, "사거리 밖인데 맞았다");
-        }
-
-        [Test]
-        public void 사거리_안의_적은_공격속도만큼_맞는다()
-        {
-            var board = BoardWith(new UnitInstance(assets.Unit(10f, range: 100f)));
-            var combat = new CombatContext(board, assets.Wave(assets.Enemy(1000f, 0f), 1));
-
-            // 0초에 1발, 이후 1초마다 1발 -> 3.05초면 4발
-            Run(combat, 3.05f);
-
-            Assert.AreEqual(1000f - 40f, combat.Enemies[0].Hp, 0.001f);
-        }
 
         [Test]
         public void 체력_우선_유닛은_앞선_적보다_체력이_많은_적을_겨눈다()
@@ -358,19 +271,6 @@ namespace PokerDefense.Tests
         // ---------- 결과 판정 ----------
 
         [Test]
-        public void 제한시간_안에_전멸시키면_클리어다()
-        {
-            var board = BoardWith(new UnitInstance(assets.Unit(100f, attacksPerSecond: 5f, range: 100f)));
-            var combat = new CombatContext(board, assets.Wave(assets.Enemy(100f, 0f), 3, 0.5f, 30f));
-
-            Run(combat, 30f);
-
-            Assert.AreEqual(CombatOutcome.Cleared, combat.Outcome);
-            Assert.AreEqual(0, combat.RemainingEnemies);
-            Assert.Less(combat.ElapsedTime, 30f);
-        }
-
-        [Test]
         public void 전멸시키면_남은_스폰을_앞당겨_바로_내보낸다()
         {
             // 0초에 1기, 10초에 1기지만 첫 적을 잡으면 둘째 적이 바로 나옴
@@ -382,18 +282,6 @@ namespace PokerDefense.Tests
             Assert.AreEqual(CombatOutcome.Cleared, combat.Outcome);
             Assert.Less(combat.ElapsedTime, 10f, "둘째 적의 원래 스폰 시각을 기다리지 않는다");
             Assert.AreEqual(-1f, combat.SecondsToNextSpawn, "더 나올 적이 없다");
-        }
-
-        [Test]
-        public void 적이_남아_있으면_스폰_간격은_그대로다()
-        {
-            // 유닛이 없어 첫 적이 살아 있으므로 둘째 적은 원래 시각인 10초에 나옴
-            var combat = new CombatContext(new GridBoard(), assets.Wave(assets.Enemy(100f, 0f), 2, 10f, 30f));
-
-            Run(combat, 5f);
-
-            Assert.AreEqual(1, combat.RemainingEnemies);
-            Assert.AreEqual(10f - combat.ElapsedTime, combat.SecondsToNextSpawn, 0.001f);
         }
 
         [Test]

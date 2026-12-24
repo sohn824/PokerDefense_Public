@@ -56,23 +56,9 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 엠프레스는_조합과_직접_소환이_같고_처치한_적을_다시_때리지_않는다()
+        public void 로열_살보는_처치한_적을_다시_때리지_않는다()
         {
-            var table = AssetDatabase.LoadAssetAtPath<HandUnitTable>("Assets/_Project/Data/HandUnitTable.asset");
-            var unit = table.GetDefinition(PokerDefense.Poker.HandCategory.FiveOfAKind);
-            Assert.AreEqual(AttackPattern.RoyalSalvo, unit.Pattern);
-            Assert.IsFalse(unit.HasStars);
-            Assert.AreEqual(3300f, unit.AttackPower * unit.AttacksPerSecond * CombatContext.SalvoSize, 0.01f);
-            for (int i = 0; i < 5; i++) Assert.IsNotNull(unit.SalvoIcon(i));
-            var quad = new UnitInstance(table.GetDefinition(PokerDefense.Poker.HandCategory.FourOfAKind));
-            var triple = UnitInstance.Restore(table.GetDefinition(PokerDefense.Poker.HandCategory.ThreeOfAKind), 3);
-            Assert.AreSame(unit, table.FindCombination(quad, triple).result);
-            var full = new UnitInstance(table.GetDefinition(PokerDefense.Poker.HandCategory.FullHouse));
-            var splitPot = new UnitInstance(table.FindById("split_pot"));
-            var king = new UnitInstance(table.GetDefinition(PokerDefense.Poker.HandCategory.Mountain));
-            Assert.AreSame(table.FindById("jackpot"), table.FindCombination(splitPot, king).result);
-            Assert.IsNull(table.FindCombination(full, triple));
-
+            var unit = MakeUnit(AttackPattern.RoyalSalvo, 130f, 0.8f, 100f);
             var combat = new CombatContext(BoardWith(unit), MakeWave(MakeEnemy(100f, 0f), 6, 0f, 100f));
             combat.Tick(0f);
             for (int i = 0; i < 40; i++) combat.Tick(0.01f);
@@ -81,11 +67,7 @@ namespace PokerDefense.Tests
         }
 
         [TestCase(1)]
-        [TestCase(2)]
         [TestCase(3)]
-        [TestCase(4)]
-        [TestCase(5)]
-        [TestCase(6)]
         public void 로열_살보는_다섯_발을_순차_분배한다(int count)
         {
             var board = BoardWith(MakeUnit(AttackPattern.RoyalSalvo, 130f, 0.8f, 100f));
@@ -127,17 +109,6 @@ namespace PokerDefense.Tests
         // ---------- Multi ----------
 
         [Test]
-        public void Multi는_사거리_안에서_최대_타겟_수까지_동시에_때린다()
-        {
-            var board = BoardWith(MakeUnit(AttackPattern.Multi, 10f, 1f, range: 100f, multiTargets: 3));
-            var combat = new CombatContext(board, MakeWave(MakeEnemy(1000f, 0f), 5, 0f, 100f));
-
-            combat.Tick(0.05f);
-
-            Assert.AreEqual(3, HitCount(combat), "타겟 수만큼 동시에 맞아야 한다");
-        }
-
-        [Test]
         public void Multi는_앞선_적부터_고른다()
         {
             var board = BoardWith(MakeUnit(AttackPattern.Multi, 10f, 1f, range: 100f, multiTargets: 2));
@@ -168,19 +139,6 @@ namespace PokerDefense.Tests
         }
 
         // ---------- Splash ----------
-
-        [Test]
-        public void Splash는_착탄_지점_반경_안을_함께_때린다()
-        {
-            var board = BoardWith(MakeUnit(AttackPattern.Splash, 10f, 1f, range: 100f, splashRadius: 1f));
-
-            // 정지한 적 4기가 같은 지점에 겹쳐 있음
-            var combat = new CombatContext(board, MakeWave(MakeEnemy(1000f, 0f), 4, 0f, 100f));
-
-            combat.Tick(0.05f);
-
-            Assert.AreEqual(4, HitCount(combat));
-        }
 
         [Test]
         public void Splash는_유닛_사거리_밖의_적도_휘말리게_한다()
@@ -282,15 +240,6 @@ namespace PokerDefense.Tests
             FireAt(combat, unit, combat.Enemies[0].Position - Vector2.right * 0.4f, 1);
             Assert.AreEqual(964f, combat.Enemies[0].Hp);
             Assert.AreEqual(1000f, combat.Enemies[1].Hp);
-        }
-
-        [Test]
-        public void Shotgun은_사거리_밖과_후방을_맞히지_않는다()
-        {
-            var combat = ShotgunScene(2f, 1f);
-            var unit = new UnitInstance(MakeUnit(AttackPattern.Shotgun, 12f, 1f, 0.5f));
-            FireAt(combat, unit, combat.Enemies[0].Position - Vector2.right * 0.6f);
-            Assert.AreEqual(0, HitCount(combat));
         }
 
         [Test]

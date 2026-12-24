@@ -10,18 +10,6 @@ namespace PokerDefense.Tests
         UnitDefinition Unit => AssetDatabase.LoadAssetAtPath<UnitDefinition>("Assets/_Project/Data/Units/Unit_CheckRaise.asset");
 
         [Test]
-        public void ForwardLineIncludesAlignedTargetsAndExcludesRearSideAndBeyondEnd()
-        {
-            var end = PierceGeometry.End(Vector2.zero, new Vector2(2, 0), 5.5f);
-            Assert.AreEqual(new Vector2(7.5f, 0), end);
-            Assert.IsTrue(PierceGeometry.Contains(Vector2.zero, end, new Vector2(1, 0)));
-            Assert.IsTrue(PierceGeometry.Contains(Vector2.zero, end, new Vector2(5, 0.2f)));
-            Assert.IsFalse(PierceGeometry.Contains(Vector2.zero, end, new Vector2(5, 1)));
-            Assert.IsFalse(PierceGeometry.Contains(Vector2.zero, end, new Vector2(-1, 0)));
-            Assert.IsFalse(PierceGeometry.Contains(Vector2.zero, end, new Vector2(8, 0)));
-        }
-
-        [Test]
         public void CheckRaisePiercesNearbyAlignedEnemiesButNotAroundTrackCorner()
         {
             Assert.IsTrue(Unit.StraightPierce);

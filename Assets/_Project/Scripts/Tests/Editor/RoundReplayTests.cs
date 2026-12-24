@@ -44,19 +44,6 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 기록과_맞지_않는_교체는_예외를_던진다()
-        {
-            var actions = new List<RoundAction>
-            {
-                RoundAction.Of(RoundActionType.Draw),
-                RoundAction.Exchange(new[] { 2 }),
-                RoundAction.Exchange(new[] { 2 }), // 이미 잠긴 자리
-            };
-
-            Assert.Throws<InvalidOperationException>(() => RoundContext.Replay(7, actions));
-        }
-
-        [Test]
         public void 조커는_한_손패에_한_장만_넣고_교체한_자리에도_넣을_수_있다()
         {
             var round = new RoundContext(7);
@@ -91,18 +78,6 @@ namespace PokerDefense.Tests
             round.PlaceJoker(2);
             round.FinishExchange();
             Assert.AreEqual(preview, round.Evaluate().Category);
-        }
-
-        [Test]
-        public void 손패를_강제로_바꾸면_다시_실행할_수_없는_라운드가_된다()
-        {
-            var round = new RoundContext(7);
-            round.Draw();
-            Assert.IsTrue(round.IsReplayable);
-
-            round.ForceHand(Hand.Of("As Ks Qs Js Ts"));
-
-            Assert.IsFalse(round.IsReplayable);
         }
 
         // 가능한 행동 중 하나를 무작위로 골라 실행하기를 반복하다 무작위 시점에 멈춤

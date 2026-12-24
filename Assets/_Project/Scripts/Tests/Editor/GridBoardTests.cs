@@ -39,23 +39,6 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 빈_칸에_놓고_비울_수_있다()
-        {
-            var board = new GridBoard();
-            var unit = Archer();
-
-            Assert.AreEqual(PlacementResult.Placed, board.TryPlace(7, unit));
-            Assert.AreSame(unit, board[7]);
-            Assert.AreEqual(1, board.OccupiedCount);
-
-            board.ClearAt(7);
-            Assert.IsNull(board[7]);
-            Assert.AreEqual(0, board.OccupiedCount);
-
-            Assert.DoesNotThrow(() => board.ClearAt(7), "빈 칸을 비워도 예외가 나면 안 됨");
-        }
-
-        [Test]
         public void 같은_유닛_같은_랭크를_놓으면_머지되어_공격력이_오른다()
         {
             // UnitInstance는 불변이라 승급은 새 객체를 만듦

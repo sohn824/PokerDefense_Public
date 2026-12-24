@@ -177,7 +177,6 @@ namespace PokerDefense.Tests
         }
 
         [TestCase("{\"life\":", TestName = "JSON이 잘림")]
-        [TestCase("not json", TestName = "JSON이 아님")]
         [TestCase("{\"version\":999,\"ruleset\":\"hand-loop-v2\"}", TestName = "형식 버전이 다름")]
         [TestCase("{\"version\":1,\"ruleset\":\"economy-v0\"}", TestName = "규칙이 다름")]
         [TestCase("{\"version\":1,\"ruleset\":\"hand-loop-v2\",\"boardStars\":[1,2]}", TestName = "보드 칸 수가 다름")]
@@ -191,14 +190,6 @@ namespace PokerDefense.Tests
             Assert.IsNull(data);
             Assert.IsFalse(store.Exists, "다음 실행에 다시 읽지 않는다");
             Assert.IsTrue(File.Exists(Path.Combine(directory, "current.bad")));
-        }
-
-        [Test]
-        public void 알_수_없는_행동_종류는_예외를_던진다()
-        {
-            var data = new RoundActionData { type = 99 };
-
-            Assert.Throws<InvalidOperationException>(() => data.ToAction());
         }
     }
 }

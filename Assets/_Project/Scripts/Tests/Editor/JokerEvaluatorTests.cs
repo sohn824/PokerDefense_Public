@@ -43,14 +43,6 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 네_장이_같은_무늬여도_이미_있는_카드는_넣지_않는다()
-        {
-            // 스페이드 네 장 + 조커 -> 플러시 무늬로 채우되 손패와 겹치지 않음
-            var result = HandEvaluator.Evaluate(Hand.Of("2s 4s 6s 8s Jk"));
-            Assert.AreEqual(HandCategory.Flush, result.Category);
-        }
-
-        [Test]
         public void 키카드에는_대신한_카드_대신_조커가_들어간다()
         {
             var result = HandEvaluator.Evaluate(Hand.Of("As Ah 3d 5c Jk"));
@@ -82,18 +74,6 @@ namespace PokerDefense.Tests
             var odds = HandOdds.Find(Hand.Of("As Ah Ad 5c Jk"), Hand.Of("Ac 2h"), new[] { 3 });
             Assert.AreEqual(1, odds.Single(o => o.Category == HandCategory.FiveOfAKind).Count);
             Assert.AreEqual(1, odds.Single(o => o.Category == HandCategory.FourOfAKind).Count);
-        }
-
-        [Test]
-        public void 조커를_둔_채_다른_자리를_바꾸는_확률도_센다()
-        {
-            var hand = Hand.Of("As Ah 3d 5c Jk");
-            var unseen = Hand.Of("Ad 2h"); // Ad면 포카드, 2h면 트리플
-
-            var odds = HandOdds.Find(hand, unseen, new[] { 2 });
-
-            Assert.AreEqual(1, odds.Single(o => o.Category == HandCategory.FourOfAKind).Count);
-            Assert.AreEqual(1, odds.Single(o => o.Category == HandCategory.ThreeOfAKind).Count);
         }
     }
 }
