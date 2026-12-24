@@ -38,10 +38,23 @@
     <LocalDebuggerWorkingDirectory>$(ProjectDir)</LocalDebuggerWorkingDirectory>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(SolutionDir)bench;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="tests\NetTests.cpp" />
     <ClCompile Include="tests\Tests.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="bench\IocpRankServer.h" />
+    <ClInclude Include="tests\TestSupport.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="NetCore.vcxproj">
+      <Project>{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B04}</Project>
+    </ProjectReference>
     <ProjectReference Include="RankCore.vcxproj">
       <Project>{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B02}</Project>
     </ProjectReference>

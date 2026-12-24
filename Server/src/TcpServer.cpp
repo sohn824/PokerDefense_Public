@@ -4,6 +4,8 @@
 
 #include <algorithm>
 
+#include "SubmitHandler.h"
+
 namespace rank
 {
     namespace
@@ -264,53 +266,17 @@ namespace rank
         }
     }
 
-    // Handle - 다 모인 메시지(제출) 하나를 처리 (메시지 해석 -> 값 검사 -> 저장 -> ACK 보내기)
-    // ACK는 반드시 저장이 끝난 뒤에 보냄
-    // (ACK를 먼저 보내면 클라이언트는 결과 파일을 지웠는데 서버는 저장 전에 꺼져, 기록이 양쪽 모두에서 사라질 수 있음)
+    // Handle - 다 모인 메시지(제출) 하나를 처리하고 ACK를 보냄 (ACK 없이 끊어야 하면 closing 설정)
     void TcpServer::Handle(Connection& connection, const std::vector<uint8_t>& payload)
     {
-        RunRecord record;
-        if (DecodeSubmit(payload.data(), payload.size(), record) == false)
+        std::vector<uint8_t> frame;
+        if (HandleSubmit(store, payload, logger, frame) == false)
         {
-            // 해석할 수 없는 메시지는 ACK 없이 closing 설정 (ACK에 넣을 runId부터 믿을 수 없음)
-            logger("해석할 수 없는 메시지로 연결 종료");
             connection.closing = true;
             return;
         }
 
-        SubmitAck ack;
-        ack.runId = record.runId;
-        ack.reason = Validate(record);
-
-        if (ack.reason != RejectReason::None)
-        {
-            // 값 검사에 걸린 기록은 저장하지 않고 Rejected ACK만 보냄
-            ack.status = AckStatus::Rejected;
-            ack.total = store.Count();
-            logger("거부 " + ToHex(record.runId) + " reason=" + std::to_string(static_cast<int>(ack.reason)));
-        }
-        else
-        {
-            RankingStore::Outcome outcome;
-            if (store.Submit(record, outcome) == false)
-            {
-                // 저장에 실패하면 ACK 없이 closing 설정
-                // (ACK를 보내면 클라이언트가 결과 파일을 지워 버림, ACK를 못 받은 클라이언트는 파일을 남겨 두고 다음에 다시 보냄)
-                logger("기록 저장 실패로 연결 종료");
-                connection.closing = true;
-                return;
-            }
-
-            ack.status = outcome.status;
-            ack.rank = outcome.rank;
-            ack.total = outcome.total;
-            logger(std::string(outcome.status == AckStatus::Duplicate ? "중복 " : "저장 ") + ToHex(record.runId)
-                + " wave=" + std::to_string(record.wave) + " rank=" + std::to_string(ack.rank)
-                + "/" + std::to_string(ack.total));
-        }
-
         // ACK를 보낼 버퍼(outgoing)에 넣고, 다음 Poll까지 기다리지 않고 바로 한 번 보내 봄
-        std::vector<uint8_t> frame = MakeFrame(EncodeAck(ack));
         connection.outgoing.insert(connection.outgoing.end(), frame.begin(), frame.end());
         Send(connection);
     }

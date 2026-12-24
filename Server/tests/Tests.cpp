@@ -5,59 +5,21 @@
 #include <cstdio>
 #include <fstream>
 #include <functional>
-#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
 
 #include <winsock2.h>
-#include <ws2tcpip.h>
 
 #include "FrameReader.h"
 #include "Protocol.h"
 #include "RankingStore.h"
+#include "IocpRankServer.h"
 #include "TcpServer.h"
+#include "TestSupport.h"
 
 using namespace rank;
-
-namespace
-{
-    struct TestCase
-    {
-        const char* name;
-        void (*run)();
-    };
-
-    std::vector<TestCase>& Registry()
-    {
-        static std::vector<TestCase> tests;
-        return tests;
-    }
-
-    struct Registrar
-    {
-        Registrar(const char* name, void (*run)()) { Registry().push_back({name, run}); }
-    };
-
-    struct Failure : std::runtime_error
-    {
-        using std::runtime_error::runtime_error;
-    };
-}
-
-#define TEST(name) \
-    static void name(); \
-    static Registrar registrar_##name(#name, name); \
-    static void name()
-
-#define CHECK(expression) \
-    do \
-    { \
-        if (!(expression)) \
-        { \
-            throw Failure(std::string(__FILE__) + ":" + std::to_string(__LINE__) + " " + #expression); \
-        } \
-    } while (false)
+using namespace test;
 
 namespace
 {
@@ -376,68 +338,9 @@ TEST(잘린_마지막_줄_뒤에_저장한_새_기록도_다시_읽힌다)
 
 namespace
 {
-    // 테스트용 블로킹 클라이언트 - 서버는 메인 스레드에서 Poll로 돌리고 클라이언트는 별도 스레드에서 돎 (응답은 최대 3초 기다림)
-    SOCKET Connect(uint16_t port)
-    {
-        SOCKET client = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-        sockaddr_in address{};
-        address.sin_family = AF_INET;
-        address.sin_port = htons(port);
-        inet_pton(AF_INET, "127.0.0.1", &address.sin_addr);
-        if (connect(client, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0)
-        {
-            closesocket(client);
-            return INVALID_SOCKET;
-        }
-
-        DWORD timeout = 3000;
-        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
-        return client;
-    }
-
-    bool SendAll(SOCKET socket, const uint8_t* data, size_t size)
-    {
-        size_t sent = 0;
-        while (sent < size)
-        {
-            int result = send(socket, reinterpret_cast<const char*>(data + sent), static_cast<int>(size - sent), 0);
-            if (result <= 0)
-            {
-                return false;
-            }
-
-            sent += static_cast<size_t>(result);
-        }
-
-        return true;
-    }
-
-    // 서버 응답 메시지 하나를 끝까지 받음
-    // 연결이 끊기거나, 3초 안에 응답이 없거나, 길이가 잘못되면 false
-    bool ReceiveFrame(SOCKET socket, std::vector<uint8_t>& payload)
-    {
-        FrameReader reader(MaxPayloadSize);
-        uint8_t buffer[256];
-        for (;;)
-        {
-            FrameReader::Result result = reader.Next(payload);
-            if (result != FrameReader::Result::NeedMore)
-            {
-                return result == FrameReader::Result::Frame;
-            }
-
-            int received = recv(socket, reinterpret_cast<char*>(buffer), sizeof(buffer), 0);
-            if (received <= 0)
-            {
-                return false;
-            }
-
-            reader.Append(buffer, static_cast<size_t>(received));
-        }
-    }
-
-    // 클라이언트 작업이 끝날 때까지 서버 Poll을 반복함
-    void RunServerUntil(TcpServer& server, std::thread& client, const std::atomic<bool>& finished)
+    // 클라이언트 작업이 끝날 때까지 서버 Poll을 반복함 (서버는 메인 스레드, 클라이언트는 별도 스레드에서 돎)
+    template <typename Server>
+    void RunServerUntil(Server& server, std::thread& client, const std::atomic<bool>& finished)
     {
         auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
         while (finished == false && std::chrono::steady_clock::now() < deadline)
@@ -447,12 +350,32 @@ namespace
 
         client.join();
     }
+
+    // 연결이 모두 정리되면 true (IOCP 서버는 Worker 스레드가 정리하므로 조금 늦을 수 있어 최대 1초 기다림)
+    template <typename Server>
+    bool AllDisconnected(Server& server)
+    {
+        auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+        while (server.ConnectionCount() > 0 && std::chrono::steady_clock::now() < deadline)
+        {
+            server.Poll(10);
+        }
+
+        return server.ConnectionCount() == 0;
+    }
 }
 
-TEST(나눠서_보낸_제출에_ACK로_순위를_돌려준다)
+// 같은 테스트를 select 서버와 IOCP 서버에 각각 돌림
+#define TEST_BOTH(name) \
+    template <typename Server> static void name(); \
+    static test::Registrar registrar_select_##name("[select] " #name, name<TcpServer>); \
+    static test::Registrar registrar_iocp_##name("[iocp] " #name, name<IocpRankServer>); \
+    template <typename Server> static void name()
+
+TEST_BOTH(나눠서_보낸_제출에_ACK로_순위를_돌려준다)
 {
     RankingStore store("");
-    TcpServer server(store, [](const std::string&) {});
+    Server server(store, [](const std::string&) {});
     CHECK(server.Start(0));
 
     std::atomic<bool> finished{false};
@@ -481,10 +404,10 @@ TEST(나눠서_보낸_제출에_ACK로_순위를_돌려준다)
     CHECK(store.Count() == 1);
 }
 
-TEST(규칙에_맞지_않는_제출은_저장하지_않고_거부를_알린다)
+TEST_BOTH(규칙에_맞지_않는_제출은_저장하지_않고_거부를_알린다)
 {
     RankingStore store("");
-    TcpServer server(store, [](const std::string&) {});
+    Server server(store, [](const std::string&) {});
     CHECK(server.Start(0));
 
     RunRecord record = SampleRecord();
@@ -510,10 +433,10 @@ TEST(규칙에_맞지_않는_제출은_저장하지_않고_거부를_알린다)
     CHECK(store.Count() == 0);
 }
 
-TEST(잘못된_길이를_보내면_연결을_끊는다)
+TEST_BOTH(잘못된_길이를_보내면_연결을_끊는다)
 {
     RankingStore store("");
-    TcpServer server(store, [](const std::string&) {});
+    Server server(store, [](const std::string&) {});
     CHECK(server.Start(0));
 
     std::atomic<bool> finished{false};
@@ -531,14 +454,14 @@ TEST(잘못된_길이를_보내면_연결을_끊는다)
 
     RunServerUntil(server, client, finished);
     CHECK(closedByServer);
-    CHECK(server.ConnectionCount() == 0);
+    CHECK(AllDisconnected(server));
     CHECK(store.Count() == 0);
 }
 
-TEST(아무것도_보내지_않는_연결은_시간이_지나면_끊는다)
+TEST_BOTH(아무것도_보내지_않는_연결은_시간이_지나면_끊는다)
 {
     RankingStore store("");
-    TcpServer server(store, [](const std::string&) {});
+    Server server(store, [](const std::string&) {});
     server.idleTimeout = std::chrono::milliseconds(100);
     CHECK(server.Start(0));
 
@@ -555,7 +478,7 @@ TEST(아무것도_보내지_않는_연결은_시간이_지나면_끊는다)
 
     RunServerUntil(server, client, finished);
     CHECK(closedByServer);
-    CHECK(server.ConnectionCount() == 0);
+    CHECK(AllDisconnected(server));
 }
 
 int main()

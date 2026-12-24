@@ -9,6 +9,12 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RankCore", "RankCore.vcxpro
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RankTests", "RankTests.vcxproj", "{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B03}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "NetCore", "NetCore.vcxproj", "{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B04}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "BenchServer", "BenchServer.vcxproj", "{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B05}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "LoadClient", "LoadClient.vcxproj", "{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B06}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -27,6 +33,18 @@ Global
 		{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B03}.Debug|x64.Build.0 = Debug|x64
 		{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B03}.Release|x64.ActiveCfg = Release|x64
 		{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B03}.Release|x64.Build.0 = Release|x64
+		{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B04}.Debug|x64.ActiveCfg = Debug|x64
+		{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B04}.Debug|x64.Build.0 = Debug|x64
+		{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B04}.Release|x64.ActiveCfg = Release|x64
+		{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B04}.Release|x64.Build.0 = Release|x64
+		{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B05}.Debug|x64.ActiveCfg = Debug|x64
+		{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B05}.Debug|x64.Build.0 = Debug|x64
+		{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B05}.Release|x64.ActiveCfg = Release|x64
+		{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B05}.Release|x64.Build.0 = Release|x64
+		{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B06}.Debug|x64.ActiveCfg = Debug|x64
+		{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B06}.Debug|x64.Build.0 = Debug|x64
+		{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B06}.Release|x64.ActiveCfg = Release|x64
+		{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B06}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

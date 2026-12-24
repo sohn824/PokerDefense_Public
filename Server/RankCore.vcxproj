@@ -35,17 +35,21 @@
     <Import Project="Common.props" />
   </ImportGroup>
   <ItemGroup>
-    <ClCompile Include="src\FrameReader.cpp" />
     <ClCompile Include="src\Protocol.cpp" />
     <ClCompile Include="src\RankingStore.cpp" />
+    <ClCompile Include="src\SubmitHandler.cpp" />
     <ClCompile Include="src\TcpServer.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\ByteIO.h" />
-    <ClInclude Include="src\FrameReader.h" />
     <ClInclude Include="src\Protocol.h" />
     <ClInclude Include="src\RankingStore.h" />
+    <ClInclude Include="src\SubmitHandler.h" />
     <ClInclude Include="src\TcpServer.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="NetCore.vcxproj">
+      <Project>{6F1C2A34-5B7D-4E0A-9C21-3D8E4F5A6B04}</Project>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
