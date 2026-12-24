@@ -36,7 +36,7 @@ namespace PokerDefense.UI
             public SpriteRenderer BarFrame;
             public SpriteRenderer BarGem;
 
-            // 체력 바 폭과 몸 중심에서 바까지의 높이 (보스는 넓고, 몸 크기만큼 위로 올림)
+            // 체력 바 폭과 적 위치에서 바까지의 높이 (발밑이라 음수, 보스는 폭이 넓음)
             public float BarWidth;
             public float BarHeight;
             public float BarOffset;
@@ -117,13 +117,13 @@ namespace PokerDefense.UI
         const float BarWidth = 0.5f;
         const float BarHeight = 0.07f;
         const float BarBorder = 0.04f;
-        const float BarOffsetY = 0.36f;
+        // 적 그림을 가리지 않고 위쪽 길에서 상단 HUD에도 가려지지 않게 발밑에서 이만큼 띄워 그림
+        const float BarGap = 0.04f;
 
         static readonly Color BarBackColor = new Color(0.06f, 0.06f, 0.08f, 0.9f);
         static readonly Color BarFillColor = new Color(0.40f, 0.85f, 0.35f);
 
         // 보스 체력 바 - 일반 적보다 넓고 두꺼우며 늘 보임, 금색 테두리와 빨간 체력, 왼쪽에 금색 보석 표식
-        // 보스 그림을 가리지 않도록 그림 맨 위에서 BossBarGap만큼 띄워 그림
         const float BossBarWidth = 1.1f;
         const float BossBarGap = 0.08f;
         const float BossBarHeight = 0.12f;
@@ -1232,19 +1232,19 @@ namespace PokerDefense.UI
         }
 
         // 적 하나의 몸통·체력 바 생성
-        // 보스 체력 바 높이 - 4방향 그림 중 가장 높은 그림의 맨 위보다 BossBarGap만큼 위 (바 두께 절반도 더함)
-        // 방향을 바꿔도 바가 오르내리지 않게 가장 높은 그림에 맞춤
-        static float BossBarOffset(EnemyDefinition definition, float scale, Sprite fallback)
+        // 체력 바 높이 - 4방향 그림 중 가장 낮은 그림의 맨 아래보다 gap만큼 아래 (바 두께 절반도 더함)
+        // 방향을 바꿔도 바가 오르내리지 않게 가장 낮은 그림에 맞춤
+        static float FeetBarOffset(EnemyDefinition definition, float scale, Sprite fallback, float gap, float barHeight)
         {
-            float top = fallback != null ? fallback.bounds.max.y : 0f;
+            float bottom = fallback != null ? fallback.bounds.min.y : 0f;
             if (definition.HasArt)
             {
-                top = Mathf.Max(
-                    Mathf.Max(definition.ArtFor(AimDirection.Down).bounds.max.y, definition.ArtFor(AimDirection.Up).bounds.max.y),
-                    Mathf.Max(definition.ArtFor(AimDirection.Left).bounds.max.y, definition.ArtFor(AimDirection.Right).bounds.max.y));
+                bottom = Mathf.Min(
+                    Mathf.Min(definition.ArtFor(AimDirection.Down).bounds.min.y, definition.ArtFor(AimDirection.Up).bounds.min.y),
+                    Mathf.Min(definition.ArtFor(AimDirection.Left).bounds.min.y, definition.ArtFor(AimDirection.Right).bounds.min.y));
             }
 
-            return top * scale + BossBarGap + BossBarHeight * 0.5f;
+            return bottom * scale - gap - barHeight * 0.5f;
         }
 
         // 체력 바 조각 하나 (Square 스프라이트를 색칠해 씀)
@@ -1281,7 +1281,7 @@ namespace PokerDefense.UI
             bool boss = enemy.Definition.Type == EnemyType.Boss;
             float barWidth = boss ? BossBarWidth : BarWidth;
             float barHeight = boss ? BossBarHeight : BarHeight;
-            float barOffset = boss ? BossBarOffset(enemy.Definition, scale, body.sprite) : BarOffsetY;
+            float barOffset = FeetBarOffset(enemy.Definition, scale, body.sprite, boss ? BossBarGap : BarGap, barHeight);
             // 바 순서 기준 (바탕 +1, 체력 +2) - 일반 적은 몸(5) 바로 위, 보스는 타격·Tracer(8~9)보다 위
             int barOrder = boss ? 10 : 5;
 
@@ -1372,7 +1372,11 @@ namespace PokerDefense.UI
             }
             else
             {
-                waveLabel.text = Loc.F("combat.round", stage.CurrentWave.WaveNumber, stage.TotalWaves);
+                string wave = Loc.F("combat.round", stage.CurrentWave.WaveNumber, stage.TotalWaves);
+                HouseRule rule = controller.CurrentRule;
+                // 하우스 룰은 카드를 고를 때마다 적 체력이 오르므로 웨이브 아래에 늘 보여줌
+                waveLabel.text = rule == null ? wave
+                    : $"{wave}\n<size=65%><color={UiStyle.MutedHex}>{Loc.F("house.enemy_hp", HouseCardText.Percent(rule.EnemyHpBonus))}</color></size>";
             }
 
             startButton.interactable = controller.CanStart;

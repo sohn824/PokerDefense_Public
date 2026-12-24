@@ -139,6 +139,10 @@ namespace PokerDefense.Editor
             Set(screen, "listBody", listBody);
             Set(screen, "listScroll", scroll);
             Set(screen, "closeButton", close);
+            SetArray(screen, "topButtons", new UnityEngine.Object[]
+            {
+                GameObject.Find("HandGuideButton").transform, openRect, GameObject.Find("MenuButton").transform,
+            });
             SetArray(screen, "inputGroups", MenuInputGroups());
 
             Set(UnityEngine.Object.FindAnyObjectByType<StageController>(), "unitTable",

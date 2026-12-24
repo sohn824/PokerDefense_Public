@@ -19,7 +19,7 @@ namespace PokerDefense.UI
         // 결과 화면을 닫은 연타가 카드를 고르지 않게 창이 뜬 직후의 입력을 무시하는 시간 (초)
         const float PickGuardSeconds = 0.4f;
 
-        // 전투 중에 버튼을 올리는 거리 (전투 중에는 적 구성 바가 사라지므로 그 자리로 올려 트랙의 적을 가리지 않음)
+        // 전투 중에 위쪽 버튼을 올리는 거리 (전투 중에는 적 구성 바가 사라지므로 그 자리로 올려 트랙의 적을 가리지 않음)
         const float FightingLift = 60f;
 
         [SerializeField] GameFlowController flow;
@@ -45,21 +45,24 @@ namespace PokerDefense.UI
         [SerializeField] ScrollRect listScroll;
         [SerializeField] Button closeButton;
 
+        [Tooltip("전투 중에 함께 올릴 같은 줄의 버튼 (족보, 룰, 메뉴)")]
+        [SerializeField] RectTransform[] topButtons;
+
         [Tooltip("목록 창이 열려 있는 동안 막을 입력")]
         [SerializeField] CanvasGroup[] inputGroups;
 
         TMP_Text openLabel;
         bool[] previousInput;
         float pickOpenedAt;
-        // 씬에 놓인 버튼 위치
-        Vector2 openPosition;
+        // 씬에 놓인 topButtons 위치
+        Vector2[] topPositions;
         // 버튼에 적힌 고른 카드 수
         int shownCount = -1;
 
         void Awake()
         {
             openLabel = openButton.GetComponentInChildren<TMP_Text>(true);
-            openPosition = ((RectTransform)openButton.transform).anchoredPosition;
+            topPositions = System.Array.ConvertAll(topButtons, button => button.anchoredPosition);
             closeButton.GetComponent<ButtonSkin>().StyleAction(true);
 
             for (int i = 0; i < cards.Length; i++)
@@ -99,7 +102,11 @@ namespace PokerDefense.UI
                 openLabel.text = Loc.F("house.button", count);
             }
 
-            ((RectTransform)openButton.transform).anchoredPosition = openPosition + (combat.IsFighting ? new Vector2(0f, FightingLift) : Vector2.zero);
+            Vector2 lift = combat.IsFighting ? new Vector2(0f, FightingLift) : Vector2.zero;
+            for (int i = 0; i < topButtons.Length; i++)
+            {
+                topButtons[i].anchoredPosition = topPositions[i] + lift;
+            }
 
             // 개발용 웨이브 스킵이 카드를 대신 골랐으면 창을 닫음
             if (pickPanel.activeSelf && flow.IsWaitingForHousePick == false)
