@@ -430,6 +430,90 @@ namespace PokerDefense.Tests
         }
 
         [Test]
+        public void 스탠드_팻과_숏_스택은_조건을_채운_웨이브에만_모든_유닛을_강하게_한다()
+        {
+            UnitDefinition unit = assets.Unit(10f);
+            HouseRule pat = RuleOf(Rare("stand_pat"));
+            Assert.AreEqual(Value(Rare("stand_pat")), pat.MomentBonusOf(unit, new HouseMoment(HandCategory.HighCard, 2, 20)), 0.0001f);
+            Assert.AreEqual(0f, pat.MomentBonusOf(unit, new HouseMoment(HandCategory.HighCard, 3, 20)), 0.0001f, "3장 교체");
+            Assert.AreEqual(0f, pat.MomentBonusOf(unit, new HouseMoment(null, 0, 20)), 0.0001f, "확정 전");
+
+            HouseRule stack = RuleOf(Rare("short_stack"));
+            Assert.AreEqual(Value(Rare("short_stack")), stack.MomentBonusOf(unit, new HouseMoment(null, 5, 10)), 0.0001f);
+            Assert.AreEqual(0f, stack.MomentBonusOf(unit, new HouseMoment(null, 5, 11)), 0.0001f);
+        }
+
+        [Test]
+        public void 핫_핸드는_이번_손패와_같은_계열만_강하게_한다()
+        {
+            UnitDefinition pair = assets.Unit(10f, id: "pair");
+            UnitDefinition flush = assets.Unit(10f, id: "flush");
+            UnitDefinition high = assets.Unit(10f, id: "high");
+            HandUnitTable table = TableOf(new[] { (HandCategory.OnePair, pair), (HandCategory.Flush, flush), (HandCategory.HighCard, high) });
+            var rule = new HouseRule(new[] { Rare("hot_hand") }, table);
+            float Bonus(UnitDefinition unit, HandCategory hand) => rule.MomentBonusOf(unit, new HouseMoment(hand, 5, 20));
+
+            Assert.AreEqual(Value(Rare("hot_hand")), Bonus(pair, HandCategory.TwoPair), 0.0001f);
+            Assert.AreEqual(0f, Bonus(flush, HandCategory.TwoPair), 0.0001f);
+            Assert.AreEqual(Value(Rare("hot_hand")), Bonus(flush, HandCategory.StraightFlush), 0.0001f);
+            Assert.AreEqual(0f, Bonus(high, HandCategory.HighCard), 0.0001f, "하이카드는 계열이 없음");
+        }
+
+        [Test]
+        public void 테이블_메이트는_상하좌우에_같은_계열이_있어야_하고_줄이_바뀌면_이웃이_아니다()
+        {
+            UnitDefinition pair = assets.Unit(10f, id: "pair");
+            UnitDefinition two = assets.Unit(10f, id: "two");
+            UnitDefinition flush = assets.Unit(10f, id: "flush");
+            HandUnitTable table = TableOf(new[] { (HandCategory.OnePair, pair), (HandCategory.TwoPair, two), (HandCategory.Flush, flush) });
+            var rule = new HouseRule(new[] { Rare("table_mate") }, table);
+            float value = Value(Rare("table_mate"));
+
+            // 4번은 첫 줄 오른쪽 끝, 5번은 둘째 줄 왼쪽 끝
+            var board = new GridBoard();
+            board.TryPlace(4, new UnitInstance(pair));
+            board.TryPlace(5, new UnitInstance(two));
+            Assert.AreEqual(0f, rule.MateBonusOf(pair, board.Slots, 4), 0.0001f, "줄이 다름");
+            Assert.AreEqual(value, rule.MateBonusOf(pair, board.Slots, 0), 0.0001f, "아래 칸");
+            Assert.AreEqual(value, rule.MateBonusOf(pair, board.Slots, 6), 0.0001f, "왼쪽 칸");
+            Assert.AreEqual(value, rule.MateBonusOf(pair, board.Slots, 10), 0.0001f, "위 칸");
+            Assert.AreEqual(value, rule.MateBonusOf(pair, board.Slots, 3), 0.0001f, "오른쪽 칸");
+            Assert.AreEqual(0f, rule.MateBonusOf(flush, board.Slots, 6), 0.0001f, "다른 계열");
+            Assert.AreEqual(0f, rule.MateBonusOf(pair, board.Slots, -1), 0.0001f, "놓기 전");
+        }
+
+        [Test]
+        public void 믹스_게임은_종류_수만큼_강해지고_조건_효과가_전투_피해에_더해진다()
+        {
+            UnitDefinition first = assets.Unit(10f, range: 100f, id: "first");
+            UnitDefinition second = assets.Unit(10f, range: 0f, id: "second");
+            var board = new GridBoard();
+            var shooter = new UnitInstance(first);
+            board.TryPlace(7, shooter);
+            board.TryPlace(0, new UnitInstance(second));
+            board.TryPlace(1, new UnitInstance(second).Promoted());
+
+            HouseRule rule = RuleOf(Rare("mixed_game"), Rare("stand_pat"));
+            Assert.AreEqual(2f * Value(Rare("mixed_game")), rule.KindBonusOf(board.Slots), 0.0001f, "랭크가 달라도 한 종류");
+
+            WaveDefinition wave = WaveOf(21, 0, 100f, (assets.Enemy(10000f, 0f), 1));
+            float DamageIn(HouseMoment moment)
+            {
+                var combat = new CombatContext(board, wave, null, rule, moment);
+                while (combat.ShotCountOf(shooter) < 1)
+                {
+                    combat.Tick(0.05f);
+                }
+
+                return combat.DamageOf(shooter);
+            }
+
+            float kinds = 2f * Value(Rare("mixed_game"));
+            Assert.AreEqual(10f * (1f + kinds), DamageIn(new HouseMoment(HandCategory.OnePair, 5, 20)), 0.01f);
+            Assert.AreEqual(10f * (1f + kinds + Value(Rare("stand_pat"))), DamageIn(new HouseMoment(HandCategory.OnePair, 1, 20)), 0.01f);
+        }
+
+        [Test]
         public void 리바이는_라이프가_가득_차면_나오지_않는다()
         {
             bool Offered(bool full) => Enumerable.Range(1, 500).Any(seed => HouseCard.Offer(seed, 0, 26, null, full).Any(p => p.id == "rebuy"));

@@ -39,6 +39,14 @@ namespace PokerDefense.Game
         // 하우스 룰 모드에서 지금까지 고른 카드의 합산 값 (클래식이거나 고른 카드가 없으면 null)
         public HouseRule CurrentRule => stageController.House?.Rule;
 
+        // 이번 웨이브의 하우스 룰 조건 (전투 중에는 시작할 때 정한 값)
+        public HouseMoment CurrentMoment => IsFighting ? LatestCombatContext.Moment
+            : new HouseMoment(round.ConfirmedHand, round.UsedExchanges, Stage.Life);
+
+        // unit이 slot에 있을 때 조건과 보드 배치로 더 받는 공격력 배율 (아직 놓지 않은 유닛이면 slot은 -1)
+        public float SituationBonusOf(UnitInstance unit, int slot)
+            => CurrentRule == null ? 0f : CurrentRule.SituationBonusOf(unit.Definition, placement.Board.Slots, slot, CurrentMoment);
+
         // 전투가 진행 중인지 (끝난 전투가 남아 있어도 false)
         public bool IsFighting => LatestCombatContext != null && LatestCombatContext.Outcome == CombatOutcome.InProgress;
 
@@ -57,7 +65,7 @@ namespace PokerDefense.Game
                 return;
             }
 
-            LatestCombatContext = new CombatContext(placement.Board, Stage.CurrentWave, LatestCombatContext, CurrentRule);
+            LatestCombatContext = new CombatContext(placement.Board, Stage.CurrentWave, LatestCombatContext, CurrentRule, CurrentMoment);
             CombatStarted?.Invoke(LatestCombatContext);
         }
 
@@ -72,7 +80,7 @@ namespace PokerDefense.Game
                 throw new InvalidOperationException("지금은 전투를 계산할 수 없음");
             }
 
-            LatestCombatContext = new CombatContext(placement.Board, Stage.CurrentWave, LatestCombatContext, CurrentRule);
+            LatestCombatContext = new CombatContext(placement.Board, Stage.CurrentWave, LatestCombatContext, CurrentRule, CurrentMoment);
 
             while (LatestCombatContext.Outcome == CombatOutcome.InProgress)
             {

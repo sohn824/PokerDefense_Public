@@ -63,6 +63,16 @@ namespace PokerDefense.Game
         InstantLife,
         // 시간 초과로 라이프를 잃을 때마다 받는 조커
         LossJokers,
+        // 교체를 적게 하고 손패를 확정한 웨이브의 모든 유닛 공격력
+        StandPatPower,
+        // 이번 손패와 같은 족보 계열 유닛의 공격력
+        HotHandPower,
+        // 라이프가 적을 때 모든 유닛 공격력
+        ShortStackPower,
+        // 상하좌우에 같은 족보 계열이 있는 유닛의 공격력
+        MatePower,
+        // 보드에 놓인 유닛 종류 하나마다 모든 유닛 공격력
+        KindPower,
     }
 
     /**
@@ -131,6 +141,11 @@ namespace PokerDefense.Game
                 .WithPenalty(HouseStat.EnemyHp, 0.25f, 0.4f, 0.6f),
             new HouseCard("speed_table", HouseStat.AllRate, 0.08f, 0.13f, 0.21f)
                 .WithPenalty(HouseStat.TimeLimit, -1f, -1.5f, -2f),
+            new HouseCard("stand_pat", HouseStat.StandPatPower, 0.08f, 0.13f, 0.22f),
+            new HouseCard("hot_hand", HouseStat.HotHandPower, 0.12f, 0.2f, 0.35f),
+            new HouseCard("short_stack", HouseStat.ShortStackPower, 0.1f, 0.16f, 0.28f),
+            new HouseCard("table_mate", HouseStat.MatePower, 0.06f, 0.1f, 0.17f),
+            new HouseCard("mixed_game", HouseStat.KindPower, 0.005f, 0.008f, 0.014f),
         };
 
         readonly float[] values;

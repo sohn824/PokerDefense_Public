@@ -88,6 +88,9 @@ namespace PokerDefense.Game
         // 라운드가 아직 안 열렸으면 Draw Phase로 봄
         public RoundPhase Phase => round == null ? RoundPhase.Draw : round.Phase;
 
+        // 확정한 손패의 족보 (아직 확정하지 않았으면 null)
+        public HandCategory? ConfirmedHand => Phase == RoundPhase.Place ? round.Result.Category : (HandCategory?)null;
+
         // 지금 확정하면 어떤 족보가 되는지 표시용
         public HandResult PreviewHand() => HandEvaluator.Evaluate(round.Hand);
 

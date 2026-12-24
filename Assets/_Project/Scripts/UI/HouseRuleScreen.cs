@@ -27,6 +27,7 @@ namespace PokerDefense.UI
         {
             HouseStat.AllPower, HouseStat.PairPower, HouseStat.SetPower, HouseStat.FlushPower, HouseStat.SinglePower,
             HouseStat.MaxStarPower, HouseStat.BossPower, HouseStat.OpeningPower, HouseStat.RiverPower,
+            HouseStat.StandPatPower, HouseStat.HotHandPower, HouseStat.ShortStackPower, HouseStat.MatePower, HouseStat.KindPower,
             HouseStat.AllRate, HouseStat.StraightRate, HouseStat.FlushRange, HouseStat.Spread, HouseStat.Area,
             HouseStat.TimeLimit, HouseStat.BossJokers, HouseStat.LossJokers, HouseStat.EnemyHp,
             HouseStat.StraightFlushPower, HouseStat.AllRange, HouseStat.EnemyCount, HouseStat.LifeDamage, HouseStat.Exchange,

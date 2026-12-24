@@ -75,6 +75,17 @@ namespace PokerDefense.EditorTools
         static int jokersGained;
         static int lastJokers;
 
+        // 하우스 룰 조건을 채운 웨이브 수 (스탠드 팻, 숏 스택)와 핫 핸드를 받은 유닛 비율, 유닛 종류 수의 합 (요약 파일에 웨이브 평균으로 씀)
+        static int foughtWaves;
+        static int standPatWaves;
+        static int shortStackWaves;
+        static float hotHandSum;
+        static float mateSum;
+        static int kindSum;
+
+        // 핫 핸드와 테이블 메이트를 받는 유닛을 세려고 두 카드만 고른 값
+        static HouseRule conditionProbe;
+
         // 이번 웨이브에 만든 조합 결과·★3 유닛과 판 전체 누적 (made 열과 요약 파일에 씀)
         static readonly List<string> madeThisWave = new List<string>();
         static readonly Dictionary<string, int> madeTotal = new Dictionary<string, int>();
@@ -223,11 +234,14 @@ namespace PokerDefense.EditorTools
             flow.MarkSimulated();
 
             HandUnitTable table = AssetDatabase.LoadAssetAtPath<HandUnitTable>(UnitTablePath);
+            conditionProbe = new HouseRule(new[] { new HousePick("hot_hand", HouseGrade.Rare), new HousePick("table_mate", HouseGrade.Rare) }, table);
             policy = new BalanceSimPolicy(strategy, table, runId.GetHashCode());
             cardRandom = new System.Random(runId.GetHashCode());
             organized = false;
             combos = 0;
             jokersGained = 0;
+            foughtWaves = standPatWaves = shortStackWaves = kindSum = 0;
+            hotHandSum = mateSum = 0f;
             lastJokers = stageCtrl.Stage.Jokers;
             stageCtrl.Changed += () =>
             {
@@ -272,6 +286,7 @@ namespace PokerDefense.EditorTools
             }
 
             policy.Rule = stageCtrl.House?.Rule;
+            policy.IsShortStack = stageCtrl.Stage.Life <= HouseMoment.ShortStackLife;
 
             if (flow.IsWaitingForHousePick)
             {
@@ -313,7 +328,33 @@ namespace PokerDefense.EditorTools
             if (combat.CanStart)
             {
                 bossLaps = 0f;
+                RecordConditions();
                 combat.ResolveImmediately(TrackBoss);
+            }
+        }
+
+        // 전투 직전에 하우스 룰 조건을 얼마나 채웠는지 기록함 (카드를 고르지 않았어도 셈)
+        static void RecordConditions()
+        {
+            if (stageCtrl.House == null)
+            {
+                return;
+            }
+
+            HouseMoment moment = combat.CurrentMoment;
+            UnitInstance[] slots = BalanceSimPolicy.Snapshot(placement.Board);
+            List<UnitInstance> units = slots.Where(unit => unit != null).ToList();
+            foughtWaves++;
+            standPatWaves += moment.IsStandPat ? 1 : 0;
+            shortStackWaves += moment.IsShortStack ? 1 : 0;
+            kindSum += units.Select(unit => unit.Definition).Distinct().Count();
+
+            if (units.Count > 0 && moment.Hand.HasValue)
+            {
+                var hot = new HouseMoment(moment.Hand, RoundContext.HandSize, int.MaxValue);
+                hotHandSum += units.Count(unit => conditionProbe.MomentBonusOf(unit.Definition, hot) > 0f) / (float)units.Count;
+                mateSum += Enumerable.Range(0, slots.Length)
+                    .Count(i => slots[i] != null && conditionProbe.MateBonusOf(slots[i].Definition, slots, i) > 0f) / (float)units.Count;
             }
         }
 
@@ -667,7 +708,9 @@ namespace PokerDefense.EditorTools
             IEnumerable<string> picks = house.Picks.GroupBy(p => p.id).Select(g => g.Key + ":" + g.Count());
             IEnumerable<string> sums = System.Enum.GetValues(typeof(HouseStat)).Cast<HouseStat>()
                 .Select(stat => stat + ":" + house.Rule.Sum(stat).ToString("F2", CultureInfo.InvariantCulture));
-            return $"house={cardPolicy},picks={string.Join(";", picks)},sums={string.Join(";", sums)}";
+            string Average(float total) => (total / Mathf.Max(1, foughtWaves)).ToString("F2", CultureInfo.InvariantCulture);
+            return $"house={cardPolicy},picks={string.Join(";", picks)},sums={string.Join(";", sums)}"
+                + $",standPat={Average(standPatWaves)},shortStack={Average(shortStackWaves)},hotHand={Average(hotHandSum)},mate={Average(mateSum)},kinds={Average(kindSum)}";
         }
 
         static void FinalizeRun()

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace PokerDefense.Game
@@ -51,6 +52,9 @@ namespace PokerDefense.Game
         public const float CellSize = 1f;
 
         readonly UnitInstance[] slots = new UnitInstance[SlotCount];
+
+        // 칸 번호 순서의 유닛 (빈 칸은 null)
+        public IReadOnlyList<UnitInstance> Slots => slots;
 
         // 슬롯 번호 -> 보드 중심을 원점으로 하는 로컬 좌표
         // 번호 = 행 × 5 + 열 (예: 0번 좌상단, 7번 정중앙 = 원점, 14번 우하단)

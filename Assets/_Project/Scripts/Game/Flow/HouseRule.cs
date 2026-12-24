@@ -6,6 +6,33 @@ using UnityEngine;
 namespace PokerDefense.Game
 {
     /**
+     * HouseMoment
+     *
+     * 웨이브마다 달라지는 하우스 룰 효과의 조건 (확정한 손패와 라이프)
+     * 전투를 시작할 때 정해 CombatContext에 넘기므로 전투 중에는 바뀌지 않음
+     */
+    public readonly struct HouseMoment
+    {
+        // 교체를 이만큼까지만 하고 확정하면 스탠드 팻
+        public const int StandPatExchanges = 2;
+
+        // 라이프가 이 값 이하면 숏 스택
+        public const int ShortStackLife = 10;
+
+        // hand - 확정한 손패의 족보 (아직 확정하지 않았으면 null)
+        public HouseMoment(HandCategory? hand, int usedExchanges, int life)
+        {
+            Hand = hand;
+            IsStandPat = hand.HasValue && usedExchanges <= StandPatExchanges;
+            IsShortStack = life <= ShortStackLife;
+        }
+
+        public HandCategory? Hand { get; }
+        public bool IsStandPat { get; }
+        public bool IsShortStack { get; }
+    }
+
+    /**
      * HouseRule
      *
      * 하우스 룰 모드에서 지금까지 고른 카드의 합산 값
@@ -49,7 +76,7 @@ namespace PokerDefense.Game
         // 카드를 고를 때마다 늘어나는 적 체력 (보스 포함, 쌓인 효과를 상쇄하는 난이도 보정)
         // 카드가 적은 초반 보스는 조금만, 효과가 많이 쌓인 후반은 크게 오르도록 고른 횟수의 제곱을 더함
         const float EnemyHpPerPick = 0.025f;
-        const float EnemyHpGrowth = 0.0012f;
+        const float EnemyHpGrowth = 0.0014f;
 
         [Flags]
         enum Family
@@ -207,6 +234,79 @@ namespace PokerDefense.Game
             return bonus;
         }
 
+        // 이번 웨이브의 조건에 따라 공격력 배율에 더하는 값
+        public float MomentBonusOf(UnitDefinition unit, HouseMoment moment)
+        {
+            float bonus = moment.IsStandPat ? Sum(HouseStat.StandPatPower) : 0f;
+
+            if (moment.IsShortStack)
+            {
+                bonus += Sum(HouseStat.ShortStackPower);
+            }
+
+            if (moment.Hand.HasValue && (FamilyOf(unit) & FamilyOf(moment.Hand.Value)) != 0)
+            {
+                bonus += Sum(HouseStat.HotHandPower);
+            }
+
+            return bonus;
+        }
+
+        // unit이 slot에 있을 때 상하좌우의 유닛에 따라 공격력 배율에 더하는 값
+        // slot이 음수면 아직 놓지 않은 유닛이라 0
+        public float MateBonusOf(UnitDefinition unit, IReadOnlyList<UnitInstance> slots, int slot)
+        {
+            float bonus = Sum(HouseStat.MatePower);
+            return bonus != 0f && slot >= 0 && HasMate(FamilyOf(unit), slots, slot) ? bonus : 0f;
+        }
+
+        // 보드에 놓인 유닛 종류 수에 따라 모든 유닛의 공격력 배율에 더하는 값 (랭크가 달라도 같은 종류)
+        public float KindBonusOf(IReadOnlyList<UnitInstance> slots)
+        {
+            float bonus = Sum(HouseStat.KindPower);
+            return bonus == 0f ? 0f : bonus * KindCount(slots);
+        }
+
+        // 조건과 보드 배치에 따라 더하는 값의 합
+        public float SituationBonusOf(UnitDefinition unit, IReadOnlyList<UnitInstance> slots, int slot, HouseMoment moment)
+        {
+            return MomentBonusOf(unit, moment) + MateBonusOf(unit, slots, slot) + KindBonusOf(slots);
+        }
+
+        // unit에 족보 계열이 있는지 (하이카드와 재료에 계열이 없는 유닛은 false)
+        public bool HasFamily(UnitDefinition unit) => FamilyOf(unit) != Family.None;
+
+        bool HasMate(Family family, IReadOnlyList<UnitInstance> slots, int slot)
+        {
+            int column = slot % GridBoard.Columns;
+
+            return (column > 0 && IsMate(family, slots[slot - 1]))
+                || (column < GridBoard.Columns - 1 && IsMate(family, slots[slot + 1]))
+                || (slot >= GridBoard.Columns && IsMate(family, slots[slot - GridBoard.Columns]))
+                || (slot + GridBoard.Columns < GridBoard.SlotCount && IsMate(family, slots[slot + GridBoard.Columns]));
+        }
+
+        bool IsMate(Family family, UnitInstance other) => other != null && (family & FamilyOf(other.Definition)) != 0;
+
+        static int KindCount(IReadOnlyList<UnitInstance> slots)
+        {
+            int count = 0;
+
+            for (int i = 0; i < slots.Count; i++)
+            {
+                bool isNew = slots[i] != null;
+
+                for (int j = 0; j < i && isNew; j++)
+                {
+                    isNew = slots[j] == null || slots[j].Definition != slots[i].Definition;
+                }
+
+                count += isNew ? 1 : 0;
+            }
+
+            return count;
+        }
+
         // unit의 공격력 배율
         // extra - 종류만으로 정해지지 않는 값 (랭크, 맞는 적 등)
         public float PowerOf(UnitDefinition unit, float extra = 0f)
@@ -269,8 +369,8 @@ namespace PokerDefense.Game
         }
 
         // rule을 적용한 유닛의 공격력·초당 공격 횟수·사거리 (rule이 null이면 유닛 값 그대로)
-        // hitBonus - 공격 한 번에만 더하는 값 (HitBonusOf, 화면에 보일 공격력이면 생략)
-        public static float PowerOf(UnitInstance unit, HouseRule rule, float hitBonus = 0f)
+        // bonus - 유닛만으로 정해지지 않는 값 (SituationBonusOf와 HitBonusOf, 화면에 보일 공격력이면 HitBonusOf는 뺌)
+        public static float PowerOf(UnitInstance unit, HouseRule rule, float bonus = 0f)
         {
             if (rule == null)
             {
@@ -278,7 +378,7 @@ namespace PokerDefense.Game
             }
 
             float star = unit.Star == UnitDefinition.MaxStar ? rule.Sum(HouseStat.MaxStarPower) : 0f;
-            return unit.AttackPower * rule.PowerOf(unit.Definition, star + hitBonus);
+            return unit.AttackPower * rule.PowerOf(unit.Definition, star + bonus);
         }
 
         public static float RateOf(UnitInstance unit, HouseRule rule)

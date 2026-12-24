@@ -241,7 +241,7 @@ namespace PokerDefense.Tests
         {
             typeof(CombatContext).GetMethod("Fire", System.Reflection.BindingFlags.Instance
                 | System.Reflection.BindingFlags.NonPublic).Invoke(combat,
-                    new object[] { origin, unit, combat.Enemies[target] });
+                    new object[] { 0, origin, unit, combat.Enemies[target] });
         }
 
         [Test]

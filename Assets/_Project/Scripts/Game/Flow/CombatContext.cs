@@ -211,7 +211,8 @@ namespace PokerDefense.Game
         float scheduleShift;
 
         // rule - 하우스 룰 모드에서 고른 카드의 합산 값 (클래식이거나 고른 카드가 없으면 null)
-        public CombatContext(GridBoard board, WaveDefinition wave, CombatContext previousCombat = null, HouseRule rule = null)
+        // moment - 이번 웨이브의 하우스 룰 조건
+        public CombatContext(GridBoard board, WaveDefinition wave, CombatContext previousCombat = null, HouseRule rule = null, HouseMoment moment = default)
         {
             if (board == null)
             {
@@ -241,6 +242,7 @@ namespace PokerDefense.Game
             }
             Wave = wave;
             Rule = rule;
+            Moment = moment;
 
             // 웨이브 데이터로 적이 나올 시각표를 미리 만들어 둠
             BuildSchedule(wave);
@@ -250,6 +252,9 @@ namespace PokerDefense.Game
 
         // 고른 하우스 룰 카드의 합산 값 (없으면 null)
         public HouseRule Rule { get; }
+
+        // 전투를 시작할 때 정한 하우스 룰 조건
+        public HouseMoment Moment { get; }
 
         // 클리어했을 때 받는 조커 (웨이브 보상 + 하우스 룰의 보스 웨이브 보상)
         public int JokerReward => Wave.JokerReward + (Rule != null && HasBoss() ? Rule.BossJokers : 0);
@@ -618,7 +623,7 @@ namespace PokerDefense.Game
                     salvo.Fired++;
                     interval = salvo.Fired == SalvoSize ? interval - gap * (SalvoSize - 1) : gap;
                 }
-                Fire(slotPosition, unit, target);
+                Fire(slot, slotPosition, unit, target);
                 if (salvo?.Fired == SalvoSize) salvo.Fired = 0;
                 // 여기까지 온 cooldown은 0 이하이고, 0보다 작은 만큼이 늦게 쏜 시간임 (예: -0.01이면 0.01초 늦음)
                 // 다음 쿨타임을 그만큼 짧게 채우면 늦어진 시간이 상쇄되어 평균 발사 간격이 정확히 맞음
@@ -705,7 +710,7 @@ namespace PokerDefense.Game
 
         // 유닛 1기의 공격 1회 처리
         // 패턴에 따라 때릴 적을 shotTargets에 모으고, 모두에게 같은 피해를 줌
-        void Fire(Vector2 slotPosition, UnitInstance unit, EnemyInstance target)
+        void Fire(int slot, Vector2 slotPosition, UnitInstance unit, EnemyInstance target)
         {
             int salvoRound = unit.Definition.Pattern == AttackPattern.RoyalSalvo ? salvos[unit].Fired : 0;
             AimDirection aim = GetAimDirection(slotPosition, target.Position);
@@ -758,12 +763,13 @@ namespace PokerDefense.Game
             }
 
             float dealt = 0f;
+            float situation = Rule == null ? 0f : Rule.SituationBonusOf(unit.Definition, board.Slots, slot, Moment);
 
             for (int i = 0; i < shotTargets.Count; i++)
             {
                 // HP는 0 아래로 내려가지 않으므로 줄어든 HP만큼이 실제로 넣은 피해임
                 float before = shotTargets[i].Hp;
-                float power = HouseRule.PowerOf(unit, Rule, Rule == null ? 0f : Rule.HitBonusOf(shotTargets[i], aims[unit].ShotCount));
+                float power = HouseRule.PowerOf(unit, Rule, Rule == null ? 0f : situation + Rule.HitBonusOf(shotTargets[i], aims[unit].ShotCount));
                 float hitPower = unit.Definition.Pattern == AttackPattern.Shotgun
                     ? power * pelletHits[shotTargets[i]] : power;
                 shotTargets[i].TakeDamage(hitPower);

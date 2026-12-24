@@ -65,11 +65,22 @@ namespace PokerDefense.EditorTools
         const float BossShare = 0.25f;
         const float OpeningShare = 0.25f;
 
+        // 웨이브마다 달라지는 조건을 채우는 비율 (대략값, 숏 스택은 라이프가 아직 많을 때의 값)
+        const float StandPatShare = 0.5f;
+        const float HotHandShare = 0.35f;
+        const float ShortStackShare = 0.03f;
+
+        // 이번 웨이브에만 받는 공격력을 계속 남는 보드 점수와 견줄 때의 비중
+        const float WaveBonusWeight = 0.15f;
+
         // 제한 시간 1초의 값어치를 잴 때 기준으로 삼는 웨이브 길이 (초)
         const float TypicalTimeLimit = 28f;
 
         // 지금 적용 중인 하우스 룰 (클래식이거나 고른 카드가 없으면 null, BalanceSimRunner가 판단 전에 넣음)
         public HouseRule Rule { get; set; }
+
+        // 지금 라이프가 숏 스택 조건에 드는지 (BalanceSimRunner가 판단 전에 넣음)
+        public bool IsShortStack { get; set; }
 
         readonly string strategy;
         readonly HandUnitTable table;
@@ -113,6 +124,7 @@ namespace PokerDefense.EditorTools
         {
             float total = 0f;
             Dictionary<int, List<float>> groups = strategy == "balanced" ? new Dictionary<int, List<float>>() : null;
+            float kindBonus = Rule == null ? 0f : Rule.KindBonusOf(slots);
             Dictionary<UnitDefinition, float> kinds = strategy == "collector" ? new Dictionary<UnitDefinition, float>() : null;
 
             for (int i = 0; i < slots.Length; i++)
@@ -123,7 +135,8 @@ namespace PokerDefense.EditorTools
                     continue;
                 }
 
-                float value = EffectiveDps(unit) * Coverage(i, HouseRule.RangeOf(unit, Rule)) * Weight(unit.Definition);
+                float boardBonus = Rule == null ? 0f : kindBonus + Rule.MateBonusOf(unit.Definition, slots, i);
+                float value = EffectiveDps(unit, boardBonus) * Coverage(i, HouseRule.RangeOf(unit, Rule)) * Weight(unit.Definition);
 
                 // 종류마다 가장 센 한 기만 기억해 두었다가 끝에 덤을 더함
                 if (kinds != null && (kinds.TryGetValue(unit.Definition, out float kindBest) == false || value > kindBest))
@@ -298,11 +311,15 @@ namespace PokerDefense.EditorTools
 
             foreach (KeyValuePair<HandCategory, UnitDefinition> pair in unitByCategory)
             {
-                gain[pair.Key] = Mathf.Max(0f, BestPlacementScore(board, new UnitInstance(pair.Value)) - baseScore);
+                gain[pair.Key] = Mathf.Max(0f, BestPlacementScore(board, new UnitInstance(pair.Value)) - baseScore)
+                    + HotHandGain(slots, pair.Key);
             }
 
             List<int> bestSet = new List<int>();
-            float bestValue = GainOf(gain, HandEvaluator.CategoryOf(hand));
+            // 스탠드 팻 조건을 지키는 동안만 받는 값
+            int used = RoundContext.HandSize - open.Count;
+            float standPat = StandPatGain(slots);
+            float bestValue = GainOf(gain, HandEvaluator.CategoryOf(hand)) + (used <= HouseMoment.StandPatExchanges ? standPat : 0f);
             Card[] trial = hand.ToArray();
             Card[] pool = unseen.ToArray();
 
@@ -343,7 +360,7 @@ namespace PokerDefense.EditorTools
                     trial[picked[k]] = hand[picked[k]];
                 }
 
-                float value = sum / Samples;
+                float value = sum / Samples + (used + picked.Count <= HouseMoment.StandPatExchanges ? standPat : 0f);
                 if (value > bestValue + Epsilon)
                 {
                     bestValue = value;
@@ -352,6 +369,41 @@ namespace PokerDefense.EditorTools
             }
 
             return bestSet;
+        }
+
+        // 스탠드 팻으로 이번 웨이브에 더 받는 공격력을 보드 점수로 친 값
+        float StandPatGain(UnitInstance[] slots)
+        {
+            float bonus = Rule == null ? 0f : Rule.Sum(HouseStat.StandPatPower);
+            return bonus == 0f ? 0f : WaveGain(slots, _ => bonus);
+        }
+
+        // hand로 확정하면 핫 핸드로 이번 웨이브에 더 받는 공격력을 보드 점수로 친 값
+        float HotHandGain(UnitInstance[] slots, HandCategory hand)
+        {
+            if (Rule == null || Rule.Sum(HouseStat.HotHandPower) == 0f)
+            {
+                return 0f;
+            }
+
+            // 교체를 모두 쓰고 라이프가 많은 것으로 두어 핫 핸드만 남김
+            var moment = new HouseMoment(hand, RoundContext.HandSize, int.MaxValue);
+            return WaveGain(slots, unit => Rule.MomentBonusOf(unit, moment));
+        }
+
+        float WaveGain(UnitInstance[] slots, System.Func<UnitDefinition, float> bonusOf)
+        {
+            float gain = 0f;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i] != null)
+                {
+                    gain += (EffectiveDps(slots[i], bonusOf(slots[i].Definition)) - EffectiveDps(slots[i]))
+                        * Coverage(i, HouseRule.RangeOf(slots[i], Rule));
+                }
+            }
+
+            return gain * WaveBonusWeight;
         }
 
         float BestPlacementScore(GridBoard board, UnitInstance pending)
@@ -457,12 +509,16 @@ namespace PokerDefense.EditorTools
             return best * second;
         }
 
-        float EffectiveDps(UnitInstance unit)
+        // boardBonus - 보드 배치로 더 받는 공격력 배율
+        float EffectiveDps(UnitInstance unit, float boardBonus = 0f)
         {
-            // 맞는 적과 공격 순서에 따라 달라지는 효과는 평균으로 침
-            float hitBonus = Rule == null ? 0f : Rule.Sum(HouseStat.BossPower) * BossShare
-                + Rule.Sum(HouseStat.OpeningPower) * OpeningShare + Rule.Sum(HouseStat.RiverPower) / HouseRule.RiverShots;
-            return HouseRule.PowerOf(unit, Rule, hitBonus) * HouseRule.RateOf(unit, Rule) * Targets(unit.Definition);
+            // 맞는 적과 공격 순서, 웨이브마다 달라지는 조건에 따른 효과는 평균으로 침
+            float average = Rule == null ? 0f : Rule.Sum(HouseStat.BossPower) * BossShare
+                + Rule.Sum(HouseStat.OpeningPower) * OpeningShare + Rule.Sum(HouseStat.RiverPower) / HouseRule.RiverShots
+                + Rule.Sum(HouseStat.StandPatPower) * StandPatShare
+                + Rule.Sum(HouseStat.ShortStackPower) * (IsShortStack ? 1f : ShortStackShare)
+                + (Rule.HasFamily(unit.Definition) ? Rule.Sum(HouseStat.HotHandPower) * HotHandShare : 0f);
+            return HouseRule.PowerOf(unit, Rule, average + boardBonus) * HouseRule.RateOf(unit, Rule) * Targets(unit.Definition);
         }
 
         // 하우스 룰 후보 중 지금 보드에 가장 이로운 카드를 고름

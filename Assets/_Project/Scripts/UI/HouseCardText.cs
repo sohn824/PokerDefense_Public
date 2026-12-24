@@ -38,6 +38,9 @@ namespace PokerDefense.UI
                 case HouseStat.LossJokers:
                 case HouseStat.Exchange:
                     return value.ToString("+0;-0;0");
+                // 값이 작아 소수 한 자리까지 적음
+                case HouseStat.KindPower:
+                    return (value * 100f).ToString("+0.#;-0.#;0") + "%";
                 default:
                     return Percent(value);
             }
