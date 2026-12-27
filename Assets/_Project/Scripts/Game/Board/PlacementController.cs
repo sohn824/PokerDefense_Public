@@ -67,6 +67,10 @@ namespace PokerDefense.Game
         // 구독 - RunJournal
         public event Action<BoardAction> BoardActed;
 
+        // 보드 조작이 성공할 때마다 발생 (인자: 조작 종류, 고른 칸, 목적지 칸), 다른 이벤트보다 나중에 보냄
+        // 구독 - MatchDirector (서버에 보냄)
+        public event Action<MatchActionType, int, int> Acted;
+
         public GridBoard Board => board;
 
         // 족보 -> 유닛 표와 조합 레시피 (튜토리얼이 선물 유닛을 찾을 때 씀)
@@ -216,6 +220,17 @@ namespace PokerDefense.Game
             PendingChanged?.Invoke(Pending);
         }
 
+        // 대전 - 보드를 slots로 되돌리고 배치 대기 유닛을 없앰 (호출부는 MatchDirector)
+        public void Rewind(UnitInstance[] slots)
+        {
+            for (int i = 0; i < GridBoard.SlotCount; i++)
+            {
+                board.ClearAt(i);
+            }
+
+            Restore(slots, null);
+        }
+
         // Pending을 index 슬롯에 배치하거나 머지
         // Pending이 없거나, 그 칸에 합칠 수 없는 유닛(다른 종류·다른 랭크·★3)이 있으면 실패
         public bool TryPlace(int index)
@@ -238,6 +253,7 @@ namespace PokerDefense.Game
             RecordAcquisition(board[index]);
             Placed?.Invoke(index, result);
             PendingChanged?.Invoke(Pending);
+            Acted?.Invoke(MatchActionType.Place, index, 0);
             return true;
         }
 
@@ -252,6 +268,7 @@ namespace PokerDefense.Game
 
             stage.Stats.RecordUnit(board[to], unitTable);
             Placed?.Invoke(to, PlacementResult.Merged);
+            Acted?.Invoke(MatchActionType.Merge, from, to);
             return true;
         }
 
@@ -327,6 +344,7 @@ namespace PokerDefense.Game
             stage.Stats.RecordCombination(board[to], unitTable);
             RecordAcquisition(board[to]);
             Placed?.Invoke(to, PlacementResult.Combined);
+            Acted?.Invoke(MatchActionType.Combine, from, to);
             return true;
         }
 
@@ -353,6 +371,7 @@ namespace PokerDefense.Game
 
             BoardChanged?.Invoke();
             BoardActed?.Invoke(BoardAction.Moved);
+            Acted?.Invoke(MatchActionType.Move, from, to);
             return true;
         }
 
@@ -367,6 +386,7 @@ namespace PokerDefense.Game
 
             BoardChanged?.Invoke();
             BoardActed?.Invoke(BoardAction.Swapped);
+            Acted?.Invoke(MatchActionType.Swap, from, to);
             return true;
         }
 
@@ -384,6 +404,7 @@ namespace PokerDefense.Game
             RewardRetire(retired);
             BoardChanged?.Invoke();
             BoardActed?.Invoke(BoardAction.Retired);
+            Acted?.Invoke(MatchActionType.Retire, index, 0);
             return true;
         }
 
@@ -400,6 +421,7 @@ namespace PokerDefense.Game
             RewardRetire(discarded);
             PendingChanged?.Invoke(Pending);
             BoardActed?.Invoke(BoardAction.Discarded);
+            Acted?.Invoke(MatchActionType.Discard, 0, 0);
             return true;
         }
 
@@ -419,6 +441,7 @@ namespace PokerDefense.Game
             RewardRetire(expected);
             Placed?.Invoke(index, PlacementResult.Replaced);
             PendingChanged?.Invoke(Pending);
+            Acted?.Invoke(MatchActionType.Replace, index, 0);
             return true;
         }
 

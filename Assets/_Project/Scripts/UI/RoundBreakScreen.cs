@@ -10,6 +10,7 @@ namespace PokerDefense.UI
      *
      * 전투가 끝나면 라운드 결과 화면을 띄우고, 닫힐 때 다음 라운드로 넘기는 클래스
      * 딜미터를 읽을 수 있게 자동으로 닫지 않고 탭해야 닫힘
+     * 대전에서는 두 사람의 전투가 모두 끝나면 잃은 라이프를 나란히 보여 주고, 서버가 다음 웨이브를 시작하면 저절로 닫힘
      * 교체·배치 단계에서 딜미터 버튼(RoundRecap)을 누르면 다시 열림 (이때는 닫아도 라운드를 넘기지 않음)
      */
     public sealed class RoundBreakScreen : MonoBehaviour
@@ -31,6 +32,9 @@ namespace PokerDefense.UI
         bool reviewing;
         DamageMeterView meter;
 
+        // 대전 - 이번 웨이브에 내가 잃은 라이프
+        int matchDamage;
+
         // 씬에 놓인 배치 (본문이 제목과 안내 문구 사이보다 길면 이 값에서 늘림)
         Vector2 plateSize;
         float titleY;
@@ -48,6 +52,7 @@ namespace PokerDefense.UI
             hintLabel.color = UiStyle.TitleGold;
             bodyLabel.color = UiStyle.TextBody;
             flow.RoundSettled += OnRoundSettled;
+            flow.FlowChanged += OnFlowChanged;
             dismissArea.onClick.AddListener(Proceed);
             panel.SetActive(false);
 
@@ -74,12 +79,37 @@ namespace PokerDefense.UI
         void OnDestroy()
         {
             flow.RoundSettled -= OnRoundSettled;
+            flow.FlowChanged -= OnFlowChanged;
+        }
+
+        // 대전 - 새 라운드가 열렸는데 결과 화면이 남아 있으면 닫음
+        void OnFlowChanged()
+        {
+            if (GameSession.IsMatch)
+            {
+                panel.SetActive(false);
+            }
+        }
+
+        void Update()
+        {
+            if (GameSession.IsMatch && panel.activeSelf && reviewing == false)
+            {
+                hintLabel.text = MatchHint();
+            }
+        }
+
+        string MatchHint()
+        {
+            uint? opponent = MatchSession.Client.OpponentWaveDamage;
+            return opponent.HasValue ? Loc.F("match.break_compare", matchDamage, opponent.Value) : Loc.T("match.break_waiting");
         }
 
         void OnRoundSettled(GameFlowController.RoundSummary s)
         {
             reviewing = false;
-            Show(s, MeterRows, Loc.T("break.tap_continue"));
+            matchDamage = s.LifeLost;
+            Show(s, MeterRows, GameSession.IsMatch ? MatchHint() : Loc.T("break.tap_continue"));
         }
 
         // 교체·배치 단계에서 직전 전투 결과를 다시 띄움 (딜미터는 보드 유닛 전부)

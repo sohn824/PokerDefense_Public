@@ -228,6 +228,11 @@ namespace PokerDefense.Tests
             Reconnect(fighting, confirmed, reveal, action, second, OpponentAlive);
             Assert.AreEqual("0113" + "01" + "0003" + "000061a8", Next());
             Until(() => events.Contains("action1"), "놓친 조작");
+
+            // 두 사람의 전투가 모두 끝나 합계가 늘면 그 차이가 이번 웨이브의 피해
+            Assert.IsNull(client.OpponentWaveDamage);
+            Reply("0114" + "12" + "01" + "01" + "01" + "00000002" + "000061a8");
+            Until(() => client.OpponentWaveDamage == 2, "상대의 피해");
             Reply("0108" + "0000000000000001" + "01" + "01");
             Until(() => client.State == MatchClientState.Idle, "대전 끝");
             CollectionAssert.AreEqual(new[] { "wave1", "confirmed", "reveal", "action0", "combat", "action1", "Win" }, events);

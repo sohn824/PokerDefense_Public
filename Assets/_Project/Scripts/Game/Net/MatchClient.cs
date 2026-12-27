@@ -73,6 +73,7 @@ namespace PokerDefense.Game
         bool handAnswered;      // HandConfirmed를 알렸는지
         bool revealed;          // HandRevealed를 알렸는지
         bool combatStarted;     // CombatStarted를 알렸는지
+        MatchOpponentState opponentAtStart;  // 이번 웨이브에 처음 받은 상대 상태 (합계가 늘었는지 비교함)
         bool combatPending;     // 재접속해 보니 전투가 시작돼 있음, 밀린 메시지를 다 받은 뒤에 알림
 
         // account - 토큰을 보관할 파일
@@ -104,6 +105,19 @@ namespace PokerDefense.Game
 
         // 이번 웨이브의 준비가 시작된 시각 (Update에 넘긴 시계 기준)
         public double WaveStartedAt { get; private set; }
+        public double PrepareEndsAt => WaveStartedAt + Wave.PrepareMs / 1000.0;
+        public double BankEndsAt => PrepareEndsAt + Wave.BankMs / 1000.0;  // 추가 시간까지 다 쓰는 시각
+
+        // 이번 웨이브에 준비 완료를 보냈는지, 서버가 전투를 시작했는지 (둘 다 다음 웨이브까지 true)
+        public bool IsReady => ready;
+        public bool IsCombatStarted => combatStarted;
+
+        // 이번 웨이브의 상대 손패 (공개되기 전이면 null)
+        public MatchHand OpponentHand { get; private set; }
+
+        // 이번 웨이브에 상대가 받은 라이프 피해 (두 사람의 전투가 모두 끝나기 전이면 null)
+        public uint? OpponentWaveDamage => opponentAtStart != null && OpponentState.TotalCombatMs > opponentAtStart.TotalCombatMs
+            ? OpponentState.TotalDamage - opponentAtStart.TotalDamage : (uint?)null;
 
         // Connect - 접속하고 로그인함 (이미 접속했으면 아무것도 안 함)
         public void Connect(double now)
@@ -345,6 +359,7 @@ namespace PokerDefense.Game
                     if (IsThisWave(opponentHand.Wave) && revealed == false)
                     {
                         revealed = true;
+                        OpponentHand = opponentHand;
                         HandRevealed?.Invoke(opponentHand);
                     }
 
@@ -527,6 +542,7 @@ namespace PokerDefense.Game
         void OnOpponentState(MatchOpponentState state)
         {
             OpponentState = state;
+            opponentAtStart ??= state;
             OpponentChanged?.Invoke();
 
             // 재접속할 때 서버가 마지막으로 보내는 메시지라, 밀린 것을 다 받았음
@@ -561,6 +577,8 @@ namespace PokerDefense.Game
             ready = false;
             handAnswered = false;
             revealed = false;
+            OpponentHand = null;
+            opponentAtStart = null;
             combatStarted = false;
             combatPending = false;
             WaveStarted?.Invoke();
@@ -644,6 +662,8 @@ namespace PokerDefense.Game
             receivedActions = 0;
             Opponent = null;
             OpponentState = null;
+            OpponentHand = null;
+            opponentAtStart = null;
             Wave = null;
         }
 

@@ -192,7 +192,8 @@ namespace PokerDefense.Game
             // 대전은 서버가 준 카드로 시작함 (씬을 여는 사이에 대전이 끝났으면 Wave가 없고, 곧 타이틀로 돌아감)
             if (GameSession.IsMatch)
             {
-                round.SetNextDeckTop(MatchSession.Client.Wave?.Deal);
+                StartMatchRound(MatchSession.Client.Wave?.Deal);
+                return;
             }
 
             // 첫 라운드도 GameFlowController가 제어함
@@ -229,6 +230,14 @@ namespace PokerDefense.Game
             RoundSummary summary = BuildSummary();
             LastRound = summary;
             combat.LatestCombatContext.RecordRunDamage(stage.Stats);
+
+            // 대전은 다음 웨이브와 끝을 서버가 정하므로, 라운드 결과 화면을 닫아도 넘어가지 않고 StartMatchRound를 기다림
+            if (GameSession.IsMatch)
+            {
+                waitingForBreak = true;
+                RoundSettled?.Invoke(summary);
+                return;
+            }
 
             // 게임이 끝났으면 라운드 결과 화면 없이 최종 결과 화면으로 바로 넘김
             if (ShouldStop())
@@ -311,6 +320,14 @@ namespace PokerDefense.Game
         {
             StageContext context = stage.Stage;
             return context.IsGameOver || context.IsAllWavesCleared;
+        }
+
+        // 대전 - 서버가 준 카드 10장으로 다음 라운드를 엶 (호출부는 MatchDirector, 첫 라운드는 Start)
+        public void StartMatchRound(IReadOnlyList<Card> deal)
+        {
+            waitingForBreak = false;
+            round.SetNextDeckTop(deal);
+            StartNextRound();
         }
 
         void StartNextRound()

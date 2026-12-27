@@ -87,8 +87,10 @@ namespace PokerDefense.Game
             return requested;
         }
 
+        // 대전은 서버와 상대가 기다려 주지 않으므로 창을 열어도 멈추지 않음
         public static void SetPaused(bool paused)
         {
+            paused = paused && IsMatch == false;
             IsPaused = paused;
             Time.timeScale = paused ? 0f : Speed;
             AudioListener.pause = paused;

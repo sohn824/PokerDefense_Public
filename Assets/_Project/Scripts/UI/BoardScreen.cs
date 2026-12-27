@@ -654,7 +654,7 @@ namespace PokerDefense.UI
                 return;
             }
 
-            pendingLabel.text = Loc.T("board.pending");
+            pendingLabel.text = Loc.T(GameSession.IsMatch ? "match.board_pending" : "board.pending");
         }
 
         // 고른 유닛이 지금 머지할 수 있는지 한 줄로 안내

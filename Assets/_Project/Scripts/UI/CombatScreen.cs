@@ -308,7 +308,7 @@ namespace PokerDefense.UI
 
         void Awake()
         {
-            startButton.onClick.AddListener(controller.StartCombat);
+            startButton.onClick.AddListener(OnStart);
             controller.CombatStarted += OnCombatStarted;
             controller.CombatFinished += OnCombatFinished;
             BuildHitPool();
@@ -319,6 +319,18 @@ namespace PokerDefense.UI
             BuildBossWarning();
             BuildLifeVignette();
             enemyBlock = new MaterialPropertyBlock();
+        }
+
+        // 대전에서는 준비 완료만 보내고, 전투는 두 사람이 모두 준비하면 서버가 시작함
+        void OnStart()
+        {
+            if (GameSession.IsMatch)
+            {
+                MatchSession.Client.SendReady();
+                return;
+            }
+
+            controller.StartCombat();
         }
 
         // 보스 등장 Warning 연출용 이미지를 만들어 둠
@@ -1379,8 +1391,11 @@ namespace PokerDefense.UI
                     : $"{wave}\n<size=65%><color={UiStyle.MutedHex}>{Loc.F("house.enemy_hp", HouseCardText.Percent(rule.EnemyHpBonus))}</color></size>";
             }
 
-            startButton.interactable = controller.CanStart;
-            startLabel.text = controller.IsFighting ? Loc.T("combat.fighting") : Loc.T("combat.start");
+            bool waiting = GameSession.IsMatch && MatchSession.Client.IsReady;
+            startButton.interactable = controller.CanStart && waiting == false;
+            startLabel.text = Loc.T(controller.IsFighting ? "combat.fighting"
+                : waiting ? "match.waiting"
+                : GameSession.IsMatch ? "match.ready" : "combat.start");
 
             if (controller.IsFighting)
             {

@@ -161,6 +161,13 @@ namespace PokerDefense.Game
             Changed?.Invoke();
         }
 
+        // 대전 - 조커와 퇴장 점수를 이번 웨이브를 시작할 때로 되돌림 (호출부는 MatchDirector)
+        public void RewindWave(int jokers, int retirePoints)
+        {
+            Stage.Restore(Stage.Life, jokers, Stage.WaveIndex, retirePoints, Stage.ClearStreak);
+            Changed?.Invoke();
+        }
+
         public void ApplyCombatResult(CombatOutcome outcome, int lifeDamage, int unresolvedBosses, int bonusJokers = 0)
         {
             Stage.ApplyResult(outcome, lifeDamage, unresolvedBosses, bonusJokers);

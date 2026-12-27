@@ -1,6 +1,9 @@
+using System;
+using PokerDefense.Game;
 using PokerDefense.UI;
 using TMPro;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -44,6 +47,75 @@ namespace PokerDefense.Editor
             Set(lobby, "closeButton", Button("Cancel", page, "돌아가기", -350f, UiStyle.ButtonSecondary));
             page.gameObject.SetActive(false);
             Set(menu, "matchLobby", lobby);
+        }
+
+        // Game 씬의 대전 진행 컴포넌트와 상대 줄, 준비 시간만 다시 설치하는 메뉴
+        [MenuItem("Tools/Poker Defense/Install Match HUD")]
+        public static void InstallMatchHudMenu()
+        {
+            if (Application.isPlaying)
+            {
+                throw new InvalidOperationException("Stop Play Mode first.");
+            }
+            EditorSceneManager.SaveOpenScenes();
+            UnityEngine.SceneManagement.Scene game = EditorSceneManager.OpenScene(Scenes + "Game.unity");
+            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BodyFontPath);
+            InstallMatchHud();
+            EditorSceneManager.SaveScene(game);
+        }
+
+        // 대전 판이 아니면 MatchDirector는 스스로 꺼지고 MatchHud는 만든 글을 숨김
+        static void InstallMatchHud()
+        {
+            GameFlowController flow = UnityEngine.Object.FindAnyObjectByType<GameFlowController>();
+            if (flow.TryGetComponent(out MatchDirector director) == false)
+            {
+                director = flow.gameObject.AddComponent<MatchDirector>();
+            }
+            Set(director, "flow", flow);
+            Set(director, "round", UnityEngine.Object.FindAnyObjectByType<RoundController>());
+            Set(director, "placement", UnityEngine.Object.FindAnyObjectByType<PlacementController>());
+            Set(director, "combat", UnityEngine.Object.FindAnyObjectByType<CombatController>());
+            Set(director, "stage", UnityEngine.Object.FindAnyObjectByType<StageController>());
+
+            Transform screen = GameObject.Find("Canvas/RoundScreen").transform;
+            Transform speed = screen.Find("HudBar/SpeedButton");
+            foreach (Transform old in new[] { screen.Find("MatchHud"), speed.parent.Find("MatchTimer") })
+            {
+                if (old != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(old.gameObject);
+                }
+            }
+
+            RectTransform root = Rect("MatchHud", screen, Vector2.zero, Vector2.zero);
+            Stretch(root);
+            root.SetSiblingIndex(screen.Find("SituationCard").GetSiblingIndex());
+
+            // 길과 상태판 사이의 난간
+            RectTransform line = Rect("OpponentLine", root, new Vector2(0f, -66f), new Vector2(760f, 50f));
+            line.gameObject.AddComponent<CanvasRenderer>();
+            ArenaPanelGraphic plate = line.gameObject.AddComponent<ArenaPanelGraphic>();
+            plate.Configure(UiStyle.Plate, UiStyle.Border, false);
+            plate.raycastTarget = false;
+            TMP_Text opponent = Label("Label", line, "", Vector2.zero, new Vector2(730f, 46f), UiStyle.CaptionSize);
+            opponent.enableAutoSizing = true;
+            opponent.fontSizeMin = 22f;
+            opponent.fontSizeMax = UiStyle.CaptionSize;
+            opponent.textWrappingMode = TextWrappingModes.NoWrap;
+
+            RectTransform slot = (RectTransform)speed;
+            TMP_Text timer = Label("MatchTimer", speed.parent, "", Vector2.zero, slot.sizeDelta, 48f);
+            timer.rectTransform.anchorMin = slot.anchorMin;
+            timer.rectTransform.anchorMax = slot.anchorMax;
+            timer.rectTransform.pivot = slot.pivot;
+            timer.rectTransform.anchoredPosition = slot.anchoredPosition;
+
+            MatchHud hud = root.gameObject.AddComponent<MatchHud>();
+            Set(hud, "opponentLine", line.gameObject);
+            Set(hud, "opponentLabel", opponent);
+            Set(hud, "timerLabel", timer);
+            Set(hud, "speedButton", speed.gameObject);
         }
     }
 }
