@@ -197,20 +197,21 @@ TEST(나눠_주는_카드는_겹치지_않고_매번_다르다)
 
 // ---------- 진행 ----------
 
-TEST(두_사람이_같은_카드로_15웨이브를_치르고_피해가_적은_쪽이_이긴다)
+TEST(두_사람이_서로_다른_카드로_15웨이브를_치르고_피해가_적은_쪽이_이긴다)
 {
     Table table;
     for (int wave = 1; wave <= WaveCount; wave++)
     {
         CHECK(table.match.IsFinished() == false);
         CHECK(table.Wave(0).wave == wave && table.Wave(1).wave == wave);
-        CHECK(table.Wave(0).deal == table.Wave(1).deal);
+        CHECK(table.Wave(0).deal != table.Wave(1).deal);
         table.PlayWave(wave == 3 ? 2 : 0, wave == 7 ? 1 : 0);
     }
 
     CHECK(table.EndedWith(Outcome::Lose, EndReason::Damage));
     const MatchRecord& record = table.match.Record();
-    CHECK(record.deals.size() == WaveCount);
+    CHECK(record.sides[0].deals.size() == WaveCount && record.sides[1].deals.size() == WaveCount);
+    CHECK(record.sides[1].deals.back() == table.Wave(1).deal);
     CHECK(record.sides[0].waves.size() == WaveCount && record.sides[0].waves.back().life == 18);
     CHECK(record.sides[1].waves.back().life == 19);
 }
@@ -246,6 +247,7 @@ TEST(둘_다_확정하기_전에는_상대의_손패와_조작을_보내지_않�
 {
     Table table;
     table.PlayWave(0, 0);
+    WaveStart start = table.Wave(1);
     table.inbox[1].clear();
     table.sequence[0] = 0;
 
@@ -262,8 +264,6 @@ TEST(둘_다_확정하기_전에는_상대의_손패와_조작을_보내지_않�
 
     // 확정하는 순간 손패와 밀린 조작을 순서대로 받고, 그 뒤의 조작은 바로 받음
     table.inbox[1].clear();
-    WaveStart start;
-    CHECK(DecodeWaveStart(table.Last(0, MessageType::WaveStart), start));
     std::array<Card, HandSize> cards;
     CHECK(ApplyPlay(start.deal, {}, cards));
     table.Send(1, EncodeHandConfirm({2, {}, CategoryOf(cards)}));

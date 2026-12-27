@@ -74,7 +74,7 @@ namespace match
                        "id INTEGER PRIMARY KEY, token_hash BLOB NOT NULL UNIQUE, name TEXT NOT NULL,"
                        "rp INTEGER NOT NULL, games INTEGER NOT NULL DEFAULT 0)")
             // winner - 이긴 계정, 무승부와 무효면 NULL (둘은 reason으로 구별함)
-            // deals - 웨이브마다 카드 10장씩 이어 붙인 것
+            // deals - account0이 받은 카드, 웨이브마다 10장씩 이어 붙인 것 (account1의 카드는 Upgrade가 더하는 deals1)
             && Execute("CREATE TABLE IF NOT EXISTS matches ("
                        "id INTEGER PRIMARY KEY, ruleset TEXT NOT NULL, account0 INTEGER NOT NULL, account1 INTEGER NOT NULL,"
                        "winner INTEGER, reason INTEGER NOT NULL, ended_at INTEGER NOT NULL, deals BLOB NOT NULL)")
@@ -93,7 +93,7 @@ namespace match
             && Prepare("SELECT id, name, rp FROM accounts WHERE token_hash = ?", selectAccount)
             && Prepare("SELECT rp, games FROM accounts WHERE id = ?", selectRating)
             && Prepare("UPDATE accounts SET rp = ?, games = games + 1 WHERE id = ?", updateRating)
-            && Prepare("INSERT INTO matches VALUES (?, ?, ?, ?, ?, ?, unixepoch(), ?, ?, ?, ?, ?)", insertMatch)
+            && Prepare("INSERT INTO matches VALUES (?, ?, ?, ?, ?, ?, unixepoch(), ?, ?, ?, ?, ?, ?)", insertMatch)
             && Prepare("INSERT INTO match_waves VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", insertWave)
             && Prepare("INSERT INTO match_actions VALUES (?, ?, ?, ?, ?, ?, ?, ?)", insertAction);
     }
@@ -107,10 +107,15 @@ namespace match
         sqlite3_finalize(statement);
 
         // 1 - 대전 전후의 RP, RP를 넣기 전의 대전은 NULL
+        // 2 - account1이 받은 카드, 두 사람이 같은 카드를 받던 때의 대전은 NULL
         return read && (version >= 1 || Execute("BEGIN;"
             "ALTER TABLE matches ADD COLUMN rp0_before INTEGER; ALTER TABLE matches ADD COLUMN rp0_after INTEGER;"
             "ALTER TABLE matches ADD COLUMN rp1_before INTEGER; ALTER TABLE matches ADD COLUMN rp1_after INTEGER;"
             "PRAGMA user_version=1;"
+            "COMMIT"))
+            && (version >= 2 || Execute("BEGIN;"
+            "ALTER TABLE matches ADD COLUMN deals1 BLOB;"
+            "PRAGMA user_version=2;"
             "COMMIT"));
     }
 
@@ -215,10 +220,13 @@ namespace match
         }
 
         const sqlite3_int64 matchId = static_cast<sqlite3_int64>(record.matchId);
-        std::vector<uint8_t> deals;
-        for (const Deal& deal : record.deals)
+        std::array<std::vector<uint8_t>, 2> deals;
+        for (int seat = 0; seat < 2; seat++)
         {
-            deals.insert(deals.end(), deal.begin(), deal.end());
+            for (const Deal& deal : record.sides[seat].deals)
+            {
+                deals[seat].insert(deals[seat].end(), deal.begin(), deal.end());
+            }
         }
 
         {
@@ -236,10 +244,10 @@ namespace match
             }
 
             sqlite3_bind_int(insertMatch, 6, static_cast<int>(record.reason));
-            sqlite3_bind_blob(insertMatch, 7, deals.empty() ? "" : reinterpret_cast<const char*>(deals.data()),
-                static_cast<int>(deals.size()), SQLITE_STATIC);
             for (int seat = 0; seat < 2; seat++)
             {
+                sqlite3_bind_blob(insertMatch, seat == 0 ? 7 : 12, deals[seat].empty() ? "" : reinterpret_cast<const char*>(deals[seat].data()),
+                    static_cast<int>(deals[seat].size()), SQLITE_STATIC);
                 sqlite3_bind_int64(insertMatch, 8 + seat * 2, changes[seat].before);
                 sqlite3_bind_int64(insertMatch, 9 + seat * 2, changes[seat].after);
             }

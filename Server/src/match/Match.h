@@ -24,13 +24,13 @@ namespace match
         {
             int64_t accountId = 0;
             Outcome outcome = Outcome::Void;
+            std::vector<Deal> deals;  // 웨이브마다 이 사람이 받은 카드
             std::vector<Wave> waves;  // 끝까지 치른 웨이브만
             std::vector<BoardAction> actions;
         };
 
         uint64_t matchId = 0;
         EndReason reason = EndReason::Life;
-        std::vector<Deal> deals;  // 웨이브마다 두 사람이 함께 쓴 카드
         std::array<Side, 2> sides;
     };
 
@@ -43,7 +43,7 @@ namespace match
      *   준비: 시간이 지나면 처음 받은 손패로 대신 확정하고 Ready로 봄 (연결이 끊긴 사람도 같음)
      *   전투: 제한 시간 뒤에도 결과가 없으면 끊긴 사람처럼 reconnect만큼 기다렸다가 짐
      * 숨기는 것 - 둘 다 손패를 확정하기 전에는 상대의 손패와 이번 웨이브의 보드 조작을 보내지 않음
-     *   같은 카드를 받으므로, 상대가 먼저 고른 결과를 보면 내가 뽑을 카드를 알게 됨
+     *   상대의 결과를 보고 내 손패를 정하면, 늦게 고르는 쪽이 유리함
      *
      * seat - 두 사람을 0과 1로 가리킴
      * 로직 스레드에서만 쓰고, 소켓과 DB를 모름

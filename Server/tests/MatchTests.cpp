@@ -651,7 +651,6 @@ TEST(대전_기록과_RP는_한_번만_함께_저장된다)
     MatchRecord record;
     record.matchId = 7;
     record.reason = EndReason::Life;
-    record.deals.resize(2);
     {
         // RP를 넣기 전 버전이 만든 파일도 열 수 있어야 함
         sqlite3* old = nullptr;
@@ -667,6 +666,8 @@ TEST(대전_기록과_RP는_한_번만_함께_저장된다)
     record.sides[0].outcome = Outcome::Win;
     record.sides[1].accountId = 2;
     record.sides[1].outcome = Outcome::Lose;
+    record.sides[1].deals.resize(2);
+    record.sides[0].deals = {Deal{51}, Deal{}};
     for (MatchRecord::Side& side : record.sides)
     {
         side.waves.push_back({{false, {1, {{3}, NoSlot}, HandCategory::OnePair}}, {1, 0, 9000}, 20});
@@ -705,7 +706,8 @@ TEST(대전_기록과_RP는_한_번만_함께_저장된다)
     CHECK(Query(file.path, "SELECT count(*) FROM matches") == 3);
 
     CHECK(Query(file.path, "SELECT winner FROM matches WHERE id = 7") == 1);
-    CHECK(Query(file.path, "SELECT length(deals) FROM matches WHERE id = 7") == 20);
+    CHECK(Query(file.path, "SELECT length(deals) + length(deals1) FROM matches WHERE id = 7") == 40);
+    CHECK(Query(file.path, "SELECT hex(deals) LIKE '33%' AND deals != deals1 FROM matches WHERE id = 7") == 1);
     CHECK(Query(file.path, "SELECT count(*) FROM match_waves WHERE match_id = 7") == 4);
     CHECK(Query(file.path, "SELECT combat_ms FROM match_waves WHERE account_id = 2 AND wave = 2") == 28000);
     CHECK(Query(file.path, "SELECT from_slot FROM match_actions WHERE account_id = 1 AND sequence = 0") == 4);

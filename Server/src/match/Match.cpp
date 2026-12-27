@@ -208,7 +208,7 @@ namespace match
                     HandMessage hand;
                     hand.wave = static_cast<uint8_t>(wave);
                     std::array<Card, HandSize> cards;
-                    ApplyPlay(record.deals.back(), hand.play, cards);
+                    ApplyPlay(record.sides[seat].deals.back(), hand.play, cards);
                     hand.category = CategoryOf(cards);
                     Confirm(seat, hand, true);
                 }
@@ -224,8 +224,9 @@ namespace match
 
     void Match::StartWave(Clock::time_point now)
     {
-        Deal deal;
-        if (DrawDeal(deal) == false)
+        // 두 사람이 서로 다른 덱에서 받음
+        std::array<Deal, 2> deals;
+        if (DrawDeal(deals[0]) == false || DrawDeal(deals[1]) == false)
         {
             FinishVoid(EndReason::ServerError);
             return;
@@ -234,10 +235,10 @@ namespace match
         wave++;
         phase = MatchPhase::Preparing;
         phaseStart = now;
-        record.deals.push_back(deal);
         for (int seat = 0; seat < 2; seat++)
         {
             Seat& self = seats[seat];
+            record.sides[seat].deals.push_back(deals[seat]);
             self.confirmed = false;
             self.ready = false;
             self.hasResult = false;
@@ -254,7 +255,7 @@ namespace match
     {
         Seat& self = seats[seat];
         std::array<Card, HandSize> cards;
-        if (ApplyPlay(record.deals.back(), hand.play, cards) == false || CategoryOf(cards) != hand.category)
+        if (ApplyPlay(record.sides[seat].deals.back(), hand.play, cards) == false || CategoryOf(cards) != hand.category)
         {
             return false;
         }
@@ -452,7 +453,7 @@ namespace match
         start.wave = static_cast<uint8_t>(wave);
         start.prepareMs = static_cast<uint32_t>(PrepareTime().count());
         start.bankMs = static_cast<uint32_t>(seats[seat].bank.count());
-        start.deal = record.deals.back();
+        start.deal = record.sides[seat].deals.back();
         return start;
     }
 
