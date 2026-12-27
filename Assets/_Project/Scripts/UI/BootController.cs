@@ -1,7 +1,7 @@
-using PokerDefense.UI;
+using PokerDefense.Game;
 using UnityEngine;
 
-namespace PokerDefense.Game
+namespace PokerDefense.UI
 {
     /**
      * BootController
