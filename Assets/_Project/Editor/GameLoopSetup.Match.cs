@@ -224,19 +224,21 @@ namespace PokerDefense.Editor
             TMP_Text title = Label("Title", page, "승리", Vector2.zero, new Vector2(800f, 130f), UiStyle.TitleSize);
             title.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TitleFontPath);
             MenuScreen.StyleWindow(page.gameObject, MatchResultScreen.Height);
-            TMP_Text reason = Label("Reason", page, "", new Vector2(0f, 460f), new Vector2(820f, 100f), UiStyle.BodySize);
+            TMP_Text reason = Label("Reason", page, "", new Vector2(0f, 468f), new Vector2(820f, 60f), UiStyle.BodySize);
             reason.color = UiStyle.TextBody;
             FitOneLine(reason);
+            TMP_Text rp = Label("Rp", page, "", new Vector2(0f, 394f), new Vector2(820f, 60f), 40f);
+            FitOneLine(rp);
 
-            TMP_Text mine = Label("Mine", page, "", new Vector2(-280f, 260f), new Vector2(290f, 290f), 38f);
-            TMP_Text rows = Label("Rows", page, "", new Vector2(0f, 260f), new Vector2(270f, 290f), 32f);
+            TMP_Text mine = Label("Mine", page, "", new Vector2(-280f, 208f), new Vector2(290f, 290f), 38f);
+            TMP_Text rows = Label("Rows", page, "", new Vector2(0f, 208f), new Vector2(270f, 290f), 32f);
             rows.color = UiStyle.TextMuted;
-            TMP_Text opponent = Label("Opponent", page, "", new Vector2(280f, 260f), new Vector2(290f, 290f), 38f);
+            TMP_Text opponent = Label("Opponent", page, "", new Vector2(280f, 208f), new Vector2(290f, 290f), 38f);
 
-            TMP_Text barsTitle = Label("BarsTitle", page, "", new Vector2(0f, 55f), new Vector2(800f, 60f), UiStyle.CaptionSize);
+            TMP_Text barsTitle = Label("BarsTitle", page, "", new Vector2(0f, 14f), new Vector2(800f, 60f), UiStyle.CaptionSize);
             barsTitle.color = UiStyle.TextMuted;
-            TMP_Text myBars = Label("MyBars", page, "", new Vector2(-365f, -40f), new Vector2(150f, 90f), UiStyle.CaptionSize);
-            TMP_Text opponentBars = Label("OpponentBars", page, "", new Vector2(-365f, -160f), new Vector2(150f, 90f), UiStyle.CaptionSize);
+            TMP_Text myBars = Label("MyBars", page, "", new Vector2(-365f, -76f), new Vector2(150f, 90f), UiStyle.CaptionSize);
+            TMP_Text opponentBars = Label("OpponentBars", page, "", new Vector2(-365f, -190f), new Vector2(150f, 90f), UiStyle.CaptionSize);
             FitOneLine(myBars);
             FitOneLine(opponentBars);
 
@@ -247,6 +249,7 @@ namespace PokerDefense.Editor
             Set(result, "overlay", overlay.gameObject);
             Set(result, "title", title);
             Set(result, "reason", reason);
+            Set(result, "rp", rp);
             Set(result, "mine", mine);
             Set(result, "rows", rows);
             Set(result, "opponent", opponent);

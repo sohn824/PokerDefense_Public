@@ -60,6 +60,10 @@ namespace match
 
         // 대전 메시지 하나를 처리함 (대전 메시지가 아니거나 규칙에 어긋나면 그 사람이 짐)
         void OnMessage(int seat, MessageType type, const std::vector<uint8_t>& payload, Clock::time_point now);
+
+        // seat의 클라이언트가 MatchFound를 받았다고 알림
+        // 매칭되는 순간 끊겨 이것이 오지 않은 채 끝난 대전은 무효 (시작한 줄도 모르는 대전으로 RP를 잃지 않게 함)
+        void OnEntered(int seat) { seats[seat].entered = true; }
         void OnDisconnected(int seat, Clock::time_point now);
         void OnResumed(int seat, uint16_t receivedActions, Clock::time_point now);
 
@@ -74,6 +78,7 @@ namespace match
         {
             bool connected = true;
             Clock::time_point disconnectedAt;
+            bool entered = false;          // 이 사람의 클라이언트가 대전이 시작된 것을 앎
             bool failed = false;           // 돌아오지 않았거나 규칙을 어겨 이길 수 없음
             EndReason failReason = EndReason::Disconnected;
 
@@ -104,7 +109,7 @@ namespace match
         bool AddResult(int seat, const WaveResult& result, Clock::time_point now);
         void Settle(Clock::time_point now);
         void Fail(int seat, EndReason reason);
-        void Finish(int winner, EndReason reason);
+        void Finish(int winner, EndReason reason);  // 대전을 받지 못한 사람이 있으면 무효로 끝냄
         void FinishVoid(EndReason reason);
 
         bool IsRevealed() const { return seats[0].confirmed && seats[1].confirmed; }

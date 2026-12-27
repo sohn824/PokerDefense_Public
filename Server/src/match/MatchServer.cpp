@@ -41,7 +41,7 @@ namespace match
         output.saveMatch = [this](const MatchRecord& record) { storageWorker->SaveMatch(record); };
 
         // 위쪽 32비트는 서버를 켠 시각(초), 아래쪽은 순서 -> 서버를 다시 켜도 대전 번호가 겹치지 않음
-        lobby = std::make_unique<Lobby>(output, static_cast<uint64_t>(std::time(nullptr)) << 32, times);
+        lobby = std::make_unique<Lobby>(output, static_cast<uint64_t>(std::time(nullptr)) << 32, times, tiers);
 
         if (network->Start(port) == false)
         {
@@ -93,7 +93,7 @@ namespace match
             else
             {
                 const auto& match = std::get<StorageWorker::MatchDone>(result);
-                lobby->OnMatchSaved(match.matchId, match.saved);
+                lobby->OnMatchSaved(match.matchId, match.saved, match.changes);
             }
         }
 

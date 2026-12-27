@@ -48,6 +48,9 @@ namespace match
             return;
         }
 
+        // 항복은 대전을 기억하지 못하는 클라이언트도 보냄
+        seats[seat].entered |= type != MessageType::Surrender;
+
         bool valid = false;
         switch (type)
         {
@@ -121,6 +124,7 @@ namespace match
         Seat& self = seats[seat];
         Seat& opponent = seats[1 - seat];
         self.connected = true;
+        self.entered = true;
 
         MatchState state;
         state.matchId = record.matchId;
@@ -426,8 +430,12 @@ namespace match
 
     void Match::Finish(int winner, EndReason reason)
     {
-        finished = true;
-        record.reason = reason;
+        FinishVoid(reason);
+        if (seats[0].entered == false || seats[1].entered == false)
+        {
+            return;
+        }
+
         record.sides[winner].outcome = Outcome::Win;
         record.sides[1 - winner].outcome = Outcome::Lose;
     }

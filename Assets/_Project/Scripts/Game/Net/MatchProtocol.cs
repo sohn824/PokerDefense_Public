@@ -125,12 +125,13 @@ namespace PokerDefense.Game
                 Status = (MatchLoginStatus)reader.ReadByte(),
                 Name = ReadString(reader),
                 Rp = reader.ReadUInt32(),
+                Tier = (MatchTier)reader.ReadByte(),
                 MatchId = reader.ReadUInt64(),
             };
 
             int tokenSize = reader.ReadByte();
             result.Token = tokenSize == 0 ? null : reader.ReadBytes(tokenSize);
-            return Complete(reader) && result.Status <= MatchLoginStatus.UnsupportedRuleset
+            return Complete(reader) && result.Status <= MatchLoginStatus.UnsupportedRuleset && result.Tier <= MatchTier.Legend
                 && (tokenSize == 0 || tokenSize == TokenSize);
         }
 
@@ -142,8 +143,9 @@ namespace PokerDefense.Game
                 MatchId = reader.ReadUInt64(),
                 OpponentName = ReadString(reader),
                 OpponentRp = reader.ReadUInt32(),
+                OpponentTier = (MatchTier)reader.ReadByte(),
             };
-            return Complete(reader);
+            return Complete(reader) && found.OpponentTier <= MatchTier.Legend;
         }
 
         public static bool TryDecodeWaveStart(byte[] payload, out MatchWaveStart start)
@@ -211,8 +213,13 @@ namespace PokerDefense.Game
                 MatchId = reader.ReadUInt64(),
                 Outcome = (MatchOutcome)reader.ReadByte(),
                 Reason = (MatchEndReason)reader.ReadByte(),
+                RpBefore = reader.ReadUInt32(),
+                RpAfter = reader.ReadUInt32(),
+                TierBefore = (MatchTier)reader.ReadByte(),
+                TierAfter = (MatchTier)reader.ReadByte(),
             };
-            return Complete(reader) && result.Outcome <= MatchOutcome.Void && result.Reason <= MatchEndReason.ServerError;
+            return Complete(reader) && result.Outcome <= MatchOutcome.Void && result.Reason <= MatchEndReason.ServerError
+                && result.TierBefore <= MatchTier.Legend && result.TierAfter <= MatchTier.Legend;
         }
 
         public static bool TryDecodeMatchState(byte[] payload, out MatchState state)

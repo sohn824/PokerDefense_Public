@@ -19,9 +19,9 @@ namespace PokerDefense.Tests
      */
     public class MatchClientTests
     {
-        const string LoginOk = "0102" + "00" + "0141" + "000003e8" + "0000000000000000" + "00";
-        const string LoginInMatch = "0102" + "00" + "0141" + "000003e8" + "0000000000000001" + "00";
-        const string Found = "0106" + "0000000000000001" + "0142" + "000003e8";
+        const string LoginOk = "0102" + "00" + "0141" + "000003e8" + "01" + "0000000000000000" + "00";
+        const string LoginInMatch = "0102" + "00" + "0141" + "000003e8" + "01" + "0000000000000001" + "00";
+        const string Found = "0106" + "0000000000000001" + "0142" + "000003e8" + "01";
         const string Deal = "00007530" + "0000ea60" + "00010203040506070809";
         const string OpponentAlive = "0114" + "14" + "00" + "00" + "01" + "0000000000000000";
 
@@ -132,6 +132,7 @@ namespace PokerDefense.Tests
             Reply(Found, "010b" + "01" + Deal, OpponentAlive);
             Until(() => client.OpponentState != null, "웨이브 시작");
             Assert.AreEqual(MatchClientState.Playing, client.State);
+            Assert.AreEqual("0115" + "0000000000000001" + "0000", Next(), "대전을 받았다고 알림");
         }
 
         void Reconnect(string matchState, params string[] rest)
@@ -160,7 +161,7 @@ namespace PokerDefense.Tests
             StringAssert.EndsWith("20" + token, Next());
 
             // 서버에 없는 계정이면 멋대로 새로 만들지 않고 알림, 새로 시작하기를 고르면 토큰 없이 접속함
-            Reply("0102" + "01" + "00" + "00000000" + "0000000000000000" + "00");
+            Reply("0102" + "01" + "00" + "00000000" + "00" + "0000000000000000" + "00");
             Until(() => client.State == MatchClientState.Offline, "거절");
             Assert.AreEqual(MatchClientError.UnknownAccount, client.Error);
             client.UseNewAccount();
@@ -187,9 +188,10 @@ namespace PokerDefense.Tests
             Until(() => server.Available > 0, "항복");
             Assert.AreEqual("0107", Next());
             Assert.AreEqual(MatchClientState.Connecting, client.State);
-            Reply("0108" + "0000000000000001" + "00" + "03");
+            Reply("0108" + "0000000000000001" + "00" + "03" + "000003e8" + "000003d0" + "01" + "01");
             Until(() => client.State == MatchClientState.Idle, "정리");
             CollectionAssert.IsEmpty(events);
+            Assert.AreEqual(976u, client.Rp);
         }
 
         [Test]
@@ -233,7 +235,7 @@ namespace PokerDefense.Tests
             Assert.IsNull(client.OpponentWaveDamage);
             Reply("0114" + "12" + "01" + "01" + "01" + "00000002" + "000061a8");
             Until(() => client.OpponentWaveDamage == 2, "상대의 피해");
-            Reply("0108" + "0000000000000001" + "01" + "01");
+            Reply("0108" + "0000000000000001" + "01" + "01" + "000003e8" + "00000400" + "01" + "01");
             Until(() => client.State == MatchClientState.Idle, "대전 끝");
             CollectionAssert.AreEqual(new[] { "wave1", "confirmed", "reveal", "action0", "combat", "action1", "Win" }, events);
         }

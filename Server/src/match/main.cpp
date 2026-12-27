@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -21,6 +22,13 @@ namespace
         return TRUE;
     }
 
+    // "900,1100,1300,1500"처럼 네 값이 오름차순으로 있어야 함
+    bool ReadTiers(const char* text, match::TierLimits& tiers)
+    {
+        return std::sscanf(text, "%u,%u,%u,%u", &tiers[0], &tiers[1], &tiers[2], &tiers[3]) == 4
+            && std::is_sorted(tiers.begin(), tiers.end());
+    }
+
     void Log(const std::string& message)
     {
         std::printf("%s\n", message.c_str());
@@ -28,13 +36,14 @@ namespace
     }
 }
 
-// 사용법: MatchServer [--port 7778] [--data match.db]
+// 사용법: MatchServer [--port 7778] [--data match.db] [--tiers 900,1100,1300,1500]
 int main(int argc, char** argv)
 {
     SetConsoleOutputCP(CP_UTF8);
 
     uint16_t port = 7778;
     std::string dataPath = "match.db";
+    match::TierLimits tiers = match::DefaultTiers;
     for (int i = 1; i + 1 < argc; i += 2)
     {
         if (std::strcmp(argv[i], "--port") == 0)
@@ -44,6 +53,11 @@ int main(int argc, char** argv)
         else if (std::strcmp(argv[i], "--data") == 0)
         {
             dataPath = argv[i + 1];
+        }
+        else if (std::strcmp(argv[i], "--tiers") == 0 && ReadTiers(argv[i + 1], tiers) == false)
+        {
+            Log("--tiers 값이 잘못됨, 레귤러부터 레전드까지 시작 RP 4개를 작은 순서로 적어야 함 (예: 900,1100,1300,1500)");
+            return 1;
         }
     }
 
@@ -57,6 +71,7 @@ int main(int argc, char** argv)
     int result = 0;
     {
         match::MatchServer server;
+        server.tiers = tiers;
         std::string error;
         if (server.Start(port, dataPath, error))
         {

@@ -128,7 +128,7 @@ namespace PokerDefense.UI
                     main = Loc.T("match.retry");
                     break;
                 case MatchClientState.Idle:
-                    headline.text = client.Name;
+                    headline.text = $"{client.Name}   <size=70%>{MatchTierNames.WithRp(client.Tier, client.Rp)}</size>";
                     body.text = Loc.T("match.rules");
                     main = Loc.T("match.find");
                     break;
@@ -140,7 +140,8 @@ namespace PokerDefense.UI
                     break;
                 case MatchClientState.Playing when MatchSession.IsLeaving == false:
                     headline.text = Loc.T("match.found");
-                    body.text = $"{client.Name}  VS  {client.Opponent.OpponentName}";
+                    body.text = $"{client.Name}   {MatchTierNames.WithRp(client.Tier, client.Rp)}\nVS\n"
+                        + $"{client.Opponent.OpponentName}   {MatchTierNames.WithRp(client.Opponent.OpponentTier, client.Opponent.OpponentRp)}";
                     break;
             }
 

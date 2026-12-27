@@ -97,6 +97,7 @@ namespace PokerDefense.Game
         public MatchClientError Error { get; private set; }
         public string Name { get; private set; }
         public uint Rp { get; private set; }
+        public MatchTier Tier { get; private set; }
 
         // 아래는 대전 중에만 의미 있음
         public MatchFound Opponent { get; private set; }
@@ -326,6 +327,9 @@ namespace PokerDefense.Game
                     ClearMatch();
                     matchId = found.MatchId;
                     Opponent = found;
+
+                    // 대전을 받았다고 알림 (알리기 전에 끊겨 끝난 대전은 서버가 무효로 처리해 RP를 잃지 않음)
+                    connection.Send(MatchProtocol.EncodeMatchResume(matchId, 0));
                     SetState(MatchClientState.Playing);
                     return true;
 
@@ -468,6 +472,7 @@ namespace PokerDefense.Game
             lastPing = clock;
             Name = login.Name;
             Rp = login.Rp;
+            Tier = login.Tier;
 
             if (State == MatchClientState.Reconnecting)
             {
@@ -558,6 +563,8 @@ namespace PokerDefense.Game
 
         void OnMatchResult(MatchResult ended)
         {
+            Rp = ended.RpAfter;
+            Tier = ended.TierAfter;
             if (abandoning)
             {
                 abandoning = false;

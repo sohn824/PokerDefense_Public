@@ -40,15 +40,15 @@ namespace match
         };
 
         // firstMatchId - 대전 번호의 시작값 (서버를 다시 켜도 겹치지 않는 값을 넘겨야 함)
-        Lobby(Output output, uint64_t firstMatchId, const MatchTimes& times);
+        Lobby(Output output, uint64_t firstMatchId, const MatchTimes& times, const TierLimits& tiers);
 
         void OnConnected(SessionId session);
         void OnMessage(SessionId session, const std::vector<uint8_t>& payload, Clock::time_point now);
         void OnClosed(SessionId session, Clock::time_point now);
         void OnLoginResult(SessionId session, LoginStatus status, const Account& account, Clock::time_point now);
 
-        // 저장이 끝난 뒤에 결과를 알리고 방을 없앰, 저장에 실패했으면 무효로 알림
-        void OnMatchSaved(uint64_t matchId, bool saved);
+        // 저장이 끝난 뒤에 결과를 알리고 방을 없앰, 저장에 실패했으면 RP가 그대로인 무효로 알림
+        void OnMatchSaved(uint64_t matchId, bool saved, const std::array<RpChange, 2>& changes);
 
         // 대기열에서 짝을 찾고, 대전마다 시간이 지나 바뀌는 일을 처리함, 로직 스레드가 계속 부름
         void Update(Clock::time_point now);
@@ -93,6 +93,7 @@ namespace match
 
         const Output output;
         const MatchTimes times;
+        const TierLimits tiers;
         uint64_t nextMatchId;
         Matchmaker matchmaker;
         std::unordered_map<SessionId, Player> players;

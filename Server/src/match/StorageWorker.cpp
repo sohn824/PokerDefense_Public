@@ -129,7 +129,9 @@ namespace match
 
     bool StorageWorker::Run(const MatchRecord& record, std::vector<Result>& finished)
     {
-        finished.push_back(MatchDone{record.matchId, true});
-        return storage.SaveMatch(record);
+        MatchDone done{record.matchId, true};
+        bool succeeded = storage.SaveMatch(record, done.changes);
+        finished.push_back(done);
+        return succeeded;
     }
 }

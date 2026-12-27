@@ -5,6 +5,7 @@
 
 #include "Match.h"
 #include "MatchProtocol.h"
+#include "Rating.h"
 
 struct sqlite3;
 struct sqlite3_stmt;
@@ -50,16 +51,21 @@ namespace match
         // 저장소 오류면 false, 없는 토큰이면 true이고 account.id가 0
         bool Find(const Token& token, Account& account);
 
-        // 대전 기록을 저장함, 같은 대전 번호가 이미 있으면 false
-        bool SaveMatch(const MatchRecord& record);
+        // 대전 기록을 저장하고 두 사람의 RP를 바꿈, 바뀐 RP를 seat 순서로 changes에 담음
+        // 같은 대전 번호가 이미 있으면 false -> 같은 결과가 두 번 와도 RP는 한 번만 바뀜
+        bool SaveMatch(const MatchRecord& record, std::array<RpChange, 2>& changes);
 
     private:
+        bool Upgrade();
+        bool UpdateRatings(const MatchRecord& record, std::array<RpChange, 2>& changes);
         bool Execute(const char* sql);
         bool Prepare(const char* sql, sqlite3_stmt*& statement);
 
         sqlite3* database = nullptr;
         sqlite3_stmt* insertAccount = nullptr;
         sqlite3_stmt* selectAccount = nullptr;
+        sqlite3_stmt* selectRating = nullptr;
+        sqlite3_stmt* updateRating = nullptr;
         sqlite3_stmt* insertMatch = nullptr;
         sqlite3_stmt* insertWave = nullptr;
         sqlite3_stmt* insertAction = nullptr;

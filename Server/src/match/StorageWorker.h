@@ -12,7 +12,7 @@
 namespace match
 {
     /**
-     * StorageWorker - 로그인과 대전 기록 저장을 저장 스레드에서 처리함
+     * StorageWorker - 로그인, 대전 기록과 RP 저장을 저장 스레드에서 처리함
      *
      * 디스크를 기다리는 동안 다른 사람의 매칭과 대전이 멈추지 않게, 로직 스레드와 나눔
      * 처리하는 동안 쌓인 요청은 다음 차례에 한 트랜잭션으로 묶어 저장함
@@ -33,6 +33,7 @@ namespace match
         {
             uint64_t matchId = 0;
             bool saved = false;
+            std::array<RpChange, 2> changes{};
         };
 
         using Result = std::variant<LoginDone, MatchDone>;

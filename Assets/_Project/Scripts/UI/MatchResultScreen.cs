@@ -8,7 +8,7 @@ namespace PokerDefense.UI
     /**
      * MatchResultScreen - 대전 판의 결과 화면과 끊김 안내 (대전 판이 아니면 꺼짐)
      *
-     * 결과 화면 - 승패와 이유, 두 사람의 기록 비교, 웨이브별 라이프를 보여 줌 (승부를 가른 줄은 금색)
+     * 결과 화면 - 승패와 이유, 바뀐 RP와 계급, 두 사람의 기록 비교, 웨이브별 라이프를 보여 줌 (승부를 가른 줄은 금색)
      * 끊김 안내 - 내 연결이 끊긴 동안 화면 위쪽에 남은 시간을 띄움, 게임은 그대로 할 수 있음
      * 열려 있던 창까지 모두 덮도록 다른 캔버스보다 위에 있음
      */
@@ -32,6 +32,7 @@ namespace PokerDefense.UI
         [SerializeField] GameObject overlay;
         [SerializeField] TMP_Text title;
         [SerializeField] TMP_Text reason;
+        [SerializeField] TMP_Text rp;
 
         [Tooltip("비교표의 세 열 - 나, 항목 이름, 상대")]
         [SerializeField] TMP_Text mine;
@@ -96,6 +97,7 @@ namespace PokerDefense.UI
             overlay.SetActive(true);
             title.text = Loc.T(TitleKey(result));
             reason.text = Loc.T(ReasonKey(result));
+            rp.text = RpText(result);
             rematchButton.gameObject.SetActive(result != null);
 
             MatchOpponentState other = director.Opponent;
@@ -112,6 +114,20 @@ namespace PokerDefense.UI
             opponentBars.text = Loc.T("match.result_opponent");
             BuildBars(myBars.rectTransform, director.LifeByWave, UiStyle.SliderFill);
             BuildBars(opponentBars.rectTransform, director.OpponentLifeByWave, UiStyle.TextMuted);
+        }
+
+        // 계급이 바뀌었으면 승급이나 강등으로 적음
+        static string RpText(MatchResult result)
+        {
+            if (result == null)
+            {
+                return string.Empty;
+            }
+
+            string tier = MatchTierNames.Of(result.TierAfter);
+            string change = result.TierAfter > result.TierBefore ? Loc.F("match.tier_up", tier)
+                : result.TierAfter < result.TierBefore ? Loc.F("match.tier_down", tier) : tier;
+            return $"<color={UiStyle.GoldHex}>{change}</color>   {result.RpAfter} RP ({(long)result.RpAfter - result.RpBefore:+0;-0;0})";
         }
 
         // 첫 줄은 이름, 그 아래 세 줄 중 승부를 가른 줄(decided)만 금색

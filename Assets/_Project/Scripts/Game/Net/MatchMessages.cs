@@ -27,7 +27,7 @@ namespace PokerDefense.Game
         CombatStart = 18,    // S→C
         WaveResult = 19,     // C→S
         OpponentState = 20,  // S→C
-        MatchResume = 21,    // C→S
+        MatchResume = 21,    // C→S MatchFound를 받자마자, 그리고 다시 접속했을 때 보냄
         MatchState = 22,     // S→C
     }
 
@@ -41,11 +41,22 @@ namespace PokerDefense.Game
         UnsupportedRuleset = 4, // 서버와 규칙 버전이 다름, 게임을 업데이트해야 함
     }
 
+    // RP로 정하는 계급, 구간은 서버가 정하므로 게임은 모름
+    public enum MatchTier : byte
+    {
+        Rookie = 0,
+        Regular = 1,
+        HighRoller = 2,
+        Shark = 3,
+        Legend = 4,
+    }
+
     public sealed class MatchLoginResult
     {
         public MatchLoginStatus Status;
         public string Name;
         public uint Rp;
+        public MatchTier Tier;
         public ulong MatchId;  // 이어서 할 대전, 없으면 0
         public byte[] Token;   // 계정을 새로 만들었을 때만 있음, 아니면 null
     }
@@ -55,6 +66,7 @@ namespace PokerDefense.Game
         public ulong MatchId;
         public string OpponentName;
         public uint OpponentRp;
+        public MatchTier OpponentTier;
     }
 
     public sealed class MatchWaveStart
@@ -146,6 +158,12 @@ namespace PokerDefense.Game
         public ulong MatchId;
         public MatchOutcome Outcome;
         public MatchEndReason Reason;
+
+        // 내 RP와 계급, 무효면 전과 후가 같음
+        public uint RpBefore;
+        public uint RpAfter;
+        public MatchTier TierBefore;
+        public MatchTier TierAfter;
     }
 
     public enum MatchPhase : byte

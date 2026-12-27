@@ -86,6 +86,7 @@ namespace
         std::vector<SessionId> closed;
         std::vector<SessionId> loginRequests;
         std::vector<uint64_t> saves;
+        std::vector<Outcome> outcomes;  // 저장한 대전에서 첫 번째 사람의 결과
         Clock::time_point now = Clock::now();
         Lobby lobby;
 
@@ -94,7 +95,11 @@ namespace
                 [this](SessionId session, const std::vector<uint8_t>& payload) { sent[session].push_back(payload); },
                 [this](SessionId session) { closed.push_back(session); },
                 [this](SessionId session, const Login&) { loginRequests.push_back(session); },
-                [this](const MatchRecord& record) { saves.push_back(record.matchId); }}, 1, MatchTimes{})
+                [this](const MatchRecord& record)
+                {
+                    saves.push_back(record.matchId);
+                    outcomes.push_back(record.sides[0].outcome);
+                }}, 1, MatchTimes{}, DefaultTiers)
         {
         }
 
@@ -143,6 +148,10 @@ namespace
         }
 
         fake.lobby.Update(fake.now);
+        for (SessionId session : {1, 2})
+        {
+            fake.lobby.OnMessage(session, EncodeMatchResume({1, 0}), fake.now);
+        }
     }
 
     // 테스트용 블로킹 클라이언트 (기다리는 메시지가 아니거나 3초 안에 안 오면 실패)
@@ -283,6 +292,7 @@ TEST(대전_메시지는_고정_바이트열과_같다)
     LoginResult result;
     result.name = "Ace1";
     result.rp = 1000;
+    result.tier = Tier::Regular;
     result.hasToken = true;
     result.token.fill(0xAB);
     std::string token;
@@ -291,9 +301,10 @@ TEST(대전_메시지는_고정_바이트열과_같다)
         token += "ab";
     }
 
-    CHECK(Hex(EncodeLoginResult(result)) == "0102" "00" "0441636531" "000003e8" "0000000000000000" "20" + token);
-    CHECK(Hex(EncodeMatchFound({0x0102030405060708, "Ace1", 1000})) == "0106" "0102030405060708" "0441636531" "000003e8");
-    CHECK(Hex(EncodeMatchResult({1, Outcome::Win, EndReason::Damage})) == "0108" "0000000000000001" "01" "01");
+    CHECK(Hex(EncodeLoginResult(result)) == "0102" "00" "0441636531" "000003e8" "01" "0000000000000000" "20" + token);
+    CHECK(Hex(EncodeMatchFound({0x0102030405060708, "Ace1", 1000, Tier::Regular})) == "0106" "0102030405060708" "0441636531" "000003e8" "01");
+    CHECK(Hex(EncodeMatchResult({1, Outcome::Win, EndReason::Damage, 1090, 1114, Tier::Regular, Tier::HighRoller}))
+        == "0108" "0000000000000001" "01" "01" "00000442" "0000045a" "01" "02");
 
     Deal deal{0, 1, 2, 3, 4, 5, 6, 7, 8, 51};
     WaveStart wave{3, 30000, 60000, deal};
@@ -402,6 +413,8 @@ TEST(대전이_끝나면_저장한_뒤에_결과를_알리고_방을_없앤다)
     CHECK(DecodeMatchFound(fake.sent[1].at(1), first));
     CHECK(DecodeMatchFound(fake.sent[2].at(1), second));
     CHECK(first.matchId == second.matchId);
+    fake.lobby.OnMessage(1, EncodeMatchResume({first.matchId, 0}), fake.now);
+    fake.lobby.OnMessage(2, EncodeMatchResume({first.matchId, 0}), fake.now);
     CHECK(first.opponentName == "Ace0002" && second.opponentName == "Ace0001");
     CHECK(fake.Count(1, MessageType::WaveStart) == 1 && fake.Count(2, MessageType::WaveStart) == 1);
 
@@ -414,10 +427,12 @@ TEST(대전이_끝나면_저장한_뒤에_결과를_알리고_방을_없앤다)
     CHECK(fake.Count(1, MessageType::MatchResult) == 0);
     CHECK(fake.lobby.RoomCount() == 1);
 
-    fake.lobby.OnMatchSaved(first.matchId, true);
+    fake.lobby.OnMatchSaved(first.matchId, true, {{{1000, 890}, {1000, 1110}}});
     MatchResult lost, won;
     CHECK(DecodeMatchResult(fake.sent[1].back(), lost) && lost.outcome == Outcome::Lose);
     CHECK(DecodeMatchResult(fake.sent[2].back(), won) && won.outcome == Outcome::Win && won.reason == EndReason::Surrender);
+    CHECK(lost.rpBefore == 1000 && lost.rpAfter == 890 && lost.tierBefore == Tier::Regular && lost.tierAfter == Tier::Rookie);
+    CHECK(won.rpAfter == 1110 && won.tierAfter == Tier::HighRoller);
     CHECK(fake.lobby.RoomCount() == 0);
 
     // 늦게 도착한 대전 메시지는 무시하고, 바로 다시 대기할 수 있음
@@ -425,6 +440,32 @@ TEST(대전이_끝나면_저장한_뒤에_결과를_알리고_방을_없앤다)
     fake.Send(1, MessageType::QueueJoin);
     CHECK(fake.closed.empty());
     CHECK(fake.lobby.QueueCount() == 1);
+
+    // 다음 상대에게는 바뀐 RP를 보여 주고, 바뀐 RP로 짝을 찾음 (차이 220은 바로 매칭되지 않음)
+    fake.Send(2, MessageType::QueueJoin);
+    fake.lobby.Update(fake.now);
+    CHECK(fake.lobby.RoomCount() == 0);
+    fake.now += seconds(10);
+    size_t before = fake.sent[1].size();
+    fake.lobby.Update(fake.now);
+    CHECK(DecodeMatchFound(fake.sent[1].at(before), first) && first.opponentRp == 1110);
+}
+
+TEST(매칭되는_순간_끊겨_대전을_받지_못했으면_무효다)
+{
+    // 1은 MatchFound를 받지 못하고 다시 접속해, 기억하지 못하는 대전을 항복함
+    FakeLobby fake;
+    fake.Enter(1, 1);
+    fake.Enter(2, 2);
+    fake.Send(1, MessageType::QueueJoin);
+    fake.Send(2, MessageType::QueueJoin);
+    fake.lobby.Update(fake.now);
+    fake.lobby.OnMessage(2, EncodeMatchResume({1, 0}), fake.now);
+    fake.lobby.OnClosed(1, fake.now);
+    fake.Enter(3, 1);
+    fake.Send(3, MessageType::Surrender);
+    fake.lobby.Update(fake.now);
+    CHECK(fake.outcomes == std::vector<Outcome>{Outcome::Void});
 }
 
 TEST(결과를_저장하지_못하면_무효로_알린다)
@@ -433,12 +474,13 @@ TEST(결과를_저장하지_못하면_무효로_알린다)
     EnterMatch(fake);
     fake.Send(1, MessageType::Surrender);
     fake.lobby.Update(fake.now);
-    fake.lobby.OnMatchSaved(fake.saves.at(0), false);
+    fake.lobby.OnMatchSaved(fake.saves.at(0), false, {{{1000, 976}, {1000, 1024}}});
     for (SessionId session : {1, 2})
     {
         MatchResult result;
         CHECK(DecodeMatchResult(fake.sent[session].back(), result));
         CHECK(result.outcome == Outcome::Void && result.reason == EndReason::ServerError);
+        CHECK(result.rpBefore == 1000 && result.rpAfter == 1000);
     }
 }
 
@@ -470,7 +512,7 @@ TEST(대전_중에_끊겨도_같은_계정으로_돌아와_이어서_한다)
     fake.Enter(4, 1);
     fake.Send(4, MessageType::Surrender);
     fake.lobby.Update(fake.now);
-    fake.lobby.OnMatchSaved(1, true);
+    fake.lobby.OnMatchSaved(1, true, {});
     MatchResult result;
     CHECK(DecodeMatchResult(fake.sent[4].back(), result) && result.outcome == Outcome::Lose);
 }
@@ -582,13 +624,36 @@ TEST(계정은_다시_열어도_토큰으로_찾고_토큰은_파일에_남지_�
     CHECK(bytes.find(std::string(created.token.begin(), created.token.end())) == std::string::npos);
 }
 
-TEST(대전_기록은_한_번만_저장된다)
+TEST(RP는_결과와_상대에_따라_바뀐다)
+{
+    CHECK(UpdateRp(1000, 10, 1000, Outcome::Win) == 1012 && UpdateRp(1000, 10, 1000, Outcome::Lose) == 988);
+    CHECK(UpdateRp(1000, 9, 1000, Outcome::Win) == 1024);
+    CHECK(UpdateRp(1000, 10, 1000, Outcome::Draw) == 1000);
+    CHECK(UpdateRp(1000, 10, 1400, Outcome::Win) == 1022 && UpdateRp(1400, 10, 1000, Outcome::Win) == 1402);
+    CHECK(UpdateRp(5, 10, 5, Outcome::Lose) == 0);
+    CHECK(UpdateRp(1000, 0, 1000, Outcome::Void) == 1000);
+    CHECK(TierOf(899, DefaultTiers) == Tier::Rookie && TierOf(900, DefaultTiers) == Tier::Regular);
+    CHECK(TierOf(1500, DefaultTiers) == Tier::Legend);
+}
+
+TEST(대전_기록과_RP는_한_번만_함께_저장된다)
 {
     TempDatabase file("match_test_record.db");
     MatchRecord record;
     record.matchId = 7;
     record.reason = EndReason::Life;
     record.deals.resize(2);
+    {
+        // RP를 넣기 전 버전이 만든 파일도 열 수 있어야 함
+        sqlite3* old = nullptr;
+        CHECK(sqlite3_open(file.path.c_str(), &old) == SQLITE_OK);
+        CHECK(sqlite3_exec(old, "CREATE TABLE matches (id INTEGER PRIMARY KEY, ruleset TEXT NOT NULL,"
+            "account0 INTEGER NOT NULL, account1 INTEGER NOT NULL, winner INTEGER, reason INTEGER NOT NULL,"
+            "ended_at INTEGER NOT NULL, deals BLOB NOT NULL); INSERT INTO matches VALUES (3, 'v7', 1, 2, 1, 0, 0, '')",
+            nullptr, nullptr, nullptr) == SQLITE_OK);
+        sqlite3_close(old);
+    }
+
     record.sides[0].accountId = 1;
     record.sides[0].outcome = Outcome::Win;
     record.sides[1].accountId = 2;
@@ -603,17 +668,36 @@ TEST(대전_기록은_한_번만_저장된다)
     {
         Storage store;
         CHECK(store.Open(file.path));
-        CHECK(store.Begin() && store.SaveMatch(record) && store.Commit());
+        Account first, second;
+        std::array<RpChange, 2> changes;
+        CHECK(store.Begin() && store.Create(first) && store.Create(second));
+        CHECK(store.SaveMatch(record, changes) && store.Commit());
+        CHECK(changes[0].after == 1024 && changes[1].after == 976);
 
-        // 같은 번호는 거절되고 처음 기록이 그대로 남음
-        record.sides[0].outcome = Outcome::Void;
-        CHECK(store.Begin() && store.SaveMatch(record) == false);
+        // 같은 번호는 거절되고 처음 기록과 RP가 그대로 남음
+        CHECK(store.Begin() && store.SaveMatch(record, changes) == false);
         store.Rollback();
+
+        // 무효는 기록만 남고 RP와 판 수는 그대로임
+        record.matchId = 8;
+        record.sides[0].outcome = record.sides[1].outcome = Outcome::Void;
+        CHECK(store.Begin() && store.SaveMatch(record, changes) && store.Commit());
+
+        // 커밋하기 전에 꺼지면 RP도 기록도 남지 않음
+        record.matchId = 9;
+        record.sides[0].outcome = Outcome::Win;
+        record.sides[1].outcome = Outcome::Lose;
+        CHECK(store.Begin() && store.SaveMatch(record, changes));
     }
+
+    // 1024와 976, 판 수는 한 번씩
+    CHECK(Query(file.path, "SELECT count(*) FROM accounts WHERE games = 1 AND rp = 1000 + (CASE id WHEN 1 THEN 24 ELSE -24 END)") == 2);
+    CHECK(Query(file.path, "SELECT count(*) FROM matches WHERE rp0_after = 1024 AND rp1_after = 976") == 2);
+    CHECK(Query(file.path, "SELECT count(*) FROM matches") == 3);
 
     CHECK(Query(file.path, "SELECT winner FROM matches WHERE id = 7") == 1);
     CHECK(Query(file.path, "SELECT length(deals) FROM matches WHERE id = 7") == 20);
-    CHECK(Query(file.path, "SELECT count(*) FROM match_waves") == 4);
+    CHECK(Query(file.path, "SELECT count(*) FROM match_waves WHERE match_id = 7") == 4);
     CHECK(Query(file.path, "SELECT combat_ms FROM match_waves WHERE account_id = 2 AND wave = 2") == 28000);
     CHECK(Query(file.path, "SELECT from_slot FROM match_actions WHERE account_id = 1 AND sequence = 0") == 4);
 }
@@ -1021,5 +1105,7 @@ TEST(끊었다_돌아오기를_반복해도_모든_대전이_끝까지_진행된
     }
 
     CHECK(Query(file.path, "SELECT count(*) FROM matches WHERE reason = 2") == Players / 2);
+    CHECK(Query(file.path, "SELECT sum(rp) FROM accounts") == Players * StartRp);
+    CHECK(Query(file.path, "SELECT count(*) FROM accounts WHERE games = 1") == Players);
     CHECK(Query(file.path, "SELECT count(*) FROM match_waves") == Players * WaveCount);
 }

@@ -47,8 +47,9 @@ namespace PokerDefense.Tests
         public void 받는_메시지는_서버가_보낸_값_그대로_읽는다()
         {
             Assert.IsTrue(MatchProtocol.TryDecodeLoginResult(
-                Bytes("0102" + "00" + "07" + "41636530303432" + "000003e8" + "0000000000000005" + "00"), out MatchLoginResult login));
+                Bytes("0102" + "00" + "07" + "41636530303432" + "000003e8" + "01" + "0000000000000005" + "00"), out MatchLoginResult login));
             Assert.AreEqual((MatchLoginStatus.Ok, "Ace0042", 1000u, 5ul), (login.Status, login.Name, login.Rp, login.MatchId));
+            Assert.AreEqual(MatchTier.Regular, login.Tier);
             Assert.IsNull(login.Token);
 
             Assert.IsTrue(MatchProtocol.TryDecodeWaveStart(Bytes("010b" + WaveHex), out MatchWaveStart wave));
@@ -70,8 +71,11 @@ namespace PokerDefense.Tests
             Assert.IsTrue(MatchProtocol.TryDecodeOpponentState(Bytes("0114" + "14" + "01" + "00" + "01" + "00000007" + "00007530"), out MatchOpponentState opponent));
             Assert.AreEqual((20, true, false, true), (opponent.Life, opponent.Confirmed, opponent.Ready, opponent.Connected));
             Assert.AreEqual((7u, 30000u), (opponent.TotalDamage, opponent.TotalCombatMs));
-            Assert.IsTrue(MatchProtocol.TryDecodeMatchResult(Bytes("0108" + "0000000000000001" + "01" + "01"), out MatchResult result));
+            Assert.IsTrue(MatchProtocol.TryDecodeMatchResult(
+                Bytes("0108" + "0000000000000001" + "01" + "01" + "00000442" + "0000045a" + "01" + "02"), out MatchResult result));
             Assert.AreEqual((1ul, MatchOutcome.Win, MatchEndReason.Damage), (result.MatchId, result.Outcome, result.Reason));
+            Assert.AreEqual((1090u, 1114u, MatchTier.Regular, MatchTier.HighRoller),
+                (result.RpBefore, result.RpAfter, result.TierBefore, result.TierAfter));
 
             Assert.IsTrue(MatchProtocol.TryDecodeMatchState(
                 Bytes("0116" + "0000000000000001" + "01" + "000003e8" + "14" + "0009" + "01" + "01" + "00" + WaveHex), out MatchState state));

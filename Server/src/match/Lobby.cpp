@@ -2,8 +2,8 @@
 
 namespace match
 {
-    Lobby::Lobby(Output output, uint64_t firstMatchId, const MatchTimes& times)
-        : output(std::move(output)), times(times), nextMatchId(firstMatchId)
+    Lobby::Lobby(Output output, uint64_t firstMatchId, const MatchTimes& times, const TierLimits& tiers)
+        : output(std::move(output)), times(times), tiers(tiers), nextMatchId(firstMatchId)
     {
     }
 
@@ -109,13 +109,21 @@ namespace match
         if (type == MessageType::MatchResume)
         {
             MatchResume resume;
-            if (DecodeMatchResume(payload, resume) && resume.matchId == player.matchId && attached != session)
+            if (DecodeMatchResume(payload, resume) == false || resume.matchId != player.matchId)
             {
-                attached = session;
-                if (room.match->IsFinished() == false)
-                {
-                    room.match->OnResumed(player.seat, resume.receivedActions, now);
-                }
+                return;
+            }
+
+            if (attached == session)
+            {
+                room.match->OnEntered(player.seat);
+                return;
+            }
+
+            attached = session;
+            if (room.match->IsFinished() == false)
+            {
+                room.match->OnResumed(player.seat, resume.receivedActions, now);
             }
         }
         else if (attached == session || type == MessageType::Surrender)
@@ -179,13 +187,14 @@ namespace match
 
         result.name = account.name;
         result.rp = account.rp;
+        result.tier = TierOf(account.rp, tiers);
         result.matchId = player.matchId;
         result.hasToken = account.created;
         result.token = account.token;
         output.send(session, EncodeLoginResult(result));
     }
 
-    void Lobby::OnMatchSaved(uint64_t matchId, bool saved)
+    void Lobby::OnMatchSaved(uint64_t matchId, bool saved, const std::array<RpChange, 2>& changes)
     {
         const Room& room = rooms.at(matchId);
         const MatchRecord& record = room.match->Record();
@@ -203,11 +212,17 @@ namespace match
             Player& player = players.at(session->second);
             player.state = State::Idle;
             player.matchId = 0;
+            RpChange change = saved ? changes[seat] : RpChange{player.rp, player.rp};
+            player.rp = change.after;
 
             MatchResult result;
             result.matchId = matchId;
             result.outcome = saved ? record.sides[seat].outcome : Outcome::Void;
             result.reason = saved ? record.reason : EndReason::ServerError;
+            result.rpBefore = change.before;
+            result.rpAfter = change.after;
+            result.tierBefore = TierOf(change.before, tiers);
+            result.tierAfter = TierOf(change.after, tiers);
             output.send(session->second, EncodeMatchResult(result));
         }
 
@@ -255,7 +270,7 @@ namespace match
             player.seat = seat;
             playing[player.accountId] = matchId;
             room.accounts[seat] = player.accountId;
-            output.send(sessions[seat], EncodeMatchFound({matchId, opponent.name, opponent.rp}));
+            output.send(sessions[seat], EncodeMatchFound({matchId, opponent.name, opponent.rp, TierOf(opponent.rp, tiers)}));
         }
 
         // unordered_map은 다른 방을 넣고 빼도 원소의 위치가 바뀌지 않으므로 room을 참조로 잡아도 됨

@@ -31,6 +31,7 @@ namespace match
         const Lobby& State() const { return *lobby; }
 
         MatchTimes times;  // 바꾸려면 Start 전에 (테스트용)
+        TierLimits tiers = DefaultTiers;  // 바꾸려면 Start 전에
 
     private:
         Storage storage;

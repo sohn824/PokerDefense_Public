@@ -12,8 +12,6 @@ namespace match
 {
     namespace
     {
-        constexpr uint32_t StartRp = 1000;
-
         using Hash = std::array<uint8_t, 32>;
 
         // 추측할 수 없는 무작위 값 (OS의 암호용 난수)
@@ -56,7 +54,8 @@ namespace match
 
     Storage::~Storage()
     {
-        for (sqlite3_stmt* statement : {insertAccount, selectAccount, insertMatch, insertWave, insertAction})
+        for (sqlite3_stmt* statement : {insertAccount, selectAccount, selectRating, updateRating,
+            insertMatch, insertWave, insertAction})
         {
             sqlite3_finalize(statement);
         }
@@ -89,11 +88,30 @@ namespace match
                        "wave INTEGER NOT NULL, tick INTEGER NOT NULL, type INTEGER NOT NULL,"
                        "from_slot INTEGER NOT NULL, to_slot INTEGER NOT NULL,"
                        "PRIMARY KEY (match_id, account_id, sequence)) WITHOUT ROWID")
+            && Upgrade()
             && Prepare("INSERT INTO accounts (token_hash, name, rp) VALUES (?, ?, ?)", insertAccount)
             && Prepare("SELECT id, name, rp FROM accounts WHERE token_hash = ?", selectAccount)
-            && Prepare("INSERT INTO matches VALUES (?, ?, ?, ?, ?, ?, unixepoch(), ?)", insertMatch)
+            && Prepare("SELECT rp, games FROM accounts WHERE id = ?", selectRating)
+            && Prepare("UPDATE accounts SET rp = ?, games = games + 1 WHERE id = ?", updateRating)
+            && Prepare("INSERT INTO matches VALUES (?, ?, ?, ?, ?, ?, unixepoch(), ?, ?, ?, ?, ?)", insertMatch)
             && Prepare("INSERT INTO match_waves VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", insertWave)
             && Prepare("INSERT INTO match_actions VALUES (?, ?, ?, ?, ?, ?, ?, ?)", insertAction);
+    }
+
+    // Upgrade - 예전 버전이 만든 파일에 없는 열을 더함 (user_version은 SQLite가 파일에 남겨 주는 번호)
+    bool Storage::Upgrade()
+    {
+        sqlite3_stmt* statement = nullptr;
+        bool read = Prepare("PRAGMA user_version", statement) && sqlite3_step(statement) == SQLITE_ROW;
+        int version = read ? sqlite3_column_int(statement, 0) : 0;
+        sqlite3_finalize(statement);
+
+        // 1 - 대전 전후의 RP, RP를 넣기 전의 대전은 NULL
+        return read && (version >= 1 || Execute("BEGIN;"
+            "ALTER TABLE matches ADD COLUMN rp0_before INTEGER; ALTER TABLE matches ADD COLUMN rp0_after INTEGER;"
+            "ALTER TABLE matches ADD COLUMN rp1_before INTEGER; ALTER TABLE matches ADD COLUMN rp1_after INTEGER;"
+            "PRAGMA user_version=1;"
+            "COMMIT"));
     }
 
     bool Storage::Begin() { return Execute("BEGIN"); }
@@ -149,8 +167,53 @@ namespace match
         return result == SQLITE_ROW || result == SQLITE_DONE;
     }
 
-    bool Storage::SaveMatch(const MatchRecord& record)
+    // UpdateRatings - 두 사람의 RP와 판 수를 바꿈, 무효인 대전은 판 수도 세지 않음
+    // 대기열에 들어갈 때의 값이 아니라 DB의 지금 값으로 계산함
+    bool Storage::UpdateRatings(const MatchRecord& record, std::array<RpChange, 2>& changes)
     {
+        std::array<int64_t, 2> games{};
+        for (int seat = 0; seat < 2; seat++)
+        {
+            ResetOnExit reset{selectRating};
+            sqlite3_bind_int64(selectRating, 1, record.sides[seat].accountId);
+            if (sqlite3_step(selectRating) != SQLITE_ROW)
+            {
+                return false;
+            }
+
+            changes[seat].before = static_cast<uint32_t>(sqlite3_column_int64(selectRating, 0));
+            games[seat] = sqlite3_column_int64(selectRating, 1);
+        }
+
+        for (int seat = 0; seat < 2; seat++)
+        {
+            const MatchRecord::Side& side = record.sides[seat];
+            changes[seat].after = UpdateRp(changes[seat].before, games[seat], changes[1 - seat].before, side.outcome);
+            if (side.outcome == Outcome::Void)
+            {
+                continue;
+            }
+
+            ResetOnExit reset{updateRating};
+            sqlite3_bind_int64(updateRating, 1, changes[seat].after);
+            sqlite3_bind_int64(updateRating, 2, side.accountId);
+            if (sqlite3_step(updateRating) != SQLITE_DONE)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // SaveMatch - Begin과 Commit 사이에서 부르므로, 도중에 실패하거나 서버가 꺼지면 RP와 기록이 함께 취소됨
+    bool Storage::SaveMatch(const MatchRecord& record, std::array<RpChange, 2>& changes)
+    {
+        if (UpdateRatings(record, changes) == false)
+        {
+            return false;
+        }
+
         const sqlite3_int64 matchId = static_cast<sqlite3_int64>(record.matchId);
         std::vector<uint8_t> deals;
         for (const Deal& deal : record.deals)
@@ -175,6 +238,12 @@ namespace match
             sqlite3_bind_int(insertMatch, 6, static_cast<int>(record.reason));
             sqlite3_bind_blob(insertMatch, 7, deals.empty() ? "" : reinterpret_cast<const char*>(deals.data()),
                 static_cast<int>(deals.size()), SQLITE_STATIC);
+            for (int seat = 0; seat < 2; seat++)
+            {
+                sqlite3_bind_int64(insertMatch, 8 + seat * 2, changes[seat].before);
+                sqlite3_bind_int64(insertMatch, 9 + seat * 2, changes[seat].after);
+            }
+
             if (sqlite3_step(insertMatch) != SQLITE_DONE)
             {
                 return false;

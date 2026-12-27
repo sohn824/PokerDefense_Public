@@ -46,7 +46,12 @@ namespace
         Match match{1, {101, 102}, MatchTimes{},
             [this](int seat, const std::vector<uint8_t>& payload) { inbox[seat].push_back(payload); }};
 
-        Table() { match.Start(now); }
+        Table()
+        {
+            match.Start(now);
+            match.OnEntered(0);
+            match.OnEntered(1);
+        }
 
         void Advance(Milliseconds time)
         {

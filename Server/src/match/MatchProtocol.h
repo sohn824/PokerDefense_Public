@@ -71,6 +71,16 @@ namespace match
         UnsupportedRuleset = 4 // 서버와 규칙 버전이 다름, 게임을 업데이트해야 함
     };
 
+    // RP로 정하는 계급, 구간은 서버만 앎 (Rating.h)
+    enum class Tier : uint8_t
+    {
+        Rookie = 0,
+        Regular = 1,
+        HighRoller = 2,
+        Shark = 3,
+        Legend = 4,
+    };
+
     // 계정의 주인임을 증명하는 무작위 값, 서버가 만들어 기기에 한 번만 줌
     using Token = std::array<uint8_t, TokenSize>;
 
@@ -86,6 +96,7 @@ namespace match
         LoginStatus status = LoginStatus::Ok;
         std::string name;
         uint32_t rp = 0;
+        Tier tier = Tier::Rookie;
         uint64_t matchId = 0;   // 이어서 할 대전이 있으면 그 번호, 없으면 0
         bool hasToken = false;  // 계정을 새로 만들었을 때만 true
         Token token{};
@@ -96,6 +107,7 @@ namespace match
         uint64_t matchId = 0;
         std::string opponentName;
         uint32_t opponentRp = 0;
+        Tier opponentTier = Tier::Rookie;
     };
 
     struct WaveStart
@@ -184,8 +196,15 @@ namespace match
         uint64_t matchId = 0;
         Outcome outcome = Outcome::Void;
         EndReason reason = EndReason::Life;
+
+        // 내 RP와 계급, 무효면 전과 후가 같음
+        uint32_t rpBefore = 0;
+        uint32_t rpAfter = 0;
+        Tier tierBefore = Tier::Rookie;
+        Tier tierAfter = Tier::Rookie;
     };
 
+    // MatchFound를 받자마자 보내고(대전을 받았다는 뜻), 다시 접속했을 때도 보냄
     struct MatchResume
     {
         uint64_t matchId = 0;

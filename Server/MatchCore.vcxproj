@@ -48,6 +48,7 @@
     <ClCompile Include="src\match\MatchProtocol.cpp" />
     <ClCompile Include="src\match\MatchServer.cpp" />
     <ClCompile Include="src\match\Matchmaker.cpp" />
+    <ClCompile Include="src\match\Rating.cpp" />
     <ClCompile Include="third_party\sqlite\sqlite3.c">
       <!-- 내려받은 소스라 경고를 끔, DB 연결 하나를 한 번에 한 스레드에서만 써서 연결별 락은 뺌(THREADSAFE=2) -->
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
@@ -65,6 +66,7 @@
     <ClInclude Include="src\match\MatchProtocol.h" />
     <ClInclude Include="src\match\MatchServer.h" />
     <ClInclude Include="src\match\Matchmaker.h" />
+    <ClInclude Include="src\match\Rating.h" />
     <ClInclude Include="third_party\sqlite\sqlite3.h" />
   </ItemGroup>
   <ItemGroup>

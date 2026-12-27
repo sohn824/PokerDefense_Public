@@ -165,6 +165,7 @@ namespace match
         rank::WriteByte(out, static_cast<uint8_t>(result.status));
         WriteString(out, result.name);
         rank::WriteUInt32(out, result.rp);
+        rank::WriteByte(out, static_cast<uint8_t>(result.tier));
         WriteUInt64(out, result.matchId);
         WriteToken(out, result.hasToken, result.token);
         return out;
@@ -176,6 +177,7 @@ namespace match
         result.status = static_cast<LoginStatus>(reader.ReadByte());
         result.name = ReadString(reader);
         result.rp = reader.ReadUInt32();
+        result.tier = static_cast<Tier>(reader.ReadByte());
         result.matchId = ReadUInt64(reader);
         return ReadToken(reader, result.hasToken, result.token) && Complete(reader);
     }
@@ -186,6 +188,7 @@ namespace match
         WriteUInt64(out, found.matchId);
         WriteString(out, found.opponentName);
         rank::WriteUInt32(out, found.opponentRp);
+        rank::WriteByte(out, static_cast<uint8_t>(found.opponentTier));
         return out;
     }
 
@@ -195,6 +198,7 @@ namespace match
         found.matchId = ReadUInt64(reader);
         found.opponentName = ReadString(reader);
         found.opponentRp = reader.ReadUInt32();
+        found.opponentTier = static_cast<Tier>(reader.ReadByte());
         return Complete(reader);
     }
 
@@ -350,6 +354,10 @@ namespace match
         WriteUInt64(out, result.matchId);
         rank::WriteByte(out, static_cast<uint8_t>(result.outcome));
         rank::WriteByte(out, static_cast<uint8_t>(result.reason));
+        rank::WriteUInt32(out, result.rpBefore);
+        rank::WriteUInt32(out, result.rpAfter);
+        rank::WriteByte(out, static_cast<uint8_t>(result.tierBefore));
+        rank::WriteByte(out, static_cast<uint8_t>(result.tierAfter));
         return out;
     }
 
@@ -359,6 +367,10 @@ namespace match
         result.matchId = ReadUInt64(reader);
         result.outcome = static_cast<Outcome>(reader.ReadByte());
         result.reason = static_cast<EndReason>(reader.ReadByte());
+        result.rpBefore = reader.ReadUInt32();
+        result.rpAfter = reader.ReadUInt32();
+        result.tierBefore = static_cast<Tier>(reader.ReadByte());
+        result.tierAfter = static_cast<Tier>(reader.ReadByte());
         return Complete(reader);
     }
 
