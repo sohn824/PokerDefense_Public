@@ -770,7 +770,7 @@ TEST(하우스_룰은_남은_라이프부터_비교하고_클래식에서는_고
     table.PlayWave(0, 0);
     CHECK(table.EndedWith(Outcome::Win, EndReason::LifeLeft));
     const MatchRecord& record = table.match.Record();
-    CHECK(record.ranked == HouseRulesRanked && record.offers.size() == WaveCount - 1);
+    CHECK(record.ranked && record.offers.size() == WaveCount - 1);
     CHECK(record.sides[0].waves[0].card == NoCard && record.sides[0].waves[1].card == CardOf("rebuy"));
     CHECK(record.sides[1].cards.size() == WaveCount - 1);
 

@@ -1210,9 +1210,13 @@ TEST(끊었다_돌아오기를_반복해도_모든_대전이_끝까지_진행된
     }
 
     CHECK(Query(file.path, "SELECT count(*) FROM matches WHERE reason = 2 OR (reason = 7 AND mode = 1)") == Players / 2);
+
+    // 절반은 클래식 RP만, 절반은 하우스 룰 RP만 바뀜
     CHECK(Query(file.path, "SELECT sum(rp) FROM accounts") == Players * StartRp);
-    CHECK(Query(file.path, "SELECT count(*) FROM accounts WHERE games = 1") == Players / 2);
-    CHECK(Query(file.path, "SELECT count(*) FROM accounts WHERE house_games = 0 AND house_rp = 1000") == Players);
+    CHECK(Query(file.path, "SELECT sum(house_rp) FROM accounts") == Players * StartRp);
+    CHECK(Query(file.path, "SELECT count(*) FROM accounts WHERE games = 1 AND house_games = 0 AND house_rp = 1000") == Players / 2);
+    CHECK(Query(file.path, "SELECT count(*) FROM accounts WHERE games = 0 AND house_games = 1 AND rp = 1000") == Players / 2);
+    CHECK(Query(file.path, "SELECT count(*) FROM accounts WHERE house_rp <> 1000") > 0);
     CHECK(Query(file.path, "SELECT count(*) FROM matches WHERE mode = 1 AND length(offers) = 14 * 7") == Players / 4);
     CHECK(Query(file.path, "SELECT count(*) FROM match_waves") == Players * WaveCount);
 }

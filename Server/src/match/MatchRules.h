@@ -31,8 +31,8 @@ namespace match
         return category >= HandCategory::FullHouse ? 4 : 1;
     }
 
-    // 하우스 룰 대전의 RP를 바꿀지 (적 체력 배율을 하우스 룰에 맞추기 전까지는 연습 대전)
-    constexpr bool HouseRulesRanked = false;
+    // 하우스 룰 대전의 RP를 바꿀지 (false면 기록만 남기는 연습 대전)
+    constexpr bool HouseRulesRanked = true;
 
     // 대전에서 쓰는 시간, 테스트가 짧게 바꿀 수 있게 구조체로 둠
     struct MatchTimes
