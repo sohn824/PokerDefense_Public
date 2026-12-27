@@ -29,6 +29,9 @@ namespace PokerDefense.Game
         OpponentState = 20,  // S→C
         MatchResume = 21,    // C→S MatchFound를 받자마자, 그리고 다시 접속했을 때 보냄
         MatchState = 22,     // S→C
+        HouseOffer = 23,     // S→C 다음 웨이브 앞에 고를 하우스 룰 후보, 두 사람이 같음
+        HousePick = 24,      // C→S
+        HouseReveal = 25,    // S→C 두 사람이 고른 카드, 둘 다 고른 뒤에만 옴
     }
 
     // 대전 규칙, 규칙이 다르면 만나지 않고 RP도 따로 셈
@@ -195,6 +198,22 @@ namespace PokerDefense.Game
         Fighting = 1,
         Settling = 2,
         Picking = 3,    // 다음 웨이브의 하우스 룰 카드를 고르는 중
+    }
+
+    public sealed class MatchHouseOffer
+    {
+        public int Wave;      // 이 웨이브의 손패를 받기 전에 고름
+        public uint PickMs;   // 고를 수 있는 남은 시간
+        public int[] Cards;   // 후보 3장, HouseCard.All에서의 순서
+        public uint Random;   // 카드 효과가 쓰는 무작위 값
+    }
+
+    // 두 사람이 고른 자리(후보 중 몇 번째), 받지 않았으면 MatchHouseTurn.NoCard
+    public sealed class MatchHouseReveal
+    {
+        public int Wave;
+        public int Slot;
+        public int OpponentSlot;
     }
 
     // 한 웨이브에 두 사람이 고른 하우스 룰 카드

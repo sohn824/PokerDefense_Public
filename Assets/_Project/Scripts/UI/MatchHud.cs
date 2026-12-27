@@ -93,6 +93,19 @@ namespace PokerDefense.UI
                 return Loc.F("match.state_lost", Mathf.CeilToInt((float)left));
             }
 
+            if (client.HouseOffer != null)
+            {
+                return Loc.T(state.Picked ? "match.state_card_picked" : "match.state_card_picking");
+            }
+
+            // 상대가 손패를 확정하기 전까지는 이번에 고른 하우스 룰 카드를 보여 줌
+            if (client.LastHouseTurn != null && state.Confirmed == false && client.OpponentWaveDamage.HasValue == false)
+            {
+                int card = client.LastHouseTurn.OpponentCard;
+                return card == MatchHouseTurn.NoCard ? Loc.T("match.state_no_card")
+                    : Loc.F("match.state_card", HouseCardText.Name(HouseCard.All[card].Id));
+            }
+
             string status = Loc.T(client.OpponentWaveDamage.HasValue ? "match.state_settled"
                 : client.IsCombatStarted ? "match.state_fighting"
                 : state.Ready ? "match.state_ready"

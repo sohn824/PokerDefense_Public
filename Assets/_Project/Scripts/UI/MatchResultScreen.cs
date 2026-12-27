@@ -102,7 +102,7 @@ namespace PokerDefense.UI
 
             MatchOpponentState other = director.Opponent;
             int decided = result == null ? -1
-                : result.Reason == MatchEndReason.Life ? 0
+                : result.Reason == MatchEndReason.Life || result.Reason == MatchEndReason.LifeLeft ? 0
                 : result.Reason == MatchEndReason.Damage ? 1
                 : result.Reason == MatchEndReason.CombatTime ? 2 : -1;
             rows.text = Column("", decided, Loc.T("match.result_life"), Loc.T("match.result_damage_row"), Loc.T("match.result_time_row"));
@@ -208,6 +208,7 @@ namespace PokerDefense.UI
             switch (result.Reason)
             {
                 case MatchEndReason.Life: return won ? "match.reason_life_win" : "match.reason_life_lose";
+                case MatchEndReason.LifeLeft: return "match.reason_life_left";
                 case MatchEndReason.Damage: return "match.reason_damage";
                 case MatchEndReason.CombatTime: return "match.reason_time";
                 case MatchEndReason.Surrender: return won ? "match.reason_surrender_win" : "match.reason_surrender_lose";

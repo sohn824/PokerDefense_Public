@@ -89,6 +89,16 @@ namespace PokerDefense.Tests
         [Test]
         public void 로열까지_상대_계급을_읽는다()
         {
+            Assert.AreEqual("0318" + "02" + "01", Hex(MatchProtocol.EncodeHousePick(2, 1)));
+            string offered = "0317" + "02" + "00002710" + "056000" + "01020304";
+            Assert.IsTrue(MatchProtocol.TryDecodeHouseOffer(Bytes(offered), out MatchHouseOffer offer));
+            Assert.AreEqual((2, 10000u, 0x01020304u), (offer.Wave, offer.PickMs, offer.Random));
+            CollectionAssert.AreEqual(new[] { 5, 96, 0 }, offer.Cards);
+            Assert.IsFalse(MatchProtocol.TryDecodeHouseOffer(Bytes(offered.Replace("056000", "056100")), out _), "없는 카드");
+            Assert.IsTrue(MatchProtocol.TryDecodeHouseReveal(Bytes("0319" + "02" + "01" + "ff"), out MatchHouseReveal reveal));
+            Assert.AreEqual((2, 1, MatchHouseTurn.NoCard), (reveal.Wave, reveal.Slot, reveal.OpponentSlot));
+            Assert.IsFalse(MatchProtocol.TryDecodeHouseReveal(Bytes("0319" + "02" + "03" + "ff"), out _), "없는 자리");
+
             const string found = "0306" + "0000000000000001" + "01" + "0142" + "000006a4";
             Assert.IsTrue(MatchProtocol.TryDecodeMatchFound(Bytes(found + "0f"), out MatchFound opponent));
             Assert.AreEqual((MatchMode.HouseRules, MatchTier.Royal), (opponent.Mode, opponent.OpponentTier));

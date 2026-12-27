@@ -10,6 +10,7 @@ namespace PokerDefense.UI
      *
      * 창을 열면 서버에 접속하고, 닫으면 끊음 (상대를 찾은 뒤에는 닫을 수 없음)
      * 접속, 상대 찾기, 오류를 창 하나에서 글과 버튼만 바꿔 보여 줌
+     * 클래식과 하우스 룰 중 고른 규칙으로 상대를 찾고, 다음에 열 때도 그 규칙으로 시작함
      * 다시 대전하기로 왔으면 창이 열리자마자 상대를 찾음
      * 상대를 찾은 뒤 게임을 여는 일은 MatchSession이 함
      */
@@ -18,9 +19,15 @@ namespace PokerDefense.UI
         // 창 높이 (에디터 배치 도구도 이 값을 씀)
         public const float Height = 900f;
 
+        const string ModeKey = "PokerDefense.MatchMode";
+
         [SerializeField] TMP_Text title;
         [SerializeField] TMP_Text headline;
         [SerializeField] TMP_Text body;
+
+        [Tooltip("상대를 찾기 전에만 보임")]
+        [SerializeField] Button classicButton;
+        [SerializeField] Button houseButton;
 
         [Tooltip("상대 찾기, 취소, 다시 시도로 바뀌는 버튼")]
         [SerializeField] Button mainButton;
@@ -30,6 +37,7 @@ namespace PokerDefense.UI
         [SerializeField] Button closeButton;
 
         MatchClient client;
+        MatchMode mode;
         double queuedAt;
         bool findNow;  // 로그인되는 대로 상대를 찾을지
 
@@ -41,7 +49,12 @@ namespace PokerDefense.UI
 
         void Awake()
         {
+            mode = PlayerPrefs.GetInt(ModeKey, 0) == (int)MatchMode.HouseRules ? MatchMode.HouseRules : MatchMode.Classic;
             title.text = Loc.T("match.title");
+            classicButton.GetComponentInChildren<TMP_Text>().text = ModeName(MatchMode.Classic);
+            houseButton.GetComponentInChildren<TMP_Text>().text = ModeName(MatchMode.HouseRules);
+            classicButton.onClick.AddListener(() => SelectMode(MatchMode.Classic));
+            houseButton.onClick.AddListener(() => SelectMode(MatchMode.HouseRules));
             newAccountButton.GetComponentInChildren<TMP_Text>().text = Loc.T("match.new_account");
             closeButton.GetComponentInChildren<TMP_Text>().text = Loc.T("scene.back");
             mainButton.GetComponent<ButtonSkin>().StyleAction(true);
@@ -82,6 +95,15 @@ namespace PokerDefense.UI
             }
         }
 
+        static string ModeName(MatchMode mode) => Loc.T(mode == MatchMode.HouseRules ? "menu.house_rules" : "menu.mode_classic");
+
+        void SelectMode(MatchMode selected)
+        {
+            mode = selected;
+            PlayerPrefs.SetInt(ModeKey, (int)mode);
+            Refresh();
+        }
+
         void OnMain()
         {
             switch (client.State)
@@ -90,7 +112,7 @@ namespace PokerDefense.UI
                     client.Connect(MatchSession.Now);
                     break;
                 case MatchClientState.Idle:
-                    client.JoinQueue();
+                    client.JoinQueue(mode);
                     break;
                 case MatchClientState.Queued:
                     client.LeaveQueue();
@@ -103,7 +125,7 @@ namespace PokerDefense.UI
             if (findNow && client.State == MatchClientState.Idle)
             {
                 findNow = false;
-                client.JoinQueue();
+                client.JoinQueue(mode);
                 return;
             }
 
@@ -128,19 +150,21 @@ namespace PokerDefense.UI
                     main = Loc.T("match.retry");
                     break;
                 case MatchClientState.Idle:
-                    headline.text = $"{MatchTierNames.Badge(headline, client.Tier)}{client.Name}   <size=70%>{MatchTierNames.WithRp(client.Tier, client.Rp)}</size>";
-                    body.text = Loc.T("match.rules");
+                    MatchTier tier = client.TierOf(mode);
+                    headline.text = $"{MatchTierNames.Badge(headline, tier)}{client.Name}   <size=70%>{MatchTierNames.WithRp(tier, client.RpOf(mode))}</size>";
+                    body.text = Loc.T(mode == MatchMode.HouseRules ? "match.rules_house" : "match.rules");
                     main = Loc.T("match.find");
                     break;
                 case MatchClientState.Queued:
                     int waited = (int)(MatchSession.Now - queuedAt);
                     headline.text = Loc.T("match.finding");
-                    body.text = $"{waited / 60}:{waited % 60:00}";
+                    body.text = $"{ModeName(mode)}\n{waited / 60}:{waited % 60:00}";
                     main = Loc.T("match.cancel");
                     break;
                 case MatchClientState.Playing when MatchSession.IsLeaving == false:
+                    MatchMode played = client.Opponent.Mode;
                     headline.text = Loc.T("match.found");
-                    body.text = $"{MatchTierNames.Badge(body, client.Tier)}{client.Name}   {MatchTierNames.WithRp(client.Tier, client.Rp)}\nVS\n"
+                    body.text = $"{MatchTierNames.Badge(body, client.TierOf(played))}{client.Name}   {MatchTierNames.WithRp(client.TierOf(played), client.RpOf(played))}\nVS\n"
                         + $"{MatchTierNames.Badge(body, client.Opponent.OpponentTier)}{client.Opponent.OpponentName}   {MatchTierNames.WithRp(client.Opponent.OpponentTier, client.Opponent.OpponentRp)}";
                     break;
             }
@@ -151,6 +175,11 @@ namespace PokerDefense.UI
                 mainButton.GetComponentInChildren<TMP_Text>().text = main;
             }
 
+            bool idle = client.State == MatchClientState.Idle;
+            classicButton.gameObject.SetActive(idle);
+            houseButton.gameObject.SetActive(idle);
+            classicButton.GetComponent<ButtonSkin>().StyleTab(mode == MatchMode.Classic);
+            houseButton.GetComponent<ButtonSkin>().StyleTab(mode == MatchMode.HouseRules);
             newAccountButton.gameObject.SetActive(client.State == MatchClientState.Offline && client.Error == MatchClientError.UnknownAccount);
             closeButton.gameObject.SetActive(CanClose);
         }

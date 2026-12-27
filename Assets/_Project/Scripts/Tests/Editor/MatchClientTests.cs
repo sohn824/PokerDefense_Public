@@ -49,6 +49,8 @@ namespace PokerDefense.Tests
             client.HandRevealed += _ => events.Add("reveal");
             client.OpponentActed += action => events.Add("action" + action.Sequence);
             client.CombatStarted += () => events.Add("combat");
+            client.HouseOffered += () => events.Add("offer" + client.HouseOffer.Wave);
+            client.HouseRevealed += turn => events.Add($"card{turn.Card},{turn.OpponentCard}");
             client.MatchEnded += result => events.Add(result == null ? "lost" : result.Outcome.ToString());
         }
 
@@ -129,7 +131,7 @@ namespace PokerDefense.Tests
         {
             Login(LoginOk);
             Until(() => client.State == MatchClientState.Idle, "로그인");
-            client.JoinQueue();
+            client.JoinQueue(MatchMode.Classic);
             Assert.AreEqual("0303" + "00", Next());
             Reply(Found, "030b" + "01" + Deal, OpponentAlive);
             Until(() => client.OpponentState != null, "웨이브 시작");
@@ -191,9 +193,12 @@ namespace PokerDefense.Tests
             Assert.AreEqual("0307", Next());
             Assert.AreEqual(MatchClientState.Connecting, client.State);
             Reply("0308" + "0000000000000001" + "00" + "03" + "000003e8" + "000003d0" + "04" + "04");
+
+            // 어느 규칙의 대전이었는지 모르므로 다시 로그인해 바뀐 RP를 받음
+            Login(LoginOk.Replace("000003e8" + "04" + "0000000000000000", "000003d0" + "04" + "0000000000000000"));
             Until(() => client.State == MatchClientState.Idle, "정리");
             CollectionAssert.IsEmpty(events);
-            Assert.AreEqual(976u, client.Rp);
+            Assert.AreEqual((1000u, 976u), (client.RpOf(MatchMode.Classic), client.RpOf(MatchMode.HouseRules)));
         }
 
         [Test]
@@ -264,6 +269,35 @@ namespace PokerDefense.Tests
             Reply(LoginOk);
             Until(() => client.State == MatchClientState.Idle, "끝난 대전");
             Assert.AreEqual("lost", events.Last());
+        }
+
+        [Test]
+        public void 하우스_룰_카드는_끊겼다_돌아와도_한_번씩만_고르고_받는다()
+        {
+            const string PickingState = "0316" + "0000000000000001" + "03" + "000003e8" + "14" + "0000" + "01" + "01" + "01" + "01" + Deal + "00";
+            StartMatch();
+            Reply("0317" + "02" + "00002710" + "050607" + "01020304");
+            Until(() => client.HouseOffer != null, "후보");
+            server.Close();
+            Until(() => client.State == MatchClientState.Reconnecting, "끊김");
+
+            // 끊긴 동안 고른 것은 돌아와서 보내고, 다시 온 후보는 남은 시간만 바꿈
+            client.PickHouse(1);
+            client.PickHouse(2);
+            Reconnect(PickingState + "00", "0317" + "02" + "00000bb8" + "050607" + "01020304", OpponentAlive);
+            Assert.AreEqual("0318" + "02" + "01", Next());
+            Until(() => client.PickEndsAt == now + 3, "남은 시간");
+            Reply("0319" + "02" + "01" + "ff", "030b" + "02" + Deal);
+            Until(() => client.Wave.Wave == 2, "2웨이브");
+            CollectionAssert.AreEqual(new[] { "wave1", "offer2", "card6,255", "wave2" }, events);
+
+            // 끊긴 사이에 후보와 공개가 모두 지나갔으면 카드부터 알리고 웨이브를 시작함
+            server.Close();
+            string missed = "0316" + "0000000000000001" + "00" + "000003e8" + "14" + "0000" + "00" + "00" + "00" + "03" + Deal + "00"
+                + "02" + "06ff01020304" + "080900000001";
+            Reconnect(missed, OpponentAlive);
+            Until(() => client.Wave.Wave == 3, "3웨이브");
+            CollectionAssert.AreEqual(new[] { "card8,9", "wave3" }, events.Skip(4));
         }
 
         [Test]

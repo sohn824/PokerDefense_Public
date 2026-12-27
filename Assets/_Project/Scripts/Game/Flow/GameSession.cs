@@ -25,7 +25,7 @@ namespace PokerDefense.Game
         // 튜토리얼 판은 이어하기 저장·플레이 기록·결과 제출·가이드 진행을 건드리지 않음
         public static bool IsTutorial { get; private set; }
 
-        // 지금 Game 씬이 하우스 룰 판인지 (LoadHouseRules로 켜고, 이어하기는 저장에 적힌 값으로 되돌림)
+        // 지금 Game 씬이 하우스 룰 판인지 (LoadHouseRules나 LoadMatch로 켜고, 이어하기는 저장에 적힌 값으로 되돌림)
         public static bool IsHouseRules { get; private set; }
 
         // 지금 Game 씬이 1:1 대전 판인지 (LoadMatch로 켜고, 다른 씬을 열면 끔)
@@ -68,9 +68,9 @@ namespace PokerDefense.Game
         }
 
         // 대전 판으로 Game 씬을 엶 (호출부는 MatchSession)
-        public static void LoadMatch()
+        public static void LoadMatch(bool houseRules)
         {
-            Load(GameScene, false, false, true);
+            Load(GameScene, false, houseRules, true);
         }
 
         // 이어하기 - 저장한 판의 모드로 되돌림 (호출부는 RunSaver)

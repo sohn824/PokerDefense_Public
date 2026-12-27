@@ -302,6 +302,14 @@ namespace PokerDefense.Game
             StartNextRound();
         }
 
+        // 대전 - 서버가 보낸 후보에서 고를 차례를 알림 (호출부는 MatchDirector)
+        // 카드는 두 사람이 다 고른 뒤 서버가 공개할 때 받고, 바로 StartMatchRound로 이어짐
+        public void BeginMatchPick()
+        {
+            IsWaitingForHousePick = true;
+            HousePickRequested?.Invoke();
+        }
+
         // 하우스 룰 후보 중 index번째를 고르고 다음 라운드로 넘김 (고르는 중이 아니면 무시)
         public void PickHouseCard(int index)
         {
@@ -326,6 +334,7 @@ namespace PokerDefense.Game
         public void StartMatchRound(IReadOnlyList<Card> deal)
         {
             waitingForBreak = false;
+            IsWaitingForHousePick = false;
             round.SetNextDeckTop(deal);
             StartNextRound();
         }

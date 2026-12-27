@@ -53,6 +53,7 @@ namespace PokerDefense.UI
             bodyLabel.color = UiStyle.TextBody;
             flow.RoundSettled += OnRoundSettled;
             flow.FlowChanged += OnFlowChanged;
+            flow.HousePickRequested += OnFlowChanged;
             dismissArea.onClick.AddListener(Proceed);
             panel.SetActive(false);
 
@@ -80,9 +81,10 @@ namespace PokerDefense.UI
         {
             flow.RoundSettled -= OnRoundSettled;
             flow.FlowChanged -= OnFlowChanged;
+            flow.HousePickRequested -= OnFlowChanged;
         }
 
-        // 대전 - 새 라운드가 열렸는데 결과 화면이 남아 있으면 닫음
+        // 대전 - 새 라운드가 열리거나 하우스 룰 카드를 고를 차례인데 결과 화면이 남아 있으면 닫음
         void OnFlowChanged()
         {
             if (GameSession.IsMatch)

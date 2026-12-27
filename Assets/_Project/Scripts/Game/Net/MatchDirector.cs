@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using PokerDefense.Poker;
 using UnityEngine;
 
 namespace PokerDefense.Game
@@ -10,6 +11,8 @@ namespace PokerDefense.Game
      * 서버 -> 게임
      *   웨이브 시작 - 서버가 준 카드로 다음 라운드를 엶
      *   전투 시작 - 두 사람이 함께 전투를 시작함
+     *   하우스 룰 후보 - 선택 창을 띄움 (고른 자리는 HouseRuleScreen이 보냄)
+     *   하우스 룰 공개 - 내가 고른 카드의 효과를 반영함
      * 게임 -> 서버
      *   손패 확정, 성공한 보드 조작, 전투 결과를 보냄 (준비 완료는 CombatScreen의 버튼이 보냄)
      *
@@ -34,6 +37,8 @@ namespace PokerDefense.Game
         readonly UnitInstance[] startBoard = new UnitInstance[GridBoard.SlotCount];
         int startJokers;
         int startRetirePoints;
+        HandCategory? startLastHand;
+        int startHandStreak;
 
         // 이번 웨이브에 한 보드 조작과, 그중 손패를 확정하기 전에 한 수 (아직 확정하지 않았으면 -1)
         readonly List<(MatchActionType type, int from, int to)> actions = new List<(MatchActionType, int, int)>();
@@ -73,6 +78,8 @@ namespace PokerDefense.Game
             client.HandConfirmed += OnHandConfirmed;
             client.CombatStarted += OnCombatStarted;
             client.OpponentChanged += OnOpponentChanged;
+            client.HouseOffered += flow.BeginMatchPick;
+            client.HouseRevealed += OnHouseRevealed;
             round.Evaluated += OnEvaluated;
             placement.Acted += OnActed;
             combat.CombatFinished += OnCombatFinished;
@@ -102,6 +109,8 @@ namespace PokerDefense.Game
             client.HandConfirmed -= OnHandConfirmed;
             client.CombatStarted -= OnCombatStarted;
             client.OpponentChanged -= OnOpponentChanged;
+            client.HouseOffered -= flow.BeginMatchPick;
+            client.HouseRevealed -= OnHouseRevealed;
             round.Evaluated -= OnEvaluated;
             placement.Acted -= OnActed;
             combat.CombatFinished -= OnCombatFinished;
@@ -112,6 +121,31 @@ namespace PokerDefense.Game
             if (client.Wave != null && client.IsReady == false && fought == false && MatchSession.Now >= client.BankEndsAt)
             {
                 FinishPreparing();
+            }
+
+            if (client.HouseOffer != null && client.IsPicked == false)
+            {
+                // 서버는 유닛 공격력 같은 값의 한도를 몰라 고를 수 없는 카드를 줄 수 있으므로, 시간이 다 되면 여기서 먼저 고름
+                int slot = FirstHouseSlot();
+                if (slot == MatchHouseTurn.NoCard || MatchSession.Now >= client.PickEndsAt)
+                {
+                    client.PickHouse(slot);
+                }
+            }
+        }
+
+        // 고를 수 있는 첫 후보 (없으면 NoCard)
+        int FirstHouseSlot()
+        {
+            int slot = Array.FindIndex(client.HouseOffer.Cards, card => stage.CanPickHouseCard(HouseCard.All[card]));
+            return slot < 0 ? MatchHouseTurn.NoCard : slot;
+        }
+
+        void OnHouseRevealed(MatchHouseTurn turn)
+        {
+            if (turn.Card != MatchHouseTurn.NoCard)
+            {
+                stage.TakeHouseCard(HouseCard.All[turn.Card], unchecked((int)turn.Random));
             }
         }
 
@@ -124,6 +158,8 @@ namespace PokerDefense.Game
 
             startJokers = stage.Stage.Jokers;
             startRetirePoints = stage.Stage.RetirePoints;
+            startLastHand = stage.Stage.LastHand;
+            startHandStreak = stage.Stage.HandStreak;
             actions.Clear();
             actionsBeforeHand = -1;
             fought = false;
@@ -135,7 +171,7 @@ namespace PokerDefense.Game
             flow.StartMatchRound(client.Wave.Deal);
         }
 
-        void OnEvaluated(PokerDefense.Poker.HandResult result)
+        void OnEvaluated(HandResult result)
         {
             if (replaying)
             {
@@ -192,7 +228,7 @@ namespace PokerDefense.Game
             replaying = true;
             try
             {
-                stage.RewindWave(startJokers, startRetirePoints);
+                stage.RewindWave(startJokers, startRetirePoints, startLastHand, startHandStreak);
                 placement.Rewind(startBoard);
                 round.SetNextDeckTop(client.Wave.Deal);
                 round.StartRound();

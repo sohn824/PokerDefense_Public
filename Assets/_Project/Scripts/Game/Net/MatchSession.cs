@@ -142,7 +142,7 @@ namespace PokerDefense.Game
                 entered = true;
                 ended = false;
                 opponentName = client.Opponent.OpponentName;
-                GameSession.LoadMatch();
+                GameSession.LoadMatch(client.Opponent.Mode == MatchMode.HouseRules);
             }
             else if (IsLeaving && surrendered == false && client.State == MatchClientState.Playing)
             {

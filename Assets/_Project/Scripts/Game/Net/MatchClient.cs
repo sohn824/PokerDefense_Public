@@ -59,12 +59,15 @@ namespace PokerDefense.Game
         double nextRetry;
         bool loggedIn;         // 지금 연결에서 로그인까지 마침
         bool abandoning;       // 기억하지 못하는 지난 대전을 항복하고 결과를 기다리는 중
+        uint houseRp;
+        MatchTier houseTier;
         byte[] token;
 
         // 대전 전체
         ulong matchId;
         readonly List<MatchAction> actions = new List<MatchAction>();
         int receivedActions;
+        int revealedTurns;     // 공개된 하우스 룰 카드 수 (첫 장은 2웨이브 앞에서 고름)
 
         // 이번 웨이브 (보낸 것은 재접속 때 다시 보내려고 보관함)
         MatchHand hand;
@@ -91,18 +94,33 @@ namespace PokerDefense.Game
         public event Action<MatchAction> OpponentActed;
         public event Action OpponentChanged;                    // OpponentState가 바뀜
         public event Action CombatStarted;
+        public event Action HouseOffered;                       // HouseOffer에서 카드를 고를 차례
+        public event Action<MatchHouseTurn> HouseRevealed;      // 두 사람이 고른 카드, 바로 뒤에 WaveStarted가 옴
         public event Action<MatchResult> MatchEnded;            // 끊긴 사이에 끝나 결과를 모르면 null
 
         public MatchClientState State { get; private set; }
         public MatchClientError Error { get; private set; }
         public string Name { get; private set; }
-        public uint Rp { get; private set; }
+        public uint Rp { get; private set; }         // 클래식 대전의 RP와 계급
         public MatchTier Tier { get; private set; }
+
+        // 규칙별 RP와 계급
+        public uint RpOf(MatchMode mode) => mode == MatchMode.HouseRules ? houseRp : Rp;
+        public MatchTier TierOf(MatchMode mode) => mode == MatchMode.HouseRules ? houseTier : Tier;
 
         // 아래는 대전 중에만 의미 있음
         public MatchFound Opponent { get; private set; }
         public MatchOpponentState OpponentState { get; private set; }
         public MatchWaveStart Wave { get; private set; }
+
+        // 고르는 중인 하우스 룰 후보 (공개되면 null), 고르는 동안 Wave는 끝난 웨이브임
+        public MatchHouseOffer HouseOffer { get; private set; }
+        public double PickEndsAt { get; private set; }
+        public bool IsPicked { get; private set; }
+        public int PickedSlot { get; private set; }  // 고른 자리 (IsPicked일 때만 의미 있음)
+
+        // 마지막으로 공개된 하우스 룰 카드 (없으면 null)
+        public MatchHouseTurn LastHouseTurn { get; private set; }
 
         // 이번 웨이브의 준비가 시작된 시각 (Update에 넘긴 시계 기준)
         public double WaveStartedAt { get; private set; }
@@ -172,11 +190,12 @@ namespace PokerDefense.Game
             }
         }
 
-        public void JoinQueue()
+        // 같은 규칙을 고른 사람끼리만 만남
+        public void JoinQueue(MatchMode mode)
         {
             if (State == MatchClientState.Idle)
             {
-                connection.Send(MatchProtocol.EncodeQueueJoin(MatchMode.Classic));
+                connection.Send(MatchProtocol.EncodeQueueJoin(mode));
                 SetState(MatchClientState.Queued);
             }
         }
@@ -238,6 +257,18 @@ namespace PokerDefense.Game
             {
                 result = new MatchWaveResult { Wave = Wave.Wave, Damage = damage, CombatMs = combatMs };
                 SendIfPlaying(MatchProtocol.EncodeWaveResult(result));
+            }
+        }
+
+        // PickHouse - 하우스 룰 후보에서 고름 (고를 차례가 아니거나 이미 골랐으면 무시함)
+        // slot - 후보 중 몇 번째인지, 고를 수 있는 카드가 없으면 MatchHouseTurn.NoCard
+        public void PickHouse(int slot)
+        {
+            if (InMatch && HouseOffer != null && IsPicked == false)
+            {
+                IsPicked = true;
+                PickedSlot = slot;
+                SendIfPlaying(MatchProtocol.EncodeHousePick(HouseOffer.Wave, slot));
             }
         }
 
@@ -419,6 +450,30 @@ namespace PokerDefense.Game
                     OnResumed(resumed);
                     return true;
 
+                case MatchMessageType.HouseOffer:
+                    // 웨이브가 맞지 않으면 놓친 것이 있으므로, 끊고 다시 접속해 지금 상황부터 받음
+                    if (MatchProtocol.TryDecodeHouseOffer(payload, out MatchHouseOffer offer) == false
+                        || InMatch == false || offer.Wave != revealedTurns + 2)
+                    {
+                        return false;
+                    }
+
+                    OnHouseOffer(offer);
+                    return true;
+
+                case MatchMessageType.HouseReveal:
+                    if (MatchProtocol.TryDecodeHouseReveal(payload, out MatchHouseReveal reveal) == false
+                        || HouseOffer == null || reveal.Wave != HouseOffer.Wave)
+                    {
+                        return false;
+                    }
+
+                    Reveal(new MatchHouseTurn
+                    {
+                        Card = CardAt(reveal.Slot), OpponentCard = CardAt(reveal.OpponentSlot), Random = HouseOffer.Random,
+                    });
+                    return true;
+
                 case MatchMessageType.MatchResult:
                     if (MatchProtocol.TryDecodeMatchResult(payload, out MatchResult ended) == false)
                     {
@@ -473,6 +528,8 @@ namespace PokerDefense.Game
             Name = login.Name;
             Rp = login.Rp;
             Tier = login.Tier;
+            houseRp = login.HouseRp;
+            houseTier = login.HouseTier;
 
             if (State == MatchClientState.Reconnecting)
             {
@@ -532,10 +589,21 @@ namespace PokerDefense.Game
                 SendIfPlaying(MatchProtocol.EncodeWaveResult(result));
             }
 
+            if (state.Phase == MatchPhase.Picking && state.Picked == false && IsPicked && state.Turns.Length == revealedTurns)
+            {
+                SendIfPlaying(MatchProtocol.EncodeHousePick(HouseOffer.Wave, PickedSlot));
+            }
+
             StateChanged?.Invoke();
             if (State != MatchClientState.Playing)
             {
                 return;
+            }
+
+            // 끊긴 사이에 공개된 카드
+            for (int i = revealedTurns; i < state.Turns.Length; i++)
+            {
+                Reveal(state.Turns[i]);
             }
 
             // 준비가 이미 끝났으면 언제 시작했는지는 알 수 없지만, 그때는 남은 준비 시간을 쓸 일이 없음
@@ -561,17 +629,50 @@ namespace PokerDefense.Game
             }
         }
 
+        // 재접속하면 같은 후보가 남은 시간만 바뀌어 다시 옴
+        void OnHouseOffer(MatchHouseOffer offer)
+        {
+            bool again = HouseOffer != null;
+            HouseOffer = offer;
+            PickEndsAt = clock + offer.PickMs / 1000.0;
+            if (again == false)
+            {
+                HouseOffered?.Invoke();
+            }
+        }
+
+        int CardAt(int slot) => slot == MatchHouseTurn.NoCard ? MatchHouseTurn.NoCard : HouseOffer.Cards[slot];
+
+        void Reveal(MatchHouseTurn turn)
+        {
+            revealedTurns++;
+            LastHouseTurn = turn;
+            HouseOffer = null;
+            IsPicked = false;
+            HouseRevealed?.Invoke(turn);
+        }
+
         void OnMatchResult(MatchResult ended)
         {
-            Rp = ended.RpAfter;
-            Tier = ended.TierAfter;
             if (abandoning)
             {
-                abandoning = false;
-                SetState(MatchClientState.Idle);
+                // 어느 규칙의 대전이었는지 모르므로, 다시 로그인해 바뀐 RP와 계급을 받음
+                CloseConnection();
+                Open();
             }
             else if (matchId == ended.MatchId)
             {
+                if (Opponent.Mode == MatchMode.HouseRules)
+                {
+                    houseRp = ended.RpAfter;
+                    houseTier = ended.TierAfter;
+                }
+                else
+                {
+                    Rp = ended.RpAfter;
+                    Tier = ended.TierAfter;
+                }
+
                 EndMatch(ended);
             }
         }
@@ -670,6 +771,10 @@ namespace PokerDefense.Game
             matchId = 0;
             actions.Clear();
             receivedActions = 0;
+            revealedTurns = 0;
+            HouseOffer = null;
+            IsPicked = false;
+            LastHouseTurn = null;
             Opponent = null;
             OpponentState = null;
             OpponentHand = null;

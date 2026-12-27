@@ -57,9 +57,15 @@ namespace PokerDefense.Game
         public HouseCard Pick(int index, int life = 1, int maxLife = int.MaxValue, bool canPromote = true)
         {
             HouseCard pick = Offer(life, maxLife, canPromote)[index];
-            picks.Add(pick);
-            Rebuild();
+            Add(pick);
             return pick;
+        }
+
+        // 고른 카드 목록에 더함 (대전은 후보를 서버가 정하므로 StageController가 바로 부름)
+        public void Add(HouseCard card)
+        {
+            picks.Add(card);
+            Rebuild();
         }
 
         void Rebuild()

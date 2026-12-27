@@ -149,11 +149,10 @@ namespace PokerDefense.Game
             }
         }
 
-        // 딜러스 초이스 - 보드의 무작위 유닛 count기의 랭크를 1씩 올림
-        // 이어하기로 다시 뽑을 수 없게 판 시드와 고른 횟수로 유닛을 정함
-        void PromoteRandom(int count)
+        // 딜러스 초이스 - 보드에서 seed로 정한 유닛 count기의 랭크를 1씩 올림
+        void PromoteRandom(int count, int seed)
         {
-            var random = new System.Random(unchecked(stage.House.Seed * 31 + stage.House.Picks.Count));
+            var random = new System.Random(seed);
 
             for (int i = 0; i < count; i++)
             {

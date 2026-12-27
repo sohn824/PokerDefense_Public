@@ -105,6 +105,15 @@ namespace PokerDefense.Game
             return bytes.ToArray();
         }
 
+        // slot - 후보 중 고른 자리, 고를 수 있는 카드가 없으면 MatchHouseTurn.NoCard
+        public static byte[] EncodeHousePick(int wave, int slot)
+        {
+            List<byte> bytes = Begin(MatchMessageType.HousePick);
+            bytes.Add((byte)wave);
+            bytes.Add((byte)slot);
+            return bytes.ToArray();
+        }
+
         // receivedActions - 지금까지 받은 OpponentAction 수, 서버가 그 뒤부터 다시 보냄
         public static byte[] EncodeMatchResume(ulong matchId, int receivedActions)
         {
@@ -247,16 +256,42 @@ namespace PokerDefense.Game
                 Ready = reader.ReadByte() != 0,
                 HasResult = reader.ReadByte() != 0,
             };
-            bool valid = TryReadWaveStart(reader, out state.Wave);
+            bool valid = TryReadWaveStart(reader, out state.Wave) && state.Phase <= MatchPhase.Picking;
             state.Picked = reader.ReadByte() != 0;
             state.Turns = new MatchHouseTurn[reader.ReadByte()];
             for (int i = 0; i < state.Turns.Length; i++)
             {
-                state.Turns[i] = new MatchHouseTurn { Card = reader.ReadByte(), OpponentCard = reader.ReadByte(), Random = reader.ReadUInt32() };
+                MatchHouseTurn turn = new MatchHouseTurn { Card = reader.ReadByte(), OpponentCard = reader.ReadByte(), Random = reader.ReadUInt32() };
+                valid &= IsChoice(turn.Card, HouseCard.All.Count) && IsChoice(turn.OpponentCard, HouseCard.All.Count);
+                state.Turns[i] = turn;
             }
 
-            return valid && Complete(reader) && state.Phase <= MatchPhase.Picking;
+            return valid && Complete(reader);
         }
+
+        public static bool TryDecodeHouseOffer(byte[] payload, out MatchHouseOffer offer)
+        {
+            ByteReader reader = Open(payload);
+            offer = new MatchHouseOffer { Wave = reader.ReadByte(), PickMs = reader.ReadUInt32(), Cards = new int[HouseCard.OfferSize] };
+            bool valid = true;
+            for (int i = 0; i < offer.Cards.Length; i++)
+            {
+                offer.Cards[i] = reader.ReadByte();
+                valid &= offer.Cards[i] < HouseCard.All.Count;
+            }
+
+            offer.Random = reader.ReadUInt32();
+            return valid && Complete(reader);
+        }
+
+        public static bool TryDecodeHouseReveal(byte[] payload, out MatchHouseReveal reveal)
+        {
+            ByteReader reader = Open(payload);
+            reveal = new MatchHouseReveal { Wave = reader.ReadByte(), Slot = reader.ReadByte(), OpponentSlot = reader.ReadByte() };
+            return Complete(reader) && IsChoice(reveal.Slot, HouseCard.OfferSize) && IsChoice(reveal.OpponentSlot, HouseCard.OfferSize);
+        }
+
+        static bool IsChoice(int value, int count) => value < count || value == MatchHouseTurn.NoCard;
 
         static List<byte> Begin(MatchMessageType type)
         {

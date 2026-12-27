@@ -43,6 +43,14 @@ namespace PokerDefense.Editor
             Set(lobby, "title", title);
             Set(lobby, "headline", headline);
             Set(lobby, "body", body);
+
+            // 규칙 버튼은 로그인한 뒤에만, 새 계정 버튼은 접속하지 못했을 때만 보이므로 같은 자리를 씀
+            Button classic = Button("ClassicMode", page, "클래식", 0f, UiStyle.ButtonSecondary);
+            Button house = Button("HouseMode", page, "하우스 룰", 0f, UiStyle.ButtonSecondary);
+            Place(classic.transform, new Vector2(-180f, -80f), new Vector2(340f, 104f));
+            Place(house.transform, new Vector2(180f, -80f), new Vector2(340f, 104f));
+            Set(lobby, "classicButton", classic);
+            Set(lobby, "houseButton", house);
             Set(lobby, "newAccountButton", Button("NewAccount", page, "새 계정으로 시작", -80f, UiStyle.ButtonSecondary));
             Set(lobby, "mainButton", Button("MatchMain", page, "상대 찾기", -215f, UiStyle.ButtonPrimary));
             Set(lobby, "closeButton", Button("Cancel", page, "돌아가기", -350f, UiStyle.ButtonSecondary));

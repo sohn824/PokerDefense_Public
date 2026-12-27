@@ -8,6 +8,7 @@ namespace PokerDefense.UI
 {
     /**
      * OpponentScreen - 대전 판에서 상대의 보드와 전투를 작은 창으로 보여 줌 (대전 판이 아니면 꺼짐)
+     * 하우스 룰 대전에서도 꺼짐 (OpponentReplay가 아직 카드 효과를 계산하지 않아 상대의 실제 전투와 달라짐)
      *
      * 영상을 받는 것이 아니라 OpponentReplay가 이 기기에서 계산한 상대의 전투를 그림
      * 유닛, 적, 체력 바만 그리고 이펙트, 피해 숫자, 소리는 뺌
@@ -88,7 +89,7 @@ namespace PokerDefense.UI
         void Awake()
         {
             window.gameObject.SetActive(false);
-            if (GameSession.IsMatch == false)
+            if (GameSession.IsMatch == false || GameSession.IsHouseRules)
             {
                 enabled = false;
                 return;

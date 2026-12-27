@@ -396,6 +396,13 @@ namespace PokerDefense.Game
                 || (card.PenaltyStat == HouseStat.MaxLife && life + HouseRule.PenaltyOf(rule, card) < 1f);
         }
 
+        // 지금 고를 수 있는 카드인지 (인자는 Offer와 같음)
+        public static bool CanPick(HouseCard card, HouseRule rule, int life, int maxLife, bool canPromote)
+        {
+            return IsUsedUp(card, rule) == false && IsLifeBlocked(card, rule, life, maxLife) == false
+                && (card.Stat != HouseStat.InstantPromote || canPromote);
+        }
+
         // 후보 3장 - 판 시드와 지금까지 고른 횟수가 같으면 늘 같음 (이어하기로 다시 뽑을 수 없게)
         // 장마다 등급을 먼저 뽑고 그 등급의 카드에서 고름 (남은 카드가 없으면 한 등급 아래에서 고름)
         // 같은 카드는 한 번만, 페널티 카드는 한 장까지만 나옴
@@ -408,8 +415,7 @@ namespace PokerDefense.Game
             var random = new Random(unchecked(seed * 486187739 + pickCount * 16777619));
             float[] odds = OddsFor(waveNumber, rule);
             var pool = new List<HouseCard>(All);
-            pool.RemoveAll(card => IsUsedUp(card, rule) || IsLifeBlocked(card, rule, life, maxLife)
-                || (card.Stat == HouseStat.InstantPromote && canPromote == false));
+            pool.RemoveAll(card => CanPick(card, rule, life, maxLife, canPromote) == false);
             var offer = new HouseCard[OfferSize];
 
             for (int i = 0; i < offer.Length; i++)

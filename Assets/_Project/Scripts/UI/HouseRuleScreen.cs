@@ -11,6 +11,7 @@ namespace PokerDefense.UI
      *
      * 하우스 룰 판의 카드 선택 창과 지금 적용 중인 룰 목록 창
      * 선택 창 - GameFlowController가 고를 차례를 알리면 후보 3장을 띄우고, 하나를 눌러야 닫힘
+     *           대전에서는 서버가 보낸 후보를 띄우고, 두 사람이 다 골라 다음 웨이브가 시작되면 닫힘
      * 목록 창 - 효과 탭과 고른 카드 탭으로 나뉨
      *           고른 카드가 있으면 보이는 "룰 N" 버튼으로 열고, 열려 있는 동안 게임을 멈춤 (전투 중에도 열 수 있음)
      */
@@ -21,6 +22,9 @@ namespace PokerDefense.UI
 
         // 전투 중에 위쪽 버튼을 올리는 거리 (전투 중에는 적 구성 바가 사라지므로 그 자리로 올려 트랙의 적을 가리지 않음)
         const float FightingLift = 60f;
+
+        // 대전에서 고를 수 없는 후보와 고르지 않은 후보의 불투명도
+        const float DimmedAlpha = 0.35f;
 
         [SerializeField] GameFlowController flow;
         [SerializeField] StageController stage;
@@ -113,12 +117,42 @@ namespace PokerDefense.UI
             {
                 pickPanel.SetActive(false);
             }
+            else if (pickPanel.activeSelf && GameSession.IsMatch)
+            {
+                RefreshMatchPick();
+            }
+        }
+
+        // 대전 - 남은 시간과 상대가 골랐는지를 보여 주고, 고른 뒤에는 나머지 후보를 흐리게 함
+        void RefreshMatchPick()
+        {
+            MatchClient client = MatchSession.Client;
+            if (client.HouseOffer == null)
+            {
+                return;
+            }
+
+            int left = Mathf.CeilToInt((float)System.Math.Max(0, client.PickEndsAt - MatchSession.Now));
+            pickNote.text = client.IsPicked ? Loc.T(client.PickedSlot == MatchHouseTurn.NoCard ? "match.pick_none" : "match.pick_waiting")
+                : Loc.F("match.pick_note", left, Loc.T(client.OpponentState?.Picked == true ? "match.state_card_picked" : "match.state_card_picking"));
+
+            for (int i = 0; i < cards.Length; i++)
+            {
+                bool lit = client.IsPicked ? client.PickedSlot == i : stage.CanPickHouseCard(HouseCard.All[client.HouseOffer.Cards[i]]);
+                cards[i].interactable = lit && client.IsPicked == false;
+                cardPlates[i].canvasRenderer.SetAlpha(lit ? 1f : DimmedAlpha);
+                cardLabels[i].alpha = lit ? 1f : DimmedAlpha;
+            }
         }
 
         void ShowPick()
         {
             HouseRule rule = stage.House.Rule;
-            HouseCard[] offer = stage.HouseOffer();
+            HouseCard[] offer = GameSession.IsMatch
+                ? System.Array.ConvertAll(MatchSession.Client.HouseOffer.Cards, card => HouseCard.All[card]) : stage.HouseOffer();
+
+            // 대전은 목록 창을 열어 둔 채로도 다음 단계로 넘어감
+            CloseList();
 
             pickTitle.text = Loc.T("house.pick_title");
             pickNote.text = Loc.T("house.pick_note");
@@ -131,6 +165,11 @@ namespace PokerDefense.UI
 
             pickOpenedAt = Time.unscaledTime;
             pickPanel.SetActive(true);
+            if (GameSession.IsMatch)
+            {
+                RefreshMatchPick();
+            }
+
             AudioManager.Instance?.Play(AudioManager.Sfx.HandMid);
         }
 
@@ -170,6 +209,12 @@ namespace PokerDefense.UI
         {
             if (GameSession.IsPaused || Time.unscaledTime - pickOpenedAt < PickGuardSeconds)
             {
+                return;
+            }
+
+            if (GameSession.IsMatch)
+            {
+                MatchSession.Client.PickHouse(index);
                 return;
             }
 

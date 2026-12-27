@@ -60,16 +60,34 @@ namespace PokerDefense.Game
 
         bool HasPromotable => Board != null && Board.PromotableSlots().Count > 0;
 
-        // 보드 유닛의 랭크를 올리는 카드를 골랐을 때 발생 (인자: 올릴 유닛 수, 구독 - PlacementController)
-        public event Action<int> PromotionPicked;
+        // 보드 유닛의 랭크를 올리는 카드를 골랐을 때 발생 (인자: 올릴 유닛 수, 유닛을 정할 시드, 구독 - PlacementController)
+        public event Action<int, int> PromotionPicked;
 
         // 다음에 고를 하우스 룰 후보 3장 (선택 창과 시뮬레이터가 읽음)
         public HouseCard[] HouseOffer() => House.Offer(Stage.Life, Stage.MaxLife, HasPromotable);
+
+        // 대전 - 서버가 보낸 후보 card를 지금 고를 수 있는지
+        public bool CanPickHouseCard(HouseCard card) => HouseCard.CanPick(card, House.Rule, Stage.Life, Stage.MaxLife, HasPromotable);
+
+        // 대전 - 서버가 공개한 내 카드를 받음 (호출부는 MatchDirector)
+        // seed - 랭크를 올릴 유닛을 정하는 시드 (상대 기기에서도 같은 유닛이 되게 서버가 정함)
+        public void TakeHouseCard(HouseCard card, int seed)
+        {
+            House.Add(card);
+            ApplyHouseCard(card, seed);
+        }
 
         // 후보 중 index번째 하우스 룰 카드를 고르고, 즉시 바뀌는 조커, 라이프, 퇴장 점수, 랭크가 있으면 반영함 (호출부는 GameFlowController)
         public void PickHouseCard(int index)
         {
             HouseCard card = House.Pick(index, Stage.Life, Stage.MaxLife, HasPromotable);
+
+            // 이어하기로 다시 뽑을 수 없게 판 시드와 고른 횟수로 유닛을 정함
+            ApplyHouseCard(card, unchecked(House.Seed * 31 + House.Picks.Count));
+        }
+
+        void ApplyHouseCard(HouseCard card, int seed)
+        {
             int amount = Mathf.RoundToInt(HouseRule.ValueOf(House.Rule, card));
 
             if (card.Stat == HouseStat.InstantJokers)
@@ -86,7 +104,7 @@ namespace PokerDefense.Game
             }
             else if (card.Stat == HouseStat.InstantPromote)
             {
-                PromotionPicked?.Invoke(amount);
+                PromotionPicked?.Invoke(amount, seed);
             }
 
             if (card.PenaltyStat == HouseStat.MaxLife)
@@ -167,10 +185,11 @@ namespace PokerDefense.Game
             Changed?.Invoke();
         }
 
-        // 대전 - 조커와 퇴장 점수를 이번 웨이브를 시작할 때로 되돌림 (호출부는 MatchDirector)
-        public void RewindWave(int jokers, int retirePoints)
+        // 대전 - 조커, 퇴장 점수, 손패 기록을 이번 웨이브를 시작할 때로 되돌림 (호출부는 MatchDirector)
+        public void RewindWave(int jokers, int retirePoints, HandCategory? lastHand, int handStreak)
         {
             Stage.Restore(Stage.Life, jokers, Stage.WaveIndex, retirePoints, Stage.ClearStreak);
+            Stage.RestoreHouseProgress(false, lastHand, handStreak, Stage.PotPower);
             Changed?.Invoke();
         }
 
