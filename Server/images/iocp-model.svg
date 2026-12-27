@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="690" viewBox="0 0 920 690" role="img" aria-labelledby="ti de"><title id="ti">IOCP 모델과 매칭 서버 코드의 대응</title><desc id="de">왼쪽은 IOCP 모델의 동작, 오른쪽은 각 단계를 구현한 IocpServer 코드입니다. 받기를 맡기고, 완료된 B의 결과만 꺼내 처리한 뒤 다음 받기를 다시 맡깁니다.</desc><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker></defs><rect width="920" height="690" rx="12" fill="#ffffff"/>
+<text x="240" y="42" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="18" font-weight="700" fill="#24292f" text-anchor="middle">IOCP 모델</text>
+<text x="690" y="42" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="18" font-weight="700" fill="#24292f" text-anchor="middle">매칭 서버 (IocpServer)</text>
+<rect x="60" y="64" width="360" height="96" rx="8" fill="#f6f8fa" stroke="#d0d7de" />
+<rect x="490" y="64" width="400" height="96" rx="8" fill="#eefaf5" stroke="#5dcaa5" />
+<text x="78" y="92" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#24292f" text-anchor="start">연결마다 받기를 OS에 맡김</text>
+<text x="508" y="92" font-family="Consolas,Menlo,monospace" font-size="15" font-weight="700" fill="#085041" text-anchor="start">PostReceive → WSARecv</text>
+<text x="508" y="118" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">연결마다 받기를 하나씩만 걸어 둠</text>
+<text x="508" y="141" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">호출은 기다리지 않고 바로 반환</text>
+<line x1="420" y1="112" x2="490" y2="112" stroke="#8c959f" stroke-dasharray="4 4"/>
+<line x1="240.0" y1="160" x2="240.0" y2="186" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="690.0" y1="160" x2="690.0" y2="186" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="60" y="186" width="360" height="96" rx="8" fill="#f6f8fa" stroke="#d0d7de" />
+<rect x="490" y="186" width="400" height="96" rx="8" fill="#eefaf5" stroke="#5dcaa5" />
+<text x="78" y="214" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#24292f" text-anchor="start">OS가 데이터를 버퍼에 받아 둠</text>
+<text x="508" y="214" font-family="Consolas,Menlo,monospace" font-size="15" font-weight="700" fill="#085041" text-anchor="start">Session::received</text>
+<text x="508" y="240" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">OS가 데이터를 써 넣을 버퍼</text>
+<text x="508" y="263" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">작업이 끝날 때까지 Session을 유지</text>
+<line x1="420" y1="234" x2="490" y2="234" stroke="#8c959f" stroke-dasharray="4 4"/>
+<line x1="240.0" y1="282" x2="240.0" y2="308" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="690.0" y1="282" x2="690.0" y2="308" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="60" y="308" width="360" height="96" rx="8" fill="#f6f8fa" stroke="#d0d7de" />
+<rect x="490" y="308" width="400" height="96" rx="8" fill="#eefaf5" stroke="#5dcaa5" />
+<text x="78" y="336" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#24292f" text-anchor="start">완료된 작업이 완료 포트에 쌓임</text>
+<text x="508" y="336" font-family="Consolas,Menlo,monospace" font-size="15" font-weight="700" fill="#085041" text-anchor="start">GetQueuedCompletionStatus</text>
+<text x="508" y="362" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">Worker 스레드 4개가 여기서 기다림</text>
+<text x="508" y="385" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">완료된 작업을 하나씩 꺼냄</text>
+<line x1="420" y1="356" x2="490" y2="356" stroke="#8c959f" stroke-dasharray="4 4"/>
+<line x1="240.0" y1="404" x2="240.0" y2="430" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="690.0" y1="404" x2="690.0" y2="430" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="60" y="430" width="360" height="96" rx="8" fill="#f6f8fa" stroke="#d0d7de" />
+<rect x="490" y="430" width="400" height="96" rx="8" fill="#eefaf5" stroke="#5dcaa5" />
+<text x="78" y="458" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#24292f" text-anchor="start">완료된 작업만 꺼내 처리</text>
+<text x="508" y="458" font-family="Consolas,Menlo,monospace" font-size="15" font-weight="700" fill="#085041" text-anchor="start">OnReceive</text>
+<text x="508" y="484" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">FrameReader로 메시지 조립</text>
+<text x="508" y="507" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">이벤트 큐에 넣어 로직 스레드에 전달</text>
+<line x1="420" y1="478" x2="490" y2="478" stroke="#8c959f" stroke-dasharray="4 4"/>
+<line x1="240.0" y1="526" x2="240.0" y2="552" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="690.0" y1="526" x2="690.0" y2="552" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="60" y="552" width="360" height="96" rx="8" fill="#f6f8fa" stroke="#d0d7de" />
+<rect x="490" y="552" width="400" height="96" rx="8" fill="#eefaf5" stroke="#5dcaa5" />
+<text x="78" y="580" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#24292f" text-anchor="start">다음 받기를 다시 맡김</text>
+<text x="508" y="580" font-family="Consolas,Menlo,monospace" font-size="15" font-weight="700" fill="#085041" text-anchor="start">PostReceive</text>
+<text x="508" y="606" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">처리를 마친 연결에만 받기를 다시 걸음</text>
+<text x="508" y="629" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">나머지 연결은 걸어 둔 받기를 그대로 유지</text>
+<line x1="420" y1="600" x2="490" y2="600" stroke="#8c959f" stroke-dasharray="4 4"/>
+<rect x="78" y="110" width="74" height="34" rx="8" fill="#eaeef2" stroke="#8c959f" />
+<text x="115" y="132" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">A</text>
+<rect x="161" y="110" width="74" height="34" rx="8" fill="#eaeef2" stroke="#8c959f" />
+<text x="198" y="132" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">B</text>
+<rect x="244" y="110" width="74" height="34" rx="8" fill="#eaeef2" stroke="#8c959f" />
+<text x="281" y="132" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">C</text>
+<text x="78" y="248" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">예: B의 데이터가 도착</text>
+<rect x="78" y="354" width="74" height="34" rx="8" fill="#c6f0e0" stroke="#0f6e56" stroke-width="2"/>
+<text x="115" y="376" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#085041" text-anchor="middle">B</text>
+<text x="166" y="376" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">A와 C는 아직 진행 중</text>
+<rect x="78" y="476" width="74" height="34" rx="8" fill="#c6f0e0" stroke="#0f6e56" stroke-width="2"/>
+<text x="115" y="498" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#085041" text-anchor="middle">B</text>
+<line x1="156" y1="493" x2="196" y2="493" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="206" y="498" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">이미 받은 데이터 처리</text>
+<rect x="78" y="598" width="74" height="34" rx="8" fill="#eaeef2" stroke="#8c959f" />
+<text x="115" y="620" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">B</text>
+<text x="166" y="620" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">A와 C는 다시 맡길 필요 없음</text>
+<path d="M60 600H30V234H59" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+</svg>
