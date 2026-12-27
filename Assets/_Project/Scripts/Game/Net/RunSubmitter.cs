@@ -74,7 +74,7 @@ namespace PokerDefense.Game
                 {
                     try
                     {
-                        IPAddress address = await ResolveAsync().ConfigureAwait(false);
+                        IPAddress address = await ResolveAsync(host).ConfigureAwait(false);
                         await socket.ConnectAsync(address, port).ConfigureAwait(false);
 
                         // SendAsync는 한 번에 일부만 보낼 수 있어, 다 보낼 때까지 남은 부분을 이어서 보냄
@@ -125,7 +125,7 @@ namespace PokerDefense.Game
         // "127.0.0.1"처럼 IP면 그대로, "localhost"처럼 이름이면 DNS(Domain Name System)로 조회
         // 조회 결과 중 IPv4만 고름 (소켓을 IPv4로 만들었고, 서버도 IPv4로만 받음)
         // 없으면 SocketException
-        async Task<IPAddress> ResolveAsync()
+        internal static async Task<IPAddress> ResolveAsync(string host)
         {
             if (IPAddress.TryParse(host, out IPAddress parsed))
             {

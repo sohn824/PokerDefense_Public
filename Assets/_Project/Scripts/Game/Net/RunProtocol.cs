@@ -92,7 +92,7 @@ namespace PokerDefense.Game
             WriteUInt16(bytes, result.Life);
             WriteUInt16(bytes, result.Summons);
             bytes.Add(result.BestHand.HasValue ? (byte)result.BestHand.Value : NoHand);
-            WriteUInt32(bytes, (uint)Math.Max(0, result.ElapsedMs));
+            ByteWriter.WriteUInt32(bytes, (uint)Math.Max(0, result.ElapsedMs));
             return bytes.ToArray();
         }
 
@@ -101,7 +101,7 @@ namespace PokerDefense.Game
         public static bool TryDecodeSubmit(byte[] payload, out RunResult result)
         {
             result = null;
-            Reader reader = new Reader(payload);
+            ByteReader reader = new ByteReader(payload);
             if (reader.ReadByte() != Version || reader.ReadByte() != SubmitRunType)
             {
                 return false;
@@ -138,8 +138,8 @@ namespace PokerDefense.Game
             bytes.AddRange(ack.RunId.ToByteArray());
             bytes.Add((byte)ack.Status);
             bytes.Add(ack.Reason);
-            WriteUInt32(bytes, (uint)ack.Rank);
-            WriteUInt32(bytes, (uint)ack.Total);
+            ByteWriter.WriteUInt32(bytes, (uint)ack.Rank);
+            ByteWriter.WriteUInt32(bytes, (uint)ack.Total);
             return bytes.ToArray();
         }
 
@@ -148,7 +148,7 @@ namespace PokerDefense.Game
         public static bool TryDecodeAck(byte[] payload, out RunAck ack)
         {
             ack = default;
-            Reader reader = new Reader(payload);
+            ByteReader reader = new ByteReader(payload);
             if (reader.ReadByte() != Version || reader.ReadByte() != SubmitAckType)
             {
                 return false;
@@ -182,98 +182,11 @@ namespace PokerDefense.Game
             return frame;
         }
 
-        // 쓰기 - 정수를 큰 자리 바이트부터 bytes 끝에 덧붙임 (빅엔디언, CPU와 상관없이 같은 바이트)
-
-        // 2바이트. RunResult 값은 int라 0~65535 밖일 수 있음 - 예외를 던지면 결과 파일 저장까지 실패하므로
+        // RunResult 값은 int라 0~65535 밖일 수 있음 - 예외를 던지면 결과 파일 저장까지 실패하므로
         // 경계값으로 잘라 씀 (잘린 값은 규칙 범위를 벗어나 서버 Validate가 거부함)
         static void WriteUInt16(List<byte> bytes, int value)
         {
-            int clamped = Math.Max(0, Math.Min(ushort.MaxValue, value));
-            bytes.Add((byte)(clamped >> 8));
-            bytes.Add((byte)clamped);
-        }
-
-        // 4바이트
-        static void WriteUInt32(List<byte> bytes, uint value)
-        {
-            bytes.Add((byte)(value >> 24));
-            bytes.Add((byte)(value >> 16));
-            bytes.Add((byte)(value >> 8));
-            bytes.Add((byte)value);
-        }
-
-        // Reader - 본문을 앞에서부터 차례로 읽음
-        // 바이트가 모자라면 실패 상태(Ok = false)가 되고, 그 읽기부터는 모두 0을 돌려줌
-        // 그래서 읽는 쪽은 매번 확인하지 않고 마지막에 Ok를 한 번만 확인
-        sealed class Reader
-        {
-            readonly byte[] data;
-            int position;
-
-            public Reader(byte[] data)
-            {
-                this.data = data ?? Array.Empty<byte>();
-            }
-
-            public bool Ok { get; private set; } = true;
-            public int Remaining => data.Length - position;
-
-            // 1바이트
-            public byte ReadByte()
-            {
-                return Require(1) ? data[position++] : (byte)0;
-            }
-
-            // 부호 없는 16비트 정수 = 2바이트, RunResult 필드에 맞춰 int로 돌려줌
-            public int ReadUInt16()
-            {
-                if (Require(2) == false)
-                {
-                    return 0;
-                }
-
-                int value = (data[position] << 8) | data[position + 1];
-                position += 2;
-                return value;
-            }
-
-            // 부호 없는 32비트 정수 = 4바이트
-            public uint ReadUInt32()
-            {
-                if (Require(4) == false)
-                {
-                    return 0;
-                }
-
-                uint value = ((uint)data[position] << 24) | ((uint)data[position + 1] << 16)
-                    | ((uint)data[position + 2] << 8) | data[position + 3];
-                position += 4;
-                return value;
-            }
-
-            // count바이트를 그대로 꺼냄 (runId·문자열용)
-            public byte[] ReadBytes(int count)
-            {
-                byte[] bytes = new byte[count];
-                if (Require(count))
-                {
-                    Buffer.BlockCopy(data, position, bytes, 0, count);
-                    position += count;
-                }
-
-                return bytes;
-            }
-
-            bool Require(int count)
-            {
-                if (Ok == false || Remaining < count)
-                {
-                    Ok = false;
-                    return false;
-                }
-
-                return true;
-            }
+            ByteWriter.WriteUInt16(bytes, (ushort)Math.Max(0, Math.Min(ushort.MaxValue, value)));
         }
     }
 
@@ -291,7 +204,7 @@ namespace PokerDefense.Game
      *   Frame    = 프레임 하나가 다 모여 메시지 하나를 꺼냄, 본문은 payload에 담김
      *              (뒤에 더 붙어 있을 수 있으니 다시 Next 호출)
      *   NeedMore = 아직 덜 옴, 더 받아서 Append
-     *   Error    = 길이가 0이거나 최대 크기(MaxPayloadSize, 256바이트)를 넘음, 연결을 끊어야 함 (한 번 나면 이후 계속 Error)
+     *   Error    = 길이가 0이거나 최대 크기(maxPayloadSize)를 넘음, 연결을 끊어야 함 (한 번 나면 이후 계속 Error)
      *
      * 사용 예: RunSubmitter.ReceiveFrameAsync
      *            제출 하나에 서버 답장(Ack)은 하나뿐이라, 첫 Frame을 꺼내면 받기를 멈추고 그 본문을 돌려줌
@@ -304,11 +217,18 @@ namespace PokerDefense.Game
         {
             NeedMore,  // 프레임이 아직 다 오지 않음
             Frame,     // 프레임 하나가 다 모여 payload로 꺼냄
-            Error,     // 길이가 잘못됨 (0이거나 MaxPayloadSize 초과), 이후 계속 Error
+            Error,     // 길이가 잘못됨 (0이거나 maxPayloadSize 초과), 이후 계속 Error
         }
 
         readonly List<byte> buffer = new List<byte>();  // 아직 꺼내지 않은 바이트
+        readonly int maxPayloadSize;
         bool failed;  // 잘못된 길이를 받으면 이후 계속 Error
+
+        // maxPayloadSize - 본문 최대 크기 (프로토콜마다 다름)
+        public RunFrameReader(int maxPayloadSize = RunProtocol.MaxPayloadSize)
+        {
+            this.maxPayloadSize = maxPayloadSize;
+        }
 
         // Append - 소켓에서 받은 바이트(ReceiveAsync)를 뒤에 붙임
         public void Append(byte[] data, int count)
@@ -338,7 +258,7 @@ namespace PokerDefense.Game
 
             // 본문이 다 오기를 기다리기 전에 길이부터 검사
             // 거대한 길이를 그대로 믿으면 그만큼 받을 때까지 버퍼에 쌓으며 메모리를 잡아 두게 됨
-            if (length == 0 || length > RunProtocol.MaxPayloadSize)
+            if (length == 0 || length > maxPayloadSize)
             {
                 failed = true;
                 return Result.Error;

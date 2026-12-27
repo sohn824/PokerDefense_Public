@@ -1,0 +1,292 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using NUnit.Framework;
+using PokerDefense.Game;
+using PokerDefense.Poker;
+
+namespace PokerDefense.Tests
+{
+    /**
+     * MatchClientTests - 로그인, 재접속, 끊김 처리를 검사하는 클래스
+     *
+     * 실제 소켓으로 이 PC 안의 가짜 서버에 접속함, 서버는 테스트가 시키는 대로만 답함
+     * 시계는 테스트가 직접 움직이므로 15초, 45초를 실제로 기다리지 않음
+     */
+    public class MatchClientTests
+    {
+        const string LoginOk = "0102" + "00" + "0141" + "000003e8" + "0000000000000000" + "00";
+        const string LoginInMatch = "0102" + "00" + "0141" + "000003e8" + "0000000000000001" + "00";
+        const string Found = "0106" + "0000000000000001" + "0142" + "000003e8";
+        const string Deal = "00007530" + "0000ea60" + "00010203040506070809";
+        const string OpponentAlive = "0114" + "14" + "00" + "00" + "01";
+
+        string directory;
+        TcpListener listener;
+        Socket server;
+        MatchClient client;
+        double now;
+        List<string> events;
+
+        [SetUp]
+        public void SetUp()
+        {
+            directory = Path.Combine(Path.GetTempPath(), "match_client_test_" + Guid.NewGuid().ToString("N"));
+            listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            now = 100;
+            events = new List<string>();
+            client = new MatchClient("127.0.0.1", ((IPEndPoint)listener.LocalEndpoint).Port,
+                new MatchAccountFile(Path.Combine(directory, "account")));
+            client.WaveStarted += () => events.Add("wave" + client.Wave.Wave);
+            client.HandConfirmed += confirmed => events.Add(confirmed.Automatic ? "auto" : "confirmed");
+            client.HandRevealed += _ => events.Add("reveal");
+            client.OpponentActed += action => events.Add("action" + action.Sequence);
+            client.CombatStarted += () => events.Add("combat");
+            client.MatchEnded += result => events.Add(result == null ? "lost" : result.Outcome.ToString());
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            client.Dispose();
+            server?.Close();
+            server = null;
+            listener.Stop();
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        // 조건이 될 때까지 클라이언트를 돌림 (통신은 워커 스레드에서 하므로 잠깐씩 기다려야 함)
+        void Until(Func<bool> condition, string what)
+        {
+            for (int i = 0; i < 3000; i++)
+            {
+                client.Update(now);
+                if (condition())
+                {
+                    return;
+                }
+
+                Thread.Sleep(1);
+            }
+
+            Assert.Fail("3초 안에 되지 않음: " + what);
+        }
+
+        void Accept()
+        {
+            server?.Close();
+            Until(() => listener.Pending(), "접속");
+            server = listener.AcceptSocket();
+            server.ReceiveTimeout = 3000;
+        }
+
+        void Reply(params string[] messages)
+        {
+            foreach (string hex in messages)
+            {
+                byte[] payload = Enumerable.Range(0, hex.Length / 2).Select(i => Convert.ToByte(hex.Substring(i * 2, 2), 16)).ToArray();
+                server.Send(RunProtocol.Frame(payload));
+            }
+        }
+
+        // 클라이언트가 보낸 메시지 하나 (바이트를 16진수로)
+        string Next()
+        {
+            byte[] Read(int count)
+            {
+                byte[] bytes = new byte[count];
+                for (int read = 0; read < count;)
+                {
+                    read += server.Receive(bytes, read, count - read, SocketFlags.None);
+                }
+
+                return bytes;
+            }
+
+            return string.Concat(Read(Read(4)[3]).Select(value => value.ToString("x2")));
+        }
+
+        void Login(string result)
+        {
+            client.Connect(now);
+            Accept();
+            StringAssert.StartsWith("0101", Next());
+            Reply(result);
+        }
+
+        // 1웨이브가 시작된 데까지 진행함
+        void StartMatch()
+        {
+            Login(LoginOk);
+            Until(() => client.State == MatchClientState.Idle, "로그인");
+            client.JoinQueue();
+            Assert.AreEqual("0103", Next());
+            Reply(Found, "010b" + "01" + Deal, OpponentAlive);
+            Until(() => client.OpponentState != null, "웨이브 시작");
+            Assert.AreEqual(MatchClientState.Playing, client.State);
+        }
+
+        void Reconnect(string matchState, params string[] rest)
+        {
+            Accept();
+            StringAssert.StartsWith("0101", Next());
+            Reply(LoginInMatch);
+            Until(() => server.Available > 0, "MatchResume");
+            StringAssert.StartsWith("0115" + "0000000000000001", Next());
+            Reply(matchState);
+            Reply(rest);
+            Until(() => client.State == MatchClientState.Playing, "대전으로 돌아옴");
+        }
+
+        [Test]
+        public void 처음_받은_계정을_저장해_다음에도_쓴다()
+        {
+            string token = string.Concat(Enumerable.Repeat("ab", 32));
+            Login(LoginOk.Substring(0, LoginOk.Length - 2) + "20" + token);
+            Until(() => client.State == MatchClientState.Idle, "로그인");
+            Assert.AreEqual(("A", 1000u), (client.Name, client.Rp));
+
+            client.Disconnect();
+            client.Connect(now);
+            Accept();
+            StringAssert.EndsWith("20" + token, Next());
+
+            // 서버에 없는 계정이면 멋대로 새로 만들지 않고 알림, 새로 시작하기를 고르면 토큰 없이 접속함
+            Reply("0102" + "01" + "00" + "00000000" + "0000000000000000" + "00");
+            Until(() => client.State == MatchClientState.Offline, "거절");
+            Assert.AreEqual(MatchClientError.UnknownAccount, client.Error);
+            client.UseNewAccount();
+            client.Connect(now);
+            Accept();
+            StringAssert.EndsWith("00", Next());
+        }
+
+        [Test]
+        public void 읽을_수_없는_계정_파일은_덮어쓰지_않는다()
+        {
+            Directory.CreateDirectory(directory);
+            string path = Path.Combine(directory, "account");
+            File.WriteAllBytes(path, new byte[5]);
+            client.Connect(now);
+            Assert.AreEqual((MatchClientState.Offline, MatchClientError.AccountFile), (client.State, client.Error));
+            Assert.AreEqual(5, new FileInfo(path).Length);
+        }
+
+        [Test]
+        public void 기억하지_못하는_대전은_항복하고_대기할_수_있게_된다()
+        {
+            Login(LoginInMatch);
+            Until(() => server.Available > 0, "항복");
+            Assert.AreEqual("0107", Next());
+            Assert.AreEqual(MatchClientState.Connecting, client.State);
+            Reply("0108" + "0000000000000001" + "00" + "03");
+            Until(() => client.State == MatchClientState.Idle, "정리");
+            CollectionAssert.IsEmpty(events);
+        }
+
+        [Test]
+        public void 끊긴_동안_한_일을_순서대로_다시_보내고_같은_일을_두_번_알리지_않는다()
+        {
+            StartMatch();
+            client.SendAction(0, MatchActionType.Retire, 2);
+            Assert.AreEqual("010f" + "01" + "0000" + "0000" + "07" + "02" + "00", Next());
+            server.Close();
+            Until(() => client.State == MatchClientState.Reconnecting, "끊김");
+
+            client.SendAction(0, MatchActionType.Retire, 3);
+            client.ConfirmHand(new[] { 4, 0 }, MatchHand.NoJoker, HandCategory.OnePair);
+            client.SendAction(0, MatchActionType.Place, 5);
+            client.SendReady();
+
+            // 서버는 첫 조작만 받았고, 그 사이 상대는 확정했음
+            string preparing = "0116" + "0000000000000001" + "00" + "000007d0" + "14" + "0001" + "00" + "00" + "00" + "01" + Deal;
+            Reconnect(preparing, "0114" + "14" + "01" + "00" + "01");
+            Assert.AreEqual("010f" + "01" + "0001" + "0000" + "07" + "03" + "00", Next());
+            Assert.AreEqual("010f" + "01" + "0002" + "0000" + "00" + "05" + "00", Next());
+            Assert.AreEqual("010c" + "01" + "020400" + "ff" + "01", Next());
+            Assert.AreEqual("0111" + "01", Next());
+
+            string confirmed = "010d" + "00" + "01" + "020400" + "ff" + "01";
+            string reveal = "010e" + "01" + "00" + "ff" + "00";
+            string action = "0110" + "01" + "0000" + "0000" + "00" + "01" + "00";
+            Reply(confirmed, reveal, action, "0112" + "01");
+            Until(() => events.Contains("combat"), "전투 시작");
+            server.Close();
+            Until(() => client.State == MatchClientState.Reconnecting, "다시 끊김");
+            client.SendResult(3, 25000);
+
+            string fighting = "0116" + "0000000000000001" + "01" + "00006000" + "14" + "0003" + "01" + "01" + "00" + "01" + Deal;
+            string second = "0110" + "01" + "0001" + "0000" + "03" + "01" + "02";
+            Reconnect(fighting, confirmed, reveal, action, second, OpponentAlive);
+            Assert.AreEqual("0113" + "01" + "0003" + "000061a8", Next());
+            Until(() => events.Contains("action1"), "놓친 조작");
+            Reply("0108" + "0000000000000001" + "01" + "01");
+            Until(() => client.State == MatchClientState.Idle, "대전 끝");
+            CollectionAssert.AreEqual(new[] { "wave1", "confirmed", "reveal", "action0", "combat", "action1", "Win" }, events);
+        }
+
+        [Test]
+        public void 끊긴_사이에_지나간_진행은_평소와_같은_이벤트로_알린다()
+        {
+            StartMatch();
+            server.Close();
+
+            // 2웨이브의 준비가 끝나, 서버가 처음 손패로 대신 확정하고 전투를 시작했음
+            string fighting = "0116" + "0000000000000001" + "01" + "000003e8" + "14" + "0000" + "01" + "01" + "00" + "02" + Deal;
+            Reconnect(fighting, "010d" + "01" + "02" + "00" + "ff" + "00", "010e" + "02" + "00" + "ff" + "00", OpponentAlive);
+            Until(() => events.Contains("combat"), "전투 시작");
+            CollectionAssert.AreEqual(new[] { "wave1", "wave2", "auto", "reveal", "combat" }, events);
+
+            // 번호를 건너뛴 상대 조작은 놓친 것이 있다는 뜻이라, 받지 않고 다시 접속함
+            Reply("0110" + "02" + "0005" + "0000" + "03" + "01" + "02");
+            Until(() => client.State == MatchClientState.Reconnecting, "다시 접속");
+
+            // 돌아와 보니 대전이 이미 끝났음
+            Accept();
+            Next();
+            Reply(LoginOk);
+            Until(() => client.State == MatchClientState.Idle, "끝난 대전");
+            Assert.AreEqual("lost", events.Last());
+        }
+
+        [Test]
+        public void 조용해진_연결은_끊고_45초_동안_돌아가지_못하면_포기한다()
+        {
+            StartMatch();
+            now += 5;
+            client.Update(now);
+            Assert.AreEqual("0109", Next());
+            now += 9.9;
+            client.Update(now);
+            Assert.AreEqual(MatchClientState.Playing, client.State);
+            now += 0.1;
+            client.Update(now);
+            Assert.AreEqual(MatchClientState.Reconnecting, client.State);
+
+            // 접속은 되지만 서버가 답하지 않음
+            for (int i = 0; i < 44; i++)
+            {
+                now += 1;
+                client.Update(now);
+                Assert.AreEqual(MatchClientState.Reconnecting, client.State);
+            }
+
+            for (int i = 0; i < 6; i++)
+            {
+                now += 1;
+                client.Update(now);
+            }
+
+            Assert.AreEqual((MatchClientState.Offline, MatchClientError.Disconnected), (client.State, client.Error));
+            Assert.AreEqual("lost", events.Last());
+        }
+    }
+}
