@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="690" viewBox="0 0 920 690" role="img" aria-labelledby="ti de"><title id="ti">select 모델과 랭킹 서버 코드의 대응</title><desc id="de">왼쪽은 select 모델의 다섯 단계, 오른쪽은 각 단계를 구현한 TcpServer 코드입니다. 리스너와 A, B, C를 등록하고 기다린 뒤, 준비된 B만 처리하고 처음으로 돌아갑니다.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker></defs>
+<rect width="920" height="690" rx="12" fill="#ffffff"/>
+<text x="240" y="42" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="18" font-weight="700" fill="#24292f" text-anchor="middle">select 모델</text>
+<text x="690" y="42" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="18" font-weight="700" fill="#24292f" text-anchor="middle">랭킹 서버 (TcpServer::Poll)</text>
+<rect x="60" y="64" width="360" height="96" rx="8" fill="#f6f8fa" stroke="#d0d7de" />
+<rect x="490" y="64" width="400" height="96" rx="8" fill="#eefaf5" stroke="#5dcaa5" />
+<text x="78" y="92" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#24292f" text-anchor="start">지켜볼 소켓을 모두 등록</text>
+<text x="508" y="92" font-family="Consolas,Menlo,monospace" font-size="15" font-weight="700" fill="#085041" text-anchor="start">FD_SET</text>
+<text x="508" y="118" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">readable: 리스너와 모든 연결</text>
+<text x="508" y="141" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">writable: 보낼 ACK가 남은 연결만</text>
+<line x1="420" y1="112" x2="490" y2="112" stroke="#8c959f" stroke-dasharray="4 4"/>
+<line x1="240.0" y1="160" x2="240.0" y2="186" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="690.0" y1="160" x2="690.0" y2="186" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="60" y="186" width="360" height="96" rx="8" fill="#f6f8fa" stroke="#d0d7de" />
+<rect x="490" y="186" width="400" height="96" rx="8" fill="#eefaf5" stroke="#5dcaa5" />
+<text x="78" y="214" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#24292f" text-anchor="start">하나라도 준비될 때까지 대기</text>
+<text x="508" y="214" font-family="Consolas,Menlo,monospace" font-size="15" font-weight="700" fill="#085041" text-anchor="start">select(0, &amp;readable, &amp;writable, …)</text>
+<text x="508" y="240" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">모든 소켓을 여기서 한꺼번에 기다림</text>
+<text x="508" y="263" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">아무 일이 없어도 최대 200ms 뒤 반환</text>
+<line x1="420" y1="234" x2="490" y2="234" stroke="#8c959f" stroke-dasharray="4 4"/>
+<line x1="240.0" y1="282" x2="240.0" y2="308" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="690.0" y1="282" x2="690.0" y2="308" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="60" y="308" width="360" height="96" rx="8" fill="#f6f8fa" stroke="#d0d7de" />
+<rect x="490" y="308" width="400" height="96" rx="8" fill="#eefaf5" stroke="#5dcaa5" />
+<text x="78" y="336" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#24292f" text-anchor="start">준비된 소켓만 목록에 남음</text>
+<text x="508" y="336" font-family="Consolas,Menlo,monospace" font-size="15" font-weight="700" fill="#085041" text-anchor="start">FD_ISSET</text>
+<text x="508" y="362" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">리스너와 연결마다 목록에 남았는지 확인</text>
+<line x1="420" y1="356" x2="490" y2="356" stroke="#8c959f" stroke-dasharray="4 4"/>
+<line x1="240.0" y1="404" x2="240.0" y2="430" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="690.0" y1="404" x2="690.0" y2="430" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="60" y="430" width="360" height="96" rx="8" fill="#f6f8fa" stroke="#d0d7de" />
+<rect x="490" y="430" width="400" height="96" rx="8" fill="#eefaf5" stroke="#5dcaa5" />
+<text x="78" y="458" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#24292f" text-anchor="start">남은 소켓만 처리</text>
+<text x="508" y="458" font-family="Consolas,Menlo,monospace" font-size="15" font-weight="700" fill="#085041" text-anchor="start">AcceptAll / Receive / Send</text>
+<text x="508" y="484" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">리스너: 새 연결 수락</text>
+<text x="508" y="507" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">연결: 메시지 수신과 처리, ACK 송신</text>
+<line x1="420" y1="478" x2="490" y2="478" stroke="#8c959f" stroke-dasharray="4 4"/>
+<line x1="240.0" y1="526" x2="240.0" y2="552" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="690.0" y1="526" x2="690.0" y2="552" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="60" y="552" width="360" height="96" rx="8" fill="#f6f8fa" stroke="#d0d7de" />
+<rect x="490" y="552" width="400" height="96" rx="8" fill="#eefaf5" stroke="#5dcaa5" />
+<text x="78" y="580" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#24292f" text-anchor="start">목록을 새로 만들어 반복</text>
+<text x="508" y="580" font-family="Consolas,Menlo,monospace" font-size="15" font-weight="700" fill="#085041" text-anchor="start">CloseMarked</text>
+<text x="508" y="606" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">끝난 연결을 정리하고 Poll 종료</text>
+<text x="508" y="629" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">main이 종료 요청 전까지 Poll을 반복</text>
+<line x1="420" y1="600" x2="490" y2="600" stroke="#8c959f" stroke-dasharray="4 4"/>
+<rect x="78" y="110" width="74" height="34" rx="8" fill="#eaeef2" stroke="#8c959f" />
+<text x="115" y="132" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">리스너</text>
+<rect x="78" y="354" width="74" height="34" rx="8" fill="#ffffff" stroke="#afb8c1" stroke-dasharray="4 4"/>
+<text x="115" y="376" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#6e7781" text-anchor="middle">리스너</text>
+<rect x="161" y="110" width="74" height="34" rx="8" fill="#eaeef2" stroke="#8c959f" />
+<text x="198" y="132" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">A</text>
+<rect x="161" y="354" width="74" height="34" rx="8" fill="#ffffff" stroke="#afb8c1" stroke-dasharray="4 4"/>
+<text x="198" y="376" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#6e7781" text-anchor="middle">A</text>
+<rect x="244" y="110" width="74" height="34" rx="8" fill="#eaeef2" stroke="#8c959f" />
+<text x="281" y="132" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">B</text>
+<rect x="244" y="354" width="74" height="34" rx="8" fill="#c6f0e0" stroke="#0f6e56" stroke-width="2"/>
+<text x="281" y="376" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#085041" text-anchor="middle">B</text>
+<rect x="327" y="110" width="74" height="34" rx="8" fill="#eaeef2" stroke="#8c959f" />
+<text x="364" y="132" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">C</text>
+<rect x="327" y="354" width="74" height="34" rx="8" fill="#ffffff" stroke="#afb8c1" stroke-dasharray="4 4"/>
+<text x="364" y="376" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#6e7781" text-anchor="middle">C</text>
+<text x="78" y="248" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">예: B가 데이터를 보내면 깨어남</text>
+<rect x="78" y="476" width="74" height="34" rx="8" fill="#c6f0e0" stroke="#0f6e56" stroke-width="2"/>
+<text x="115" y="498" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#085041" text-anchor="middle">B</text>
+<line x1="156" y1="493" x2="196" y2="493" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="206" y="498" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">recv로 읽기</text>
+<text x="78" y="614" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="start">select가 목록을 바꿨으므로 다시 등록</text>
+<path d="M60 600H30V112H59" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+</svg>
