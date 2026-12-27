@@ -117,7 +117,7 @@ namespace PokerDefense.UI
         }
 
         // 계급이 바뀌었으면 승급이나 강등으로 적음
-        static string RpText(MatchResult result)
+        string RpText(MatchResult result)
         {
             if (result == null)
             {
@@ -127,7 +127,8 @@ namespace PokerDefense.UI
             string tier = MatchTierNames.Of(result.TierAfter);
             string change = result.TierAfter > result.TierBefore ? Loc.F("match.tier_up", tier)
                 : result.TierAfter < result.TierBefore ? Loc.F("match.tier_down", tier) : tier;
-            return $"<color={UiStyle.GoldHex}>{change}</color>   {result.RpAfter} RP ({(long)result.RpAfter - result.RpBefore:+0;-0;0})";
+            return MatchTierNames.Badge(rp, result.TierAfter)
+                + $"<color={UiStyle.GoldHex}>{change}</color>   {result.RpAfter} RP ({(long)result.RpAfter - result.RpBefore:+0;-0;0})";
         }
 
         // 첫 줄은 이름, 그 아래 세 줄 중 승부를 가른 줄(decided)만 금색

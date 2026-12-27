@@ -287,12 +287,12 @@ namespace
 
 TEST(대전_메시지는_고정_바이트열과_같다)
 {
-    CHECK(Hex(EncodeLogin({"v7", false, {}})) == "0101" "027637" "00");
+    CHECK(Hex(EncodeLogin({"v7", false, {}})) == "0201" "027637" "00");
 
     LoginResult result;
     result.name = "Ace1";
     result.rp = 1000;
-    result.tier = Tier::Regular;
+    result.tier = Tier::SilverII;
     result.hasToken = true;
     result.token.fill(0xAB);
     std::string token;
@@ -301,28 +301,28 @@ TEST(대전_메시지는_고정_바이트열과_같다)
         token += "ab";
     }
 
-    CHECK(Hex(EncodeLoginResult(result)) == "0102" "00" "0441636531" "000003e8" "01" "0000000000000000" "20" + token);
-    CHECK(Hex(EncodeMatchFound({0x0102030405060708, "Ace1", 1000, Tier::Regular})) == "0106" "0102030405060708" "0441636531" "000003e8" "01");
-    CHECK(Hex(EncodeMatchResult({1, Outcome::Win, EndReason::Damage, 1090, 1114, Tier::Regular, Tier::HighRoller}))
-        == "0108" "0000000000000001" "01" "01" "00000442" "0000045a" "01" "02");
+    CHECK(Hex(EncodeLoginResult(result)) == "0202" "00" "0441636531" "000003e8" "04" "0000000000000000" "20" + token);
+    CHECK(Hex(EncodeMatchFound({0x0102030405060708, "Ace1", 1000, Tier::SilverII})) == "0206" "0102030405060708" "0441636531" "000003e8" "04");
+    CHECK(Hex(EncodeMatchResult({1, Outcome::Win, EndReason::Damage, 1090, 1114, Tier::SilverI, Tier::GoldIII}))
+        == "0208" "0000000000000001" "01" "01" "00000442" "0000045a" "05" "06");
 
     Deal deal{0, 1, 2, 3, 4, 5, 6, 7, 8, 51};
     WaveStart wave{3, 30000, 60000, deal};
     const std::string waveHex = "03" "00007530" "0000ea60" "00010203040506070833";
-    CHECK(Hex(EncodeWaveStart(wave)) == "010b" + waveHex);
+    CHECK(Hex(EncodeWaveStart(wave)) == "020b" + waveHex);
 
     HandMessage hand{3, {{4, 0}, 2}, HandCategory::Flush};
-    CHECK(Hex(EncodeHandConfirm(hand)) == "010c" "03" "020400" "02" "05");
-    CHECK(Hex(EncodeHandConfirmed({true, hand})) == "010d" "01" "03" "020400" "02" "05");
-    CHECK(Hex(EncodeHandReveal({3, {}, HandCategory::HighCard})) == "010e" "03" "00" "ff" "00");
+    CHECK(Hex(EncodeHandConfirm(hand)) == "020c" "03" "020400" "02" "05");
+    CHECK(Hex(EncodeHandConfirmed({true, hand})) == "020d" "01" "03" "020400" "02" "05");
+    CHECK(Hex(EncodeHandReveal({3, {}, HandCategory::HighCard})) == "020e" "03" "00" "ff" "00");
     BoardAction action{3, 258, 600, ActionType::Merge, 14, 2};
-    CHECK(Hex(EncodeBoardAction(action)) == "010f" "03" "0102" "0258" "05" "0e" "02");
-    CHECK(Hex(EncodeOpponentAction(action)) == "0110" "03" "0102" "0258" "05" "0e" "02");
-    CHECK(Hex(EncodeReady(3)) == "0111" "03");
-    CHECK(Hex(EncodeCombatStart(3)) == "0112" "03");
-    CHECK(Hex(EncodeWaveResult({3, 7, 30000})) == "0113" "03" "0007" "00007530");
-    CHECK(Hex(EncodeOpponentState({20, true, false, true, 7, 30000})) == "0114" "14" "01" "00" "01" "00000007" "00007530");
-    CHECK(Hex(EncodeMatchResume({1, 9})) == "0115" "0000000000000001" "0009");
+    CHECK(Hex(EncodeBoardAction(action)) == "020f" "03" "0102" "0258" "05" "0e" "02");
+    CHECK(Hex(EncodeOpponentAction(action)) == "0210" "03" "0102" "0258" "05" "0e" "02");
+    CHECK(Hex(EncodeReady(3)) == "0211" "03");
+    CHECK(Hex(EncodeCombatStart(3)) == "0212" "03");
+    CHECK(Hex(EncodeWaveResult({3, 7, 30000})) == "0213" "03" "0007" "00007530");
+    CHECK(Hex(EncodeOpponentState({20, true, false, true, 7, 30000})) == "0214" "14" "01" "00" "01" "00000007" "00007530");
+    CHECK(Hex(EncodeMatchResume({1, 9})) == "0215" "0000000000000001" "0009");
 
     MatchState state;
     state.matchId = 1;
@@ -333,7 +333,7 @@ TEST(대전_메시지는_고정_바이트열과_같다)
     state.confirmed = true;
     state.ready = true;
     state.wave = wave;
-    CHECK(Hex(EncodeMatchState(state)) == "0116" "0000000000000001" "01" "000003e8" "14" "0009" "01" "01" "00" + waveHex);
+    CHECK(Hex(EncodeMatchState(state)) == "0216" "0000000000000001" "01" "000003e8" "14" "0009" "01" "01" "00" + waveHex);
 }
 
 TEST(로그인_메시지는_길이가_어긋나면_읽지_않는다)
@@ -431,8 +431,8 @@ TEST(대전이_끝나면_저장한_뒤에_결과를_알리고_방을_없앤다)
     MatchResult lost, won;
     CHECK(DecodeMatchResult(fake.sent[1].back(), lost) && lost.outcome == Outcome::Lose);
     CHECK(DecodeMatchResult(fake.sent[2].back(), won) && won.outcome == Outcome::Win && won.reason == EndReason::Surrender);
-    CHECK(lost.rpBefore == 1000 && lost.rpAfter == 890 && lost.tierBefore == Tier::Regular && lost.tierAfter == Tier::Rookie);
-    CHECK(won.rpAfter == 1110 && won.tierAfter == Tier::HighRoller);
+    CHECK(lost.rpBefore == 1000 && lost.rpAfter == 890 && lost.tierBefore == Tier::SilverII && lost.tierAfter == Tier::BronzeI);
+    CHECK(won.rpAfter == 1110 && won.tierAfter == Tier::GoldIII);
     CHECK(fake.lobby.RoomCount() == 0);
 
     // 늦게 도착한 대전 메시지는 무시하고, 바로 다시 대기할 수 있음
@@ -632,8 +632,17 @@ TEST(RP는_결과와_상대에_따라_바뀐다)
     CHECK(UpdateRp(1000, 10, 1400, Outcome::Win) == 1022 && UpdateRp(1400, 10, 1000, Outcome::Win) == 1402);
     CHECK(UpdateRp(5, 10, 5, Outcome::Lose) == 0);
     CHECK(UpdateRp(1000, 0, 1000, Outcome::Void) == 1000);
-    CHECK(TierOf(899, DefaultTiers) == Tier::Rookie && TierOf(900, DefaultTiers) == Tier::Regular);
-    CHECK(TierOf(1500, DefaultTiers) == Tier::Legend);
+    CHECK(TierOf(899, DefaultTiers) == Tier::BronzeI && TierOf(900, DefaultTiers) == Tier::SilverIII);
+    constexpr uint32_t starts[] = {0, 767, 834, 900, 967, 1034, 1100, 1167, 1234, 1300, 1367, 1434, 1500, 1567, 1634, 1700};
+    for (int i = 1; i < 16; ++i)
+    {
+        CHECK(TierOf(starts[i] - 1, DefaultTiers) == static_cast<Tier>(i - 1));
+        CHECK(TierOf(starts[i], DefaultTiers) == static_cast<Tier>(i));
+    }
+    CHECK(TierOf(1000, DefaultTiers) == Tier::SilverII);
+    CHECK(TierOf(UINT32_MAX, DefaultTiers) == Tier::Royal);
+    CHECK(TierOf(1950, {900, 1050, 1350, 1650}) == Tier::Royal);
+    CHECK(TierOf(1200, {900, 1050, 1350, 1650}) == Tier::GoldII);
 }
 
 TEST(대전_기록과_RP는_한_번만_함께_저장된다)

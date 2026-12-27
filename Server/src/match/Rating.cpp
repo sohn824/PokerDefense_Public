@@ -15,7 +15,17 @@ namespace match
 
     Tier TierOf(uint32_t rp, const TierLimits& limits)
     {
-        return static_cast<Tier>(std::upper_bound(limits.begin(), limits.end(), rp) - limits.begin());
+        const auto group = std::upper_bound(limits.begin(), limits.end(), rp) - limits.begin();
+        // 브론즈와 다이아는 한쪽 끝이 없어 각각 실버와 플래티넘의 구간 폭을 씀
+        const auto interval = std::clamp<int>(static_cast<int>(group), 1, 3);
+        const int64_t width = std::max<int64_t>(1, int64_t(limits[interval]) - limits[interval - 1]);
+        const int64_t start = group == 0 ? int64_t(limits[0]) - width : limits[group - 1];
+        if (static_cast<size_t>(group) == limits.size() && int64_t(rp) >= start + width)
+        {
+            return Tier::Royal;
+        }
+        const auto division = std::clamp<int64_t>((int64_t(rp) - start) * 3 / width, 0, 2);
+        return static_cast<Tier>(group * 3 + division);
     }
 
     uint32_t UpdateRp(uint32_t rp, int64_t games, uint32_t opponentRp, Outcome outcome)

@@ -18,7 +18,7 @@ namespace PokerDefense.Game
     public static class MatchProtocol
     {
         // 프로토콜 형식이 바뀌면 이 값을 올림
-        public const byte Version = 1;
+        public const byte Version = 2;
 
         // 본문 최대 크기, 넘으면 연결을 끊음
         public const int MaxPayloadSize = 1024;
@@ -131,7 +131,7 @@ namespace PokerDefense.Game
 
             int tokenSize = reader.ReadByte();
             result.Token = tokenSize == 0 ? null : reader.ReadBytes(tokenSize);
-            return Complete(reader) && result.Status <= MatchLoginStatus.UnsupportedRuleset && result.Tier <= MatchTier.Legend
+            return Complete(reader) && result.Status <= MatchLoginStatus.UnsupportedRuleset && result.Tier <= MatchTier.Royal
                 && (tokenSize == 0 || tokenSize == TokenSize);
         }
 
@@ -145,7 +145,7 @@ namespace PokerDefense.Game
                 OpponentRp = reader.ReadUInt32(),
                 OpponentTier = (MatchTier)reader.ReadByte(),
             };
-            return Complete(reader) && found.OpponentTier <= MatchTier.Legend;
+            return Complete(reader) && found.OpponentTier <= MatchTier.Royal;
         }
 
         public static bool TryDecodeWaveStart(byte[] payload, out MatchWaveStart start)
@@ -219,7 +219,7 @@ namespace PokerDefense.Game
                 TierAfter = (MatchTier)reader.ReadByte(),
             };
             return Complete(reader) && result.Outcome <= MatchOutcome.Void && result.Reason <= MatchEndReason.ServerError
-                && result.TierBefore <= MatchTier.Legend && result.TierAfter <= MatchTier.Legend;
+                && result.TierBefore <= MatchTier.Royal && result.TierAfter <= MatchTier.Royal;
         }
 
         public static bool TryDecodeMatchState(byte[] payload, out MatchState state)

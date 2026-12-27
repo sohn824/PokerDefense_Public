@@ -56,7 +56,7 @@ int main(int argc, char** argv)
         }
         else if (std::strcmp(argv[i], "--tiers") == 0 && ReadTiers(argv[i + 1], tiers) == false)
         {
-            Log("--tiers 값이 잘못됨, 레귤러부터 레전드까지 시작 RP 4개를 작은 순서로 적어야 함 (예: 900,1100,1300,1500)");
+            Log("--tiers 값이 잘못됨, 실버부터 다이아까지 시작 RP 4개를 작은 순서로 적어야 함 (예: 900,1100,1300,1500)");
             return 1;
         }
     }

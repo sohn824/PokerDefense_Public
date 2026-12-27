@@ -27,7 +27,7 @@ namespace match
      */
 
     // 프로토콜 형식이 바뀌면 이 값을 올림
-    constexpr uint8_t ProtocolVersion = 1;
+    constexpr uint8_t ProtocolVersion = 2;
 
     // 본문 최대 크기, 넘으면 연결 끊음
     constexpr uint32_t MaxPayloadSize = 1024;
@@ -74,11 +74,22 @@ namespace match
     // RP로 정하는 계급, 구간은 서버만 앎 (Rating.h)
     enum class Tier : uint8_t
     {
-        Rookie = 0,
-        Regular = 1,
-        HighRoller = 2,
-        Shark = 3,
-        Legend = 4,
+        BronzeIII = 0,
+        BronzeII = 1,
+        BronzeI = 2,
+        SilverIII = 3,
+        SilverII = 4,
+        SilverI = 5,
+        GoldIII = 6,
+        GoldII = 7,
+        GoldI = 8,
+        PlatinumIII = 9,
+        PlatinumII = 10,
+        PlatinumI = 11,
+        DiamondIII = 12,
+        DiamondII = 13,
+        DiamondI = 14,
+        Royal = 15,
     };
 
     // 계정의 주인임을 증명하는 무작위 값, 서버가 만들어 기기에 한 번만 줌
@@ -96,7 +107,7 @@ namespace match
         LoginStatus status = LoginStatus::Ok;
         std::string name;
         uint32_t rp = 0;
-        Tier tier = Tier::Rookie;
+        Tier tier = Tier::BronzeIII;
         uint64_t matchId = 0;   // 이어서 할 대전이 있으면 그 번호, 없으면 0
         bool hasToken = false;  // 계정을 새로 만들었을 때만 true
         Token token{};
@@ -107,7 +118,7 @@ namespace match
         uint64_t matchId = 0;
         std::string opponentName;
         uint32_t opponentRp = 0;
-        Tier opponentTier = Tier::Rookie;
+        Tier opponentTier = Tier::BronzeIII;
     };
 
     struct WaveStart
@@ -200,8 +211,8 @@ namespace match
         // 내 RP와 계급, 무효면 전과 후가 같음
         uint32_t rpBefore = 0;
         uint32_t rpAfter = 0;
-        Tier tierBefore = Tier::Rookie;
-        Tier tierAfter = Tier::Rookie;
+        Tier tierBefore = Tier::BronzeIII;
+        Tier tierAfter = Tier::BronzeIII;
     };
 
     // MatchFound를 받자마자 보내고(대전을 받았다는 뜻), 다시 접속했을 때도 보냄

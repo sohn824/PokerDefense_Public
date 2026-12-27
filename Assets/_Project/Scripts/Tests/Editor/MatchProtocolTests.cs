@@ -29,64 +29,73 @@ namespace PokerDefense.Tests
         {
             byte[] token = Enumerable.Range(0, 32).Select(i => (byte)i).ToArray();
             string rulesetHex = "0c" + "68616e642d6c6f6f702d7637";
-            Assert.AreEqual("0101" + rulesetHex + "00", Hex(MatchProtocol.EncodeLogin("hand-loop-v7", null)));
-            Assert.AreEqual("0101" + rulesetHex + "20" + Hex(token), Hex(MatchProtocol.EncodeLogin("hand-loop-v7", token)));
-            Assert.AreEqual("0103", Hex(MatchProtocol.Encode(MatchMessageType.QueueJoin)));
+            Assert.AreEqual("0201" + rulesetHex + "00", Hex(MatchProtocol.EncodeLogin("hand-loop-v7", null)));
+            Assert.AreEqual("0201" + rulesetHex + "20" + Hex(token), Hex(MatchProtocol.EncodeLogin("hand-loop-v7", token)));
+            Assert.AreEqual("0203", Hex(MatchProtocol.Encode(MatchMessageType.QueueJoin)));
 
             MatchHand hand = new MatchHand { Wave = 3, Exchanged = new[] { 4, 0 }, JokerSlot = 2, Category = HandCategory.Flush };
-            Assert.AreEqual("010c" + "03" + "020400" + "02" + "05", Hex(MatchProtocol.EncodeHandConfirm(hand)));
+            Assert.AreEqual("020c" + "03" + "020400" + "02" + "05", Hex(MatchProtocol.EncodeHandConfirm(hand)));
             MatchAction action = new MatchAction { Wave = 3, Sequence = 258, Tick = 600, Type = MatchActionType.Merge, From = 14, To = 2 };
-            Assert.AreEqual("010f" + "03" + "0102" + "0258" + "05" + "0e" + "02", Hex(MatchProtocol.EncodeBoardAction(action)));
-            Assert.AreEqual("0111" + "03", Hex(MatchProtocol.EncodeReady(3)));
+            Assert.AreEqual("020f" + "03" + "0102" + "0258" + "05" + "0e" + "02", Hex(MatchProtocol.EncodeBoardAction(action)));
+            Assert.AreEqual("0211" + "03", Hex(MatchProtocol.EncodeReady(3)));
             MatchWaveResult result = new MatchWaveResult { Wave = 3, Damage = 7, CombatMs = 30000 };
-            Assert.AreEqual("0113" + "03" + "0007" + "00007530", Hex(MatchProtocol.EncodeWaveResult(result)));
-            Assert.AreEqual("0115" + "0000000000000001" + "0009", Hex(MatchProtocol.EncodeMatchResume(1, 9)));
+            Assert.AreEqual("0213" + "03" + "0007" + "00007530", Hex(MatchProtocol.EncodeWaveResult(result)));
+            Assert.AreEqual("0215" + "0000000000000001" + "0009", Hex(MatchProtocol.EncodeMatchResume(1, 9)));
         }
 
         [Test]
         public void 받는_메시지는_서버가_보낸_값_그대로_읽는다()
         {
             Assert.IsTrue(MatchProtocol.TryDecodeLoginResult(
-                Bytes("0102" + "00" + "07" + "41636530303432" + "000003e8" + "01" + "0000000000000005" + "00"), out MatchLoginResult login));
+                Bytes("0202" + "00" + "07" + "41636530303432" + "000003e8" + "04" + "0000000000000005" + "00"), out MatchLoginResult login));
             Assert.AreEqual((MatchLoginStatus.Ok, "Ace0042", 1000u, 5ul), (login.Status, login.Name, login.Rp, login.MatchId));
-            Assert.AreEqual(MatchTier.Regular, login.Tier);
+            Assert.AreEqual(MatchTier.SilverII, login.Tier);
             Assert.IsNull(login.Token);
 
-            Assert.IsTrue(MatchProtocol.TryDecodeWaveStart(Bytes("010b" + WaveHex), out MatchWaveStart wave));
+            Assert.IsTrue(MatchProtocol.TryDecodeWaveStart(Bytes("020b" + WaveHex), out MatchWaveStart wave));
             Assert.AreEqual((3, 30000u, 60000u), (wave.Wave, wave.PrepareMs, wave.BankMs));
             CollectionAssert.AreEqual(Hand.Of("2s 2h 2d 2c 3s 3h 3d 3c 4s Ac"), wave.Deal);
 
-            Assert.IsTrue(MatchProtocol.TryDecodeHandConfirmed(Bytes("010d" + "01" + "03" + "020400" + "02" + "05"), out MatchHandConfirmed confirmed));
+            Assert.IsTrue(MatchProtocol.TryDecodeHandConfirmed(Bytes("020d" + "01" + "03" + "020400" + "02" + "05"), out MatchHandConfirmed confirmed));
             Assert.IsTrue(confirmed.Automatic);
             CollectionAssert.AreEqual(new[] { 4, 0 }, confirmed.Hand.Exchanged);
             Assert.AreEqual((3, 2, HandCategory.Flush), (confirmed.Hand.Wave, confirmed.Hand.JokerSlot, confirmed.Hand.Category));
-            Assert.IsTrue(MatchProtocol.TryDecodeHandReveal(Bytes("010e" + "03" + "00" + "ff" + "00"), out MatchHand reveal));
+            Assert.IsTrue(MatchProtocol.TryDecodeHandReveal(Bytes("020e" + "03" + "00" + "ff" + "00"), out MatchHand reveal));
             Assert.AreEqual(MatchHand.NoJoker, reveal.JokerSlot);
 
-            Assert.IsTrue(MatchProtocol.TryDecodeOpponentAction(Bytes("0110" + "03" + "0102" + "0258" + "05" + "0e" + "02"), out MatchAction action));
+            Assert.IsTrue(MatchProtocol.TryDecodeOpponentAction(Bytes("0210" + "03" + "0102" + "0258" + "05" + "0e" + "02"), out MatchAction action));
             Assert.AreEqual((3, 258, 600, MatchActionType.Merge, 14, 2),
                 (action.Wave, action.Sequence, action.Tick, action.Type, action.From, action.To));
-            Assert.IsTrue(MatchProtocol.TryDecodeCombatStart(Bytes("0112" + "03"), out int combatWave));
+            Assert.IsTrue(MatchProtocol.TryDecodeCombatStart(Bytes("0212" + "03"), out int combatWave));
             Assert.AreEqual(3, combatWave);
-            Assert.IsTrue(MatchProtocol.TryDecodeOpponentState(Bytes("0114" + "14" + "01" + "00" + "01" + "00000007" + "00007530"), out MatchOpponentState opponent));
+            Assert.IsTrue(MatchProtocol.TryDecodeOpponentState(Bytes("0214" + "14" + "01" + "00" + "01" + "00000007" + "00007530"), out MatchOpponentState opponent));
             Assert.AreEqual((20, true, false, true), (opponent.Life, opponent.Confirmed, opponent.Ready, opponent.Connected));
             Assert.AreEqual((7u, 30000u), (opponent.TotalDamage, opponent.TotalCombatMs));
             Assert.IsTrue(MatchProtocol.TryDecodeMatchResult(
-                Bytes("0108" + "0000000000000001" + "01" + "01" + "00000442" + "0000045a" + "01" + "02"), out MatchResult result));
+                Bytes("0208" + "0000000000000001" + "01" + "01" + "00000442" + "0000045a" + "05" + "06"), out MatchResult result));
             Assert.AreEqual((1ul, MatchOutcome.Win, MatchEndReason.Damage), (result.MatchId, result.Outcome, result.Reason));
-            Assert.AreEqual((1090u, 1114u, MatchTier.Regular, MatchTier.HighRoller),
+            Assert.AreEqual((1090u, 1114u, MatchTier.SilverI, MatchTier.GoldIII),
                 (result.RpBefore, result.RpAfter, result.TierBefore, result.TierAfter));
 
             Assert.IsTrue(MatchProtocol.TryDecodeMatchState(
-                Bytes("0116" + "0000000000000001" + "01" + "000003e8" + "14" + "0009" + "01" + "01" + "00" + WaveHex), out MatchState state));
+                Bytes("0216" + "0000000000000001" + "01" + "000003e8" + "14" + "0009" + "01" + "01" + "00" + WaveHex), out MatchState state));
             Assert.AreEqual((MatchPhase.Fighting, 1000u, 20, 9, true, true, false, 3),
                 (state.Phase, state.PhaseMs, state.Life, state.NextSequence, state.Confirmed, state.Ready, state.HasResult, state.Wave.Wave));
         }
 
         [Test]
+        public void 로열까지_상대_계급을_읽는다()
+        {
+            const string found = "0206" + "0000000000000001" + "0142" + "000006a4";
+            Assert.IsTrue(MatchProtocol.TryDecodeMatchFound(Bytes(found + "0f"), out MatchFound opponent));
+            Assert.AreEqual(MatchTier.Royal, opponent.OpponentTier);
+            Assert.IsFalse(MatchProtocol.TryDecodeMatchFound(Bytes(found + "10"), out _));
+        }
+
+        [Test]
         public void 바이트가_모자라거나_남거나_없는_값이면_거절한다()
         {
-            byte[] valid = Bytes("010b" + WaveHex);
+            byte[] valid = Bytes("020b" + WaveHex);
             for (int length = 2; length < valid.Length; length++)
             {
                 Assert.IsFalse(MatchProtocol.TryDecodeWaveStart(valid.Take(length).ToArray(), out _), "길이 " + length);
@@ -95,9 +104,9 @@ namespace PokerDefense.Tests
             Assert.IsFalse(MatchProtocol.TryDecodeWaveStart(valid.Append((byte)0).ToArray(), out _));
             valid[valid.Length - 1] = 52;
             Assert.IsFalse(MatchProtocol.TryDecodeWaveStart(valid, out _), "없는 카드");
-            Assert.IsFalse(MatchProtocol.TryDecodeHandReveal(Bytes("010e" + "03" + "0105" + "ff" + "00"), out _), "없는 손패 자리");
-            Assert.IsFalse(MatchProtocol.TryDecodeOpponentAction(Bytes("0110" + "03" + "0000" + "0000" + "03" + "0f" + "00"), out _), "없는 보드 칸");
-            Assert.IsFalse(MatchProtocol.TryReadType(Bytes("0205"), out _), "다른 버전");
+            Assert.IsFalse(MatchProtocol.TryDecodeHandReveal(Bytes("020e" + "03" + "0105" + "ff" + "00"), out _), "없는 손패 자리");
+            Assert.IsFalse(MatchProtocol.TryDecodeOpponentAction(Bytes("0210" + "03" + "0000" + "0000" + "03" + "0f" + "00"), out _), "없는 보드 칸");
+            Assert.IsFalse(MatchProtocol.TryReadType(Bytes("0105"), out _), "다른 버전");
         }
 
         [Test]

@@ -16,7 +16,7 @@ namespace match
         uint32_t after = 0;
     };
 
-    // 레귤러부터 레전드까지, 계급마다 시작하는 RP (오름차순)
+    // 실버부터 다이아까지, 계급마다 시작하는 RP (오름차순)
     using TierLimits = std::array<uint32_t, 4>;
     constexpr TierLimits DefaultTiers{900, 1100, 1300, 1500};
 

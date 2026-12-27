@@ -44,11 +44,22 @@ namespace PokerDefense.Game
     // RP로 정하는 계급, 구간은 서버가 정하므로 게임은 모름
     public enum MatchTier : byte
     {
-        Rookie = 0,
-        Regular = 1,
-        HighRoller = 2,
-        Shark = 3,
-        Legend = 4,
+        BronzeIII = 0,
+        BronzeII = 1,
+        BronzeI = 2,
+        SilverIII = 3,
+        SilverII = 4,
+        SilverI = 5,
+        GoldIII = 6,
+        GoldII = 7,
+        GoldI = 8,
+        PlatinumIII = 9,
+        PlatinumII = 10,
+        PlatinumI = 11,
+        DiamondIII = 12,
+        DiamondII = 13,
+        DiamondI = 14,
+        Royal = 15,
     }
 
     public sealed class MatchLoginResult

@@ -181,7 +181,9 @@ namespace PokerDefense.UI
             board.sizeDelta = new Vector2(width, height);
             content.localScale = Vector3.one * (width / (ViewWidth * CellPixels));
 
-            nameLabel.text = $"{client.Opponent.OpponentName}   <color={UiStyle.GoldHex}>{MatchTierNames.Of(client.Opponent.OpponentTier)}</color>";
+            var tier = client.Opponent.OpponentTier;
+            string rank = large || tier == MatchTier.Royal ? MatchTierNames.Of(tier) : MatchTierNames.Division(tier);
+            nameLabel.text = $"{MatchTierNames.Badge(nameLabel, tier)}<color={UiStyle.GoldHex}>{rank}</color>  {client.Opponent.OpponentName}";
             sizeLabel.text = canExpand == false ? string.Empty : Loc.T(large ? "match.view_shrink" : "match.view_expand");
             return true;
         }
