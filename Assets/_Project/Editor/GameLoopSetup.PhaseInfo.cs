@@ -43,6 +43,7 @@ namespace PokerDefense.Editor
             Set(panel, "combat", UnityEngine.Object.FindAnyObjectByType<CombatController>());
             Set(panel, "flow", UnityEngine.Object.FindAnyObjectByType<GameFlowController>());
             Set(panel, "info", UnityEngine.Object.FindAnyObjectByType<UnitInfoCard>(FindObjectsInactive.Include));
+            Set(panel, "opponent", UnityEngine.Object.FindAnyObjectByType<OpponentScreen>());
             Set(panel, "situationCard", screen.Find("SituationCard"));
             Set(panel, "bottomArea", screen.Find("BottomActionArea"));
             Set(panel, "template", screen.Find("SituationCard/UnitCard/Body").GetComponent<TMP_Text>());

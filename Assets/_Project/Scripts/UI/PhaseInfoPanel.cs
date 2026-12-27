@@ -12,6 +12,7 @@ namespace PokerDefense.UI
      * 손패가 없는 배치·전투 단계에 아래 펠트의 빈 자리를 채우는 정보판
      * 배치 단계 - 이번 웨이브의 적 종류별 수와 특성, 제한 시간
      * 전투 단계 - 남은 시간 막대, 남은 적 수, 유닛별 피해(상위 몇 기)를 실시간으로 보여줌
+     * 대전에서 상대 화면(OpponentScreen)이 옆에 보이면 왼쪽 반으로 좁아지고, 상대 화면을 크게 보면 숨음
      * 위는 상황 카드 아래에 붙이고, 높이는 내용만큼이되 행동 버튼 위를 넘지 않음 (상황 카드는 유닛 정보에 따라 길어짐)
      * 줄과 글은 Awake에서 코드로 만듦 (씬에는 루트와 참조만 둠)
      */
@@ -34,8 +35,11 @@ namespace PokerDefense.UI
         [Tooltip("글꼴을 빌려 올 글")]
         [SerializeField] TMP_Text template;
 
+        [Tooltip("대전에서 옆에 보이는 상대 화면")]
+        [SerializeField] OpponentScreen opponent;
+
         // 판 바깥 여백과 안쪽 여백
-        const float Gap = 22f;
+        internal const float Gap = 22f;
         const float Pad = 30f;
 
         // 이보다 낮으면 판을 숨김 (상황 카드가 길게 늘어난 경우)
@@ -82,6 +86,9 @@ namespace PokerDefense.UI
         RectTransform timeFill;
         readonly List<Row> rows = new List<Row>();
 
+        // 상대 화면이 옆에 있어 왼쪽 반으로 좁아졌는지
+        bool narrow;
+
         float nextDamage;
         int damageRows;
 
@@ -109,8 +116,7 @@ namespace PokerDefense.UI
             header.fontStyle = FontStyles.Bold;
             headerRight = Text("HeaderRight", CaptionSize, TextAlignmentOptions.Right);
             headerRight.color = UiStyle.TextBody;
-            Place(header.rectTransform, Pad, -Pad, -Pad * 2f, HeaderHeight);
-            Place(headerRight.rectTransform, Pad, -Pad, -Pad * 2f, HeaderHeight);
+            LayoutHeader();
 
             timeTrack = Bar("TimeTrack", rect, out timeFill, UiStyle.SliderFill);
             Place(timeTrack, Pad, -Pad - HeaderHeight - 6f, -Pad * 2f, BarHeight);
@@ -122,7 +128,7 @@ namespace PokerDefense.UI
             WaveDefinition wave = s.CurrentWave;
             bool fighting = combat.IsFighting;
             bool show = wave != null && flow.IsFinished == false && s.IsGameOver == false
-                        && (fighting || round.Phase != RoundPhase.Exchange);
+                        && (fighting || round.Phase != RoundPhase.Exchange) && opponent.IsExpanded == false;
 
             if (show && Layout() == false)
             {
@@ -176,13 +182,47 @@ namespace PokerDefense.UI
                 return false;
             }
 
-            rect.anchoredPosition = new Vector2(0f, top);
-            rect.sizeDelta = new Vector2(situationCard.rect.width - Gap * 2f, height);
+            if (narrow != opponent.IsShown)
+            {
+                narrow = opponent.IsShown;
+                LayoutHeader();
+            }
+
+            float beside = narrow ? opponent.Width + Gap : 0f;
+            rect.anchoredPosition = new Vector2(-beside * 0.5f, top);
+            rect.sizeDelta = new Vector2(situationCard.rect.width - Gap * 2f - beside, height);
             return true;
         }
 
+        // 머리 줄 - 넓으면 양 끝에 놓고, 좁으면 겹치지 않게 반씩 나눠 넘치는 글을 줄임
+        void LayoutHeader()
+        {
+            foreach (TMP_Text text in new[] { header, headerRight })
+            {
+                Place(text.rectTransform, Pad, -Pad, -Pad * 2f, HeaderHeight);
+                Fit(text, text == header ? BodySize : CaptionSize);
+            }
+
+            header.rectTransform.anchorMax = new Vector2(narrow ? 0.5f : 1f, 1f);
+            headerRight.rectTransform.anchorMin = new Vector2(narrow ? 0.5f : 0f, 1f);
+            if (narrow)
+            {
+                header.rectTransform.sizeDelta = headerRight.rectTransform.sizeDelta = new Vector2(-Pad - 6f, HeaderHeight);
+                headerRight.rectTransform.anchoredPosition = new Vector2(6f, -Pad);
+            }
+        }
+
+        // 좁은 판에서만 글을 폭에 맞춰 줄임
+        void Fit(TMP_Text text, float size)
+        {
+            text.enableAutoSizing = narrow;
+            text.fontSizeMin = 18f;
+            text.fontSizeMax = size;
+            text.fontSize = size;
+        }
+
         // other 안의 y 위치를 parent 기준 y로 바꿈
-        static float LocalY(RectTransform other, float y, RectTransform parent)
+        internal static float LocalY(RectTransform other, float y, RectTransform parent)
         {
             Vector3 world = other.TransformPoint(new Vector3(0f, y, 0f));
             return parent.InverseTransformPoint(world).y - parent.rect.center.y;
@@ -225,7 +265,7 @@ namespace PokerDefense.UI
                 row.Track.gameObject.SetActive(false);
                 string name = type == EnemyType.Boss ? $"<color=#E8894F>{EnemyTypeNames.Of(type)}</color>" : EnemyTypeNames.Of(type);
                 row.Name.text = $"<b>{name}</b> × {n}";
-                row.Note.text = EnemyTypeNames.TraitOf(type);
+                row.Note.text = narrow ? string.Empty : EnemyTypeNames.TraitOf(type);
             }
             HideRowsFrom(shown);
             FitTo(HeaderHeight + shown * RowHeight);
@@ -340,7 +380,8 @@ namespace PokerDefense.UI
             float textLeft = PortraitSize + 20f;
             float textTop = Mathf.Lerp(0f, -4f, t);
             Place(row.Portrait.rectTransform, (PortraitSize - portrait) * 0.5f, -(height - portrait) * 0.5f, portrait, portrait, false);
-            Place(row.Name.rectTransform, textLeft, textTop, -textLeft - 300f, 42f);
+            Place(row.Name.rectTransform, textLeft, textTop, -textLeft - (narrow ? 110f : 300f), 42f);
+            Fit(row.Name, BodySize);
             Place(row.Note.rectTransform, textLeft, textTop, -textLeft, 42f);
             Place(row.Track.rectTransform, textLeft, Mathf.Lerp(-40f, -50f, t), -textLeft, 10f);
             return row;

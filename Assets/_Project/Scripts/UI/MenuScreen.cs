@@ -74,6 +74,7 @@ namespace PokerDefense.UI
         [SerializeField] TMP_Text volumeLabel;
 
         Toggle shakeToggle;
+        Toggle opponentToggle;
         Slider opacity;
 
         // 새 게임 창에서 하우스 룰을 골랐는지
@@ -99,15 +100,24 @@ namespace PokerDefense.UI
                 RefreshOpacityLabel();
             });
 
-            shakeToggle = Instantiate(mute, mute.transform.parent);
-            shakeToggle.name = "ScreenShake";
-            shakeToggle.GetComponentInChildren<TMP_Text>(true).text = Loc.T("menu.screen_shake");
-            float offset = DisplayPreferences.IsSupported ? 265f : 155f;
-            LayoutToggle(mute, -offset);
-            LayoutToggle(shakeToggle, DisplayPreferences.IsSupported ? 0f : offset);
-            LayoutToggle(fullscreen, offset);
-            // 체크하면 흔들림을 끄는 "끄기" 칸이라 설정값과 반대로 연결함
+            // 두 줄에 두 개씩 놓음 (전체화면을 고를 수 없는 기기에서는 마지막 칸이 빔)
+            shakeToggle = NewToggle("ScreenShake", "menu.screen_shake");
+            opponentToggle = NewToggle("OpponentView", "menu.hide_opponent");
+            LayoutToggle(mute, 0, 0);
+            LayoutToggle(shakeToggle, 1, 0);
+            LayoutToggle(opponentToggle, 0, 1);
+            LayoutToggle(fullscreen, 1, 1);
+            // 체크하면 끄는 "끄기" 칸이라 설정값과 반대로 연결함
             shakeToggle.onValueChanged.AddListener(off => DisplayPreferences.SetShake(!off));
+            opponentToggle.onValueChanged.AddListener(off => DisplayPreferences.SetOpponentView(!off));
+        }
+
+        Toggle NewToggle(string name, string key)
+        {
+            Toggle toggle = Instantiate(mute, mute.transform.parent);
+            toggle.name = name;
+            toggle.GetComponentInChildren<TMP_Text>(true).text = Loc.T(key);
+            return toggle;
         }
 
         static TMP_Text SliderLabel(Slider slider)
@@ -138,21 +148,21 @@ namespace PokerDefense.UI
             opacityValue.text = $"{DisplayPreferences.EffectOpacity}%";
         }
 
-        static void LayoutToggle(Toggle toggle, float x)
+        static void LayoutToggle(Toggle toggle, int column, int line)
         {
             var row = (RectTransform)toggle.transform;
-            row.anchoredPosition = new Vector2(x, -152f);
+            row.anchoredPosition = new Vector2(column == 0 ? -186f : 186f, -110f - 74f * line);
             toggle.targetGraphic.color = UiStyle.TableBronze;
             toggle.targetGraphic.transform.Find("Inner").GetComponent<Image>().color = UiStyle.TabIdle;
             toggle.graphic.color = UiStyle.TitleGold;
             toggle.graphic.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
             toggle.graphic.rectTransform.sizeDelta = new Vector2(30, 30);
-            row.sizeDelta = new Vector2(260f, 95f);
-            toggle.targetGraphic.rectTransform.anchoredPosition = new Vector2(-90f, 0f);
+            row.sizeDelta = new Vector2(370f, 72f);
+            toggle.targetGraphic.rectTransform.anchoredPosition = new Vector2(-155f, 0f);
             TMP_Text label = toggle.GetComponentInChildren<TMP_Text>(true);
             label.fontSize = 36f;
             label.rectTransform.anchoredPosition = new Vector2(42f, 0f);
-            label.rectTransform.sizeDelta = new Vector2(176f, 80f);
+            label.rectTransform.sizeDelta = new Vector2(296f, 70f);
             label.raycastTarget = true;
         }
 
@@ -225,6 +235,7 @@ namespace PokerDefense.UI
             {
                 AudioPreferences.Set(1f, 1f, 1f, false);
                 DisplayPreferences.SetShake(true);
+                DisplayPreferences.SetOpponentView(true);
                 DisplayPreferences.SetOpacity(100);
                 RefreshOptions();
             });
@@ -868,6 +879,7 @@ namespace PokerDefense.UI
             effects.SetValueWithoutNotify(AudioPreferences.Effects);
             mute.SetIsOnWithoutNotify(AudioPreferences.Muted);
             shakeToggle.SetIsOnWithoutNotify(!DisplayPreferences.ShakeEnabled);
+            opponentToggle.SetIsOnWithoutNotify(!DisplayPreferences.OpponentView);
             opacity.SetValueWithoutNotify(DisplayPreferences.EffectOpacity);
             RefreshOpacityLabel();
             fullscreen.SetIsOnWithoutNotify(DisplayPreferences.Fullscreen);

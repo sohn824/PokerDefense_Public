@@ -59,7 +59,7 @@ namespace PokerDefense.UI
             public float DyingAt;
         }
 
-        const float BodyScale = 0.5f;
+        internal const float BodyScale = 0.5f;
 
         // 피격 연출 - 0.1초 동안 하얗게 번쩍이며 1.12배로 커졌다가 돌아옴
         const float FlashSeconds = 0.1f;
@@ -114,26 +114,26 @@ namespace PokerDefense.UI
         const float ShakeBigSplashSeconds = 0.18f;
         const float ShakeBigSplashMinGap = 0.3f;
 
-        const float BarWidth = 0.5f;
-        const float BarHeight = 0.07f;
-        const float BarBorder = 0.04f;
+        internal const float BarWidth = 0.5f;
+        internal const float BarHeight = 0.07f;
+        internal const float BarBorder = 0.04f;
         // 적 그림을 가리지 않고 위쪽 길에서 상단 HUD에도 가려지지 않게 발밑에서 이만큼 띄워 그림
-        const float BarGap = 0.04f;
+        internal const float BarGap = 0.04f;
 
-        static readonly Color BarBackColor = new Color(0.06f, 0.06f, 0.08f, 0.9f);
-        static readonly Color BarFillColor = new Color(0.40f, 0.85f, 0.35f);
+        internal static readonly Color BarBackColor = new Color(0.06f, 0.06f, 0.08f, 0.9f);
+        internal static readonly Color BarFillColor = new Color(0.40f, 0.85f, 0.35f);
 
         // 보스 체력 바 - 일반 적보다 넓고 두꺼우며 늘 보임, 금색 테두리와 빨간 체력, 왼쪽에 금색 보석 표식
-        const float BossBarWidth = 1.1f;
-        const float BossBarGap = 0.08f;
-        const float BossBarHeight = 0.12f;
+        internal const float BossBarWidth = 1.1f;
+        internal const float BossBarGap = 0.08f;
+        internal const float BossBarHeight = 0.12f;
         const float BossBarFrame = 0.035f;
         const float BossGemSize = 0.16f;
         static readonly Color BossBarFrameColor = new Color(1f, 0.78f, 0.35f, 1f);
-        static readonly Color BossBarFillColor = new Color(0.88f, 0.26f, 0.18f, 1f);
+        internal static readonly Color BossBarFillColor = new Color(0.88f, 0.26f, 0.18f, 1f);
 
         // 보스 바 바탕은 불투명 (반투명이면 뒤의 금색 테두리가 비쳐 갈색으로 보임)
-        static readonly Color BossBarBackColor = new Color(0.06f, 0.06f, 0.08f, 1f);
+        internal static readonly Color BossBarBackColor = new Color(0.06f, 0.06f, 0.08f, 1f);
 
         // 시간 초과로 라이프가 깎일 때 연출
         const float FailFlashSeconds = 0.45f;
@@ -1246,7 +1246,7 @@ namespace PokerDefense.UI
         // 적 하나의 몸통·체력 바 생성
         // 체력 바 높이 - 4방향 그림 중 가장 낮은 그림의 맨 아래보다 gap만큼 아래 (바 두께 절반도 더함)
         // 방향을 바꿔도 바가 오르내리지 않게 가장 낮은 그림에 맞춤
-        static float FeetBarOffset(EnemyDefinition definition, float scale, Sprite fallback, float gap, float barHeight)
+        internal static float FeetBarOffset(EnemyDefinition definition, float scale, Sprite fallback, float gap, float barHeight)
         {
             float bottom = fallback != null ? fallback.bounds.min.y : 0f;
             if (definition.HasArt)

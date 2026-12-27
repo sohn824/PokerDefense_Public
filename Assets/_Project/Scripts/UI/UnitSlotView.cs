@@ -48,18 +48,18 @@ namespace PokerDefense.UI
         const float CombineMarkPulse = 0.15f;
 
         // 아트는 칸 높이의 85%로 두고 발끝을 칸 바닥에 붙임
-        const float ArtScale = 0.85f;
-        const float ArtBottomY = -0.46f;
+        internal const float ArtScale = 0.85f;
+        internal const float ArtBottomY = -0.46f;
 
         // 유닛의 별 표시 위치 오프셋
-        const float StarTopY = 0.40f;
+        internal const float StarTopY = 0.40f;
 
         // 선택 후 각 칸에 뜨는 행동 문구(이동/머지/교환)의 위치 오프셋
         // 유닛 몸통에 묻히지 않게 칸 아래쪽 발치에 둠
         const float ActionHintY = -0.30f;
 
         // 폭이 넓은 유닛이 슬롯 타일을 넘지 않도록 이 폭에 맞춰 기준 배율을 낮춤
-        const float ArtMaxWidth = 0.9f;
+        internal const float ArtMaxWidth = 0.9f;
 
         // 발사 반동 연출용 상수
         const float RecoilMaxSeconds = 0.10f;

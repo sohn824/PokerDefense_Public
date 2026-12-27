@@ -50,7 +50,7 @@ namespace PokerDefense.Editor
             Set(menu, "matchLobby", lobby);
         }
 
-        // Game 씬의 대전 진행 컴포넌트와 상대 줄, 준비 시간, 결과 화면만 다시 설치하는 메뉴
+        // Game 씬의 대전 진행 컴포넌트와 상대 줄, 준비 시간, 상대 화면, 결과 화면만 다시 설치하는 메뉴
         [MenuItem("Tools/Poker Defense/Install Match HUD")]
         public static void InstallMatchHudMenu()
         {
@@ -62,6 +62,7 @@ namespace PokerDefense.Editor
             UnityEngine.SceneManagement.Scene game = EditorSceneManager.OpenScene(Scenes + "Game.unity");
             font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BodyFontPath);
             InstallMatchHud();
+            InstallOpponentScreen();
             InstallMatchResult();
             EditorSceneManager.SaveScene(game);
         }
@@ -118,6 +119,69 @@ namespace PokerDefense.Editor
             Set(hud, "opponentLabel", opponent);
             Set(hud, "timerLabel", timer);
             Set(hud, "speedButton", speed.gameObject);
+        }
+
+        // 상대 화면 (위치와 크기, 안의 유닛과 적은 OpponentScreen이 실행 중에 정함)
+        static void InstallOpponentScreen()
+        {
+            Transform canvas = GameObject.Find("Canvas/RoundScreen").transform;
+            Transform old = canvas.Find("OpponentScreen");
+            if (old != null)
+            {
+                UnityEngine.Object.DestroyImmediate(old.gameObject);
+            }
+
+            RectTransform root = Rect("OpponentScreen", canvas, Vector2.zero, Vector2.zero);
+            Stretch(root);
+            root.SetSiblingIndex(canvas.Find("BossHud").GetSiblingIndex());
+
+            // 적이 매 프레임 움직여도 나머지 화면을 다시 그리지 않도록 캔버스를 따로 둠
+            RectTransform window = Rect("Window", root, Vector2.zero, new Vector2(476f, 403f));
+            window.pivot = new Vector2(0.5f, 1f);
+            window.gameObject.AddComponent<Canvas>();
+            window.gameObject.AddComponent<GraphicRaycaster>();
+            ArenaPanelGraphic plate = window.gameObject.AddComponent<ArenaPanelGraphic>();
+            plate.Configure(UiStyle.Plate, UiStyle.Border, false);
+            Button button = window.gameObject.AddComponent<Button>();
+            button.targetGraphic = plate;
+            button.transition = Selectable.Transition.None;
+
+            RectTransform board = Rect("Board", window, Vector2.zero, Vector2.zero);
+            board.anchorMin = board.anchorMax = board.pivot = new Vector2(0.5f, 1f);
+            board.gameObject.AddComponent<RectMask2D>();
+
+            TMP_Text opponent = ViewLabel("Name", window, 0f, 0.6f, TextAlignmentOptions.Left);
+            TMP_Text size = ViewLabel("Size", window, 0.6f, 1f, TextAlignmentOptions.Right);
+            size.color = UiStyle.TextMuted;
+
+            OpponentScreen screen = root.gameObject.AddComponent<OpponentScreen>();
+            Set(screen, "round", UnityEngine.Object.FindAnyObjectByType<RoundController>());
+            Set(screen, "placement", UnityEngine.Object.FindAnyObjectByType<PlacementController>());
+            Set(screen, "stage", UnityEngine.Object.FindAnyObjectByType<StageController>());
+            Set(screen, "situationCard", canvas.Find("SituationCard"));
+            Set(screen, "bottomArea", canvas.Find("BottomActionArea"));
+            Set(screen, "background", AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/Stage/RoyalCasino.png"));
+            Set(screen, "tile", AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/Stage/SlotTile.png"));
+            Set(screen, "square", AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/Sprites/Square.png"));
+            Set(screen, "window", window);
+            Set(screen, "board", board);
+            Set(screen, "nameLabel", opponent);
+            Set(screen, "sizeLabel", size);
+            window.gameObject.SetActive(false);
+            Set(canvas.Find("PhaseInfo").GetComponent<PhaseInfoPanel>(), "opponent", screen);
+        }
+
+        // 상대 화면 아래 이름 줄의 글, 창 폭의 left부터 right까지 씀
+        static TMP_Text ViewLabel(string name, RectTransform window, float left, float right, TextAlignmentOptions alignment)
+        {
+            TMP_Text label = Label(name, window, "", Vector2.zero, Vector2.zero, UiStyle.CaptionSize);
+            label.rectTransform.anchorMin = new Vector2(left, 0f);
+            label.rectTransform.anchorMax = new Vector2(right, 0f);
+            label.rectTransform.pivot = new Vector2(0.5f, 0f);
+            label.rectTransform.sizeDelta = new Vector2(-28f, 44f);
+            label.alignment = alignment;
+            FitOneLine(label);
+            return label;
         }
 
         // 결과 화면과 끊김 안내 캔버스 (메뉴 200보다 위라서 열려 있던 창을 모두 덮음)

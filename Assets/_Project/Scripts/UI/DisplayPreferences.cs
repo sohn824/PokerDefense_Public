@@ -15,16 +15,25 @@ namespace PokerDefense.UI
         const string FullscreenKey = "PokerDefense.Display.Fullscreen";
 
         const string ShakeKey = "PokerDefense.Display.ScreenShake";
+        const string OpponentViewKey = "PokerDefense.Display.OpponentView";
         // 기존 설정과 호환되도록 저장할 때만 투명도 기준으로 변환한다.
         const string TransparencyKey = "PokerDefense.Display.EffectTransparency";
 
         public static bool ShakeEnabled { get; private set; } = PlayerPrefs.GetInt(ShakeKey, 1) != 0;
+        public static bool OpponentView { get; private set; } = PlayerPrefs.GetInt(OpponentViewKey, 1) != 0;
         public static int EffectOpacity { get; private set; } = 100 - Mathf.Clamp(PlayerPrefs.GetInt(TransparencyKey, 0), 0, 100);
 
         public static void SetShake(bool enabled)
         {
             ShakeEnabled = enabled;
             PlayerPrefs.SetInt(ShakeKey, enabled ? 1 : 0);
+        }
+
+        // 대전에서 상대 화면(OpponentScreen)을 보여 줄지
+        public static void SetOpponentView(bool enabled)
+        {
+            OpponentView = enabled;
+            PlayerPrefs.SetInt(OpponentViewKey, enabled ? 1 : 0);
         }
 
         public static void SetOpacity(int percent)
