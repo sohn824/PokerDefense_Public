@@ -18,17 +18,14 @@ namespace match
         {
             return std::chrono::duration_cast<Milliseconds>(now - start);
         }
-
-        Milliseconds CombatLimit(int wave)
-        {
-            return std::chrono::seconds(WaveSeconds[wave - 1]);
-        }
     }
 
-    Match::Match(uint64_t id, const std::array<int64_t, 2>& accounts, const MatchTimes& times, Send send)
+    Match::Match(uint64_t id, MatchMode mode, const std::array<int64_t, 2>& accounts, const MatchTimes& times, Send send)
         : times(times), send(std::move(send))
     {
         record.matchId = id;
+        record.mode = mode;
+        record.ranked = mode == MatchMode::Classic || HouseRulesRanked;
         for (int seat = 0; seat < 2; seat++)
         {
             record.sides[seat].accountId = accounts[seat];
@@ -54,6 +51,13 @@ namespace match
         bool valid = false;
         switch (type)
         {
+        case MessageType::HousePick:
+        {
+            HousePick pick;
+            valid = DecodeHousePick(payload, pick) && Pick(seat, pick, now);
+            break;
+        }
+
         case MessageType::HandConfirm:
         {
             HandMessage hand;
@@ -136,7 +140,17 @@ namespace match
         state.ready = self.ready;
         state.hasResult = self.hasResult;
         state.wave = WaveStartFor(seat);
+        state.picked = phase == MatchPhase::Picking && self.picked;
+        for (size_t i = 0; i < record.sides[seat].cards.size(); i++)
+        {
+            state.turns.push_back({record.sides[seat].cards[i], record.sides[1 - seat].cards[i], record.offers[i].random});
+        }
+
         SendTo(seat, EncodeMatchState(state));
+        if (phase == MatchPhase::Picking)
+        {
+            SendOffer(seat, now);
+        }
 
         if (self.confirmed)
         {
@@ -168,7 +182,7 @@ namespace match
 
             // 연결은 살아 있어도 결과를 보내지 않으면 끊긴 사람과 같은 시간만 기다림
             bool stalled = phase == MatchPhase::Fighting && seat.hasResult == false
-                && now - phaseStart >= CombatLimit(wave) + times.combatSlack + times.reconnect;
+                && now - phaseStart >= seat.combatLimits[wave - 1] + times.combatSlack + times.reconnect;
             if (seat.failed == false && (gone || stalled))
             {
                 seat.failed = true;
@@ -193,7 +207,17 @@ namespace match
             }
         }
 
-        if (phase == MatchPhase::Preparing)
+        if (phase == MatchPhase::Picking && now - phaseStart >= times.pick + times.prepareSlack)
+        {
+            for (int seat = 0; seat < 2; seat++)
+            {
+                if (seats[seat].picked == false)
+                {
+                    SetPick(seat, seats[seat].picks.FirstSlot(record.offers.back(), seats[seat].life), now);
+                }
+            }
+        }
+        else if (phase == MatchPhase::Preparing)
         {
             for (int seat = 0; seat < 2; seat++)
             {
@@ -218,8 +242,96 @@ namespace match
         }
         else if (phase == MatchPhase::Settling && now - phaseStart >= times.settle)
         {
+            StartNext(now);
+        }
+    }
+
+    void Match::StartNext(Clock::time_point now)
+    {
+        if (record.mode == MatchMode::HouseRules)
+        {
+            StartPick(now);
+        }
+        else
+        {
             StartWave(now);
         }
+    }
+
+    // StartPick - 다음 웨이브(wave + 1)를 앞두고 두 사람에게 같은 후보를 보냄
+    void Match::StartPick(Clock::time_point now)
+    {
+        HouseOffer offer;
+        if (drawOffer(record.offers, offer) == false)
+        {
+            FinishVoid(EndReason::ServerError);
+            return;
+        }
+
+        record.offers.push_back(offer);
+        phase = MatchPhase::Picking;
+        phaseStart = now;
+        for (int seat = 0; seat < 2; seat++)
+        {
+            seats[seat].picked = false;
+            SendOffer(seat, now);
+        }
+
+        SendStateOf(0);
+        SendStateOf(1);
+    }
+
+    // Pick - 받은 HousePick을 검사하고 반영함, 규칙에 어긋나면 false
+    bool Match::Pick(int seat, const HousePick& pick, Clock::time_point now)
+    {
+        Seat& self = seats[seat];
+        int number = pick.wave;
+        if (record.mode != MatchMode::HouseRules || number < 2)
+        {
+            return false;
+        }
+
+        // 서버가 대신 고른 뒤 늦게 도착했거나, 다시 접속하면서 또 보낸 것은 무시함
+        if (number <= wave || (number == wave + 1 && phase == MatchPhase::Picking && self.picked))
+        {
+            return true;
+        }
+
+        if (number != wave + 1 || phase != MatchPhase::Picking
+            || (pick.slot != NoCard && self.picks.CanPick(record.offers.back().cards[pick.slot], self.life) == false))
+        {
+            return false;
+        }
+
+        SetPick(seat, pick.slot, now);
+        return true;
+    }
+
+    void Match::SetPick(int seat, uint8_t slot, Clock::time_point now)
+    {
+        seats[seat].picked = true;
+        seats[seat].slot = slot;
+        SendStateOf(seat);
+        if (seats[1 - seat].picked)
+        {
+            RevealPicks(now);
+        }
+    }
+
+    // RevealPicks - 고른 카드를 함께 공개하고 효과를 반영한 뒤, 바로 손패를 나눠 줌
+    void Match::RevealPicks(Clock::time_point now)
+    {
+        const HouseOffer& offer = record.offers.back();
+        for (int seat = 0; seat < 2; seat++)
+        {
+            Seat& self = seats[seat];
+            uint8_t card = self.slot == NoCard ? NoCard : offer.cards[self.slot];
+            self.life = self.picks.Add(card, self.life);
+            record.sides[seat].cards.push_back(card);
+            SendTo(seat, EncodeHouseReveal({static_cast<uint8_t>(wave + 1), self.slot, seats[1 - seat].slot}));
+        }
+
+        StartWave(now);
     }
 
     void Match::StartWave(Clock::time_point now)
@@ -242,6 +354,7 @@ namespace match
             self.confirmed = false;
             self.ready = false;
             self.hasResult = false;
+            self.combatLimits[wave - 1] = self.picks.CombatLimit(wave);
             SendTo(seat, EncodeWaveStart(WaveStartFor(seat)));
         }
 
@@ -255,23 +368,22 @@ namespace match
     {
         Seat& self = seats[seat];
         std::array<Card, HandSize> cards;
-        if (ApplyPlay(record.sides[seat].deals.back(), hand.play, cards) == false || CategoryOf(cards) != hand.category)
+        if (static_cast<int>(hand.play.exchanged.size()) > self.picks.ExchangeLimit()
+            || ApplyPlay(record.sides[seat].deals.back(), hand.play, cards) == false || CategoryOf(cards) != hand.category)
         {
             return false;
         }
 
         if (hand.play.joker != NoSlot)
         {
-            // 퇴장시킨 유닛이 무엇인지는 몰라도, 소환한 유닛의 점수 합과 퇴장 횟수 × 4점을 넘을 수 없음
-            int points = std::min(self.retirePoints, self.retireActions * RetirePointsOf(HandCategory::FiveOfAKind));
             self.usedJokers++;
-            if (self.usedJokers > self.waveJokers + points / RetirePointsPerJoker)
+            if (self.usedJokers > self.picks.MaxJokers(self.waveJokers, self.retirePoints, self.retireActions))
             {
                 return false;
             }
         }
 
-        self.retirePoints += RetirePointsOf(hand.category);
+        self.retirePoints += self.picks.SummonPoints(hand.category, wave);
         self.confirmed = true;
         self.hand.automatic = automatic;
         self.hand.hand = hand;
@@ -328,7 +440,7 @@ namespace match
         bool inOrder = action.wave > previous.wave || (action.wave == previous.wave && action.tick >= previous.tick);
         if (action.sequence != actions.size() || actions.size() >= MaxActions
             || action.wave < 1 || action.wave > wave || inOrder == false
-            || action.tick > WaveSeconds[action.wave - 1] * TicksPerSecond + 1
+            || action.tick > seats[seat].combatLimits[action.wave - 1].count() * TicksPerSecond / 1000 + 1
             || action.type > ActionType::Retire || action.from >= BoardSlots || action.to >= BoardSlots)
         {
             return false;
@@ -356,7 +468,7 @@ namespace match
         }
 
         Milliseconds combat{result.combatMs};
-        Milliseconds limit = CombatLimit(wave);
+        Milliseconds limit = self.combatLimits[wave - 1];
         if (result.wave != wave || phase != MatchPhase::Fighting
             || combat > limit + ClockTolerance
             || combat > Since(phaseStart, now) + ClockTolerance      // 시작한 지 5초인데 10초 싸웠을 수 없음
@@ -386,8 +498,9 @@ namespace match
             self.life = std::max(0, self.life - self.result.damage);
             self.totalDamage += self.result.damage;
             self.totalCombatMs += self.result.combatMs;
-            self.waveJokers += self.result.damage == 0 ? WaveJokers[wave - 1] : 0;
-            record.sides[seat].waves.push_back({self.hand, self.result, self.life});
+            self.waveJokers += self.picks.JokersFor(wave, self.result.damage == 0);
+            const std::vector<uint8_t>& cards = record.sides[seat].cards;
+            record.sides[seat].waves.push_back({self.hand, self.result, self.life, cards.empty() ? NoCard : cards.back()});
         }
 
         SendStateOf(0);
@@ -402,7 +515,12 @@ namespace match
         else if (first.life == 0 || wave == WaveCount)
         {
             // 둘 다 무너졌거나 둘 다 끝까지 버팀 -> 피해 합계, 전투 시간 합계 순으로 적은 쪽이 이김
-            if (first.totalDamage != second.totalDamage)
+            // 하우스 룰은 라이프를 회복하거나 내는 카드가 있으므로 남은 라이프부터 비교함
+            if (record.mode == MatchMode::HouseRules && first.life != second.life)
+            {
+                Finish(first.life > second.life ? 0 : 1, EndReason::LifeLeft);
+            }
+            else if (first.totalDamage != second.totalDamage)
             {
                 Finish(first.totalDamage < second.totalDamage ? 0 : 1, EndReason::Damage);
             }
@@ -465,10 +583,17 @@ namespace match
         }
     }
 
+    void Match::SendOffer(int seat, Clock::time_point now)
+    {
+        Milliseconds left = std::max(Milliseconds{0}, times.pick - Since(phaseStart, now));
+        SendTo(seat, EncodeHouseOffer({static_cast<uint8_t>(wave + 1), static_cast<uint32_t>(left.count()), record.offers.back()}));
+    }
+
     void Match::SendStateOf(int seat)
     {
         const Seat& self = seats[seat];
         SendTo(1 - seat, EncodeOpponentState({static_cast<uint8_t>(self.life), self.confirmed, self.ready, self.connected,
+            phase == MatchPhase::Picking && self.picked,
             static_cast<uint32_t>(self.totalDamage), static_cast<uint32_t>(self.totalCombatMs)}));
     }
 

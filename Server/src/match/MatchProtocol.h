@@ -6,11 +6,12 @@
 #include <vector>
 
 #include "Hand.h"
+#include "HouseCards.h"
 
 namespace match
 {
     /**
-     * 대전 프로토콜 v1
+     * 대전 프로토콜 v3
      *
      * 프레임([길이 4바이트][본문])과 빅엔디언은 결과 제출 프로토콜(Protocol.h)과 같고, 버전은 따로 셈
      * 본문은 [버전][종류] 뒤에 아래 값을 순서대로 이어 붙임 (문자열은 [길이 1바이트][UTF-8])
@@ -20,6 +21,8 @@ namespace match
      * 대전 한 판의 흐름
      *   MatchFound -> 웨이브 15번 반복 -> MatchResult
      *   웨이브 = WaveStart -> (HandConfirm -> HandConfirmed) -> 둘 다 확정하면 HandReveal -> Ready -> 둘 다 Ready면 CombatStart -> WaveResult
+     *   하우스 룰은 2웨이브부터 WaveStart 앞에 카드를 고름
+     *     HouseOffer -> HousePick -> 둘 다 고르면 HouseReveal -> WaveStart
      *   보드 조작(BoardAction)은 웨이브 내내 보냄, 상대에게는 OpponentAction으로 전달됨
      * 다시 접속하면
      *   Login -> LoginResult(matchId) -> MatchResume -> MatchState -> 놓친 메시지들
@@ -27,7 +30,7 @@ namespace match
      */
 
     // 프로토콜 형식이 바뀌면 이 값을 올림
-    constexpr uint8_t ProtocolVersion = 2;
+    constexpr uint8_t ProtocolVersion = 3;
 
     // 본문 최대 크기, 넘으면 연결 끊음
     constexpr uint32_t MaxPayloadSize = 1024;
@@ -59,7 +62,19 @@ namespace match
         OpponentState = 20,
         MatchResume = 21,
         MatchState = 22,
+        HouseOffer = 23,
+        HousePick = 24,
+        HouseReveal = 25,    // 두 사람이 고른 카드, 둘 다 고른 뒤에만 보냄
     };
+
+    // 대전 규칙, 규칙이 다르면 만나지 않고 RP도 따로 셈
+    enum class MatchMode : uint8_t
+    {
+        Classic = 0,
+        HouseRules = 1,
+    };
+
+    constexpr size_t ModeCount = 2;
 
     // Ok가 아니면 서버가 LoginResult를 보낸 뒤 연결을 끊음
     enum class LoginStatus : uint8_t
@@ -102,12 +117,17 @@ namespace match
         Token token{};
     };
 
+    struct Rating
+    {
+        uint32_t rp = 0;
+        Tier tier = Tier::BronzeIII;
+    };
+
     struct LoginResult
     {
         LoginStatus status = LoginStatus::Ok;
         std::string name;
-        uint32_t rp = 0;
-        Tier tier = Tier::BronzeIII;
+        std::array<Rating, ModeCount> ratings;  // MatchMode 순서
         uint64_t matchId = 0;   // 이어서 할 대전이 있으면 그 번호, 없으면 0
         bool hasToken = false;  // 계정을 새로 만들었을 때만 true
         Token token{};
@@ -116,9 +136,29 @@ namespace match
     struct MatchFound
     {
         uint64_t matchId = 0;
+        MatchMode mode = MatchMode::Classic;
         std::string opponentName;
-        uint32_t opponentRp = 0;
-        Tier opponentTier = Tier::BronzeIII;
+        Rating opponent;  // 이 규칙의 RP와 계급
+    };
+
+    struct HouseOfferMessage
+    {
+        uint8_t wave = 0;       // 이 웨이브의 손패를 받기 전에 고름
+        uint32_t pickMs = 0;    // 고를 수 있는 남은 시간
+        HouseOffer offer;       // 두 사람이 같음
+    };
+
+    struct HousePick
+    {
+        uint8_t wave = 0;
+        uint8_t slot = NoCard;  // 고른 자리(0~2), 고를 수 있는 카드가 없으면 NoCard
+    };
+
+    struct HouseReveal
+    {
+        uint8_t wave = 0;
+        uint8_t slot = NoCard;  // 내가 고른 자리, 시간이 지나 서버가 대신 골랐으면 보낸 것과 다를 수 있음
+        uint8_t opponentSlot = NoCard;
     };
 
     struct WaveStart
@@ -179,6 +219,7 @@ namespace match
         bool confirmed = false;
         bool ready = false;
         bool connected = false;
+        bool picked = false;         // 고르는 중인 카드를 골랐는지 (무엇인지는 HouseReveal에서 알림)
         uint32_t totalDamage = 0;    // 끝난 웨이브의 라이프 피해 합계
         uint32_t totalCombatMs = 0;  // 끝난 웨이브의 전투 시간 합계
     };
@@ -193,13 +234,14 @@ namespace match
 
     enum class EndReason : uint8_t
     {
-        Life = 0,         // 라이프가 0이 됨
+        Life = 0,         // 한쪽만 라이프가 0이 됨
         Damage = 1,       // 라이프 피해 합계로 가림
         CombatTime = 2,   // 피해까지 같아 전투 시간 합계로 가림 (이것도 같으면 무승부)
         Surrender = 3,
         Disconnected = 4,
         InvalidPlay = 5,  // 규칙에 어긋난 행동을 보냄
         ServerError = 6,  // 결과를 저장하지 못함
+        LifeLeft = 7,     // 끝까지 버티고 남은 라이프로 가림 (하우스 룰만)
     };
 
     struct MatchResult
@@ -227,6 +269,15 @@ namespace match
         Preparing = 0,
         Fighting = 1,
         Settling = 2,
+        Picking = 3,    // 다음 웨이브의 하우스 룰 카드를 고르는 중
+    };
+
+    // 한 웨이브에 두 사람이 고른 카드 번호 (받지 않았으면 NoCard)
+    struct HouseTurn
+    {
+        uint8_t card = NoCard;
+        uint8_t opponentCard = NoCard;
+        uint32_t random = 0;
     };
 
     // 다시 접속했을 때 지금 상황, 아래에서 false인 것은 서버가 받지 못한 것이므로 다시 보내야 함
@@ -240,7 +291,9 @@ namespace match
         bool confirmed = false;
         bool ready = false;
         bool hasResult = false;
-        WaveStart wave;             // 이번 웨이브의 WaveStart와 같은 값
+        WaveStart wave;             // 이번 웨이브의 WaveStart와 같은 값, Picking이면 끝난 웨이브의 것
+        bool picked = false;        // Picking일 때 내 HousePick을 받았는지 (후보는 뒤이어 HouseOffer로 다시 보냄)
+        std::vector<HouseTurn> turns;  // 지금까지 공개한 카드, 2웨이브부터 순서대로
     };
 
     // 종류를 읽음, 버전이 다르거나 너무 짧으면 false
@@ -252,7 +305,11 @@ namespace match
     // [서버가 쓰는 함수]
     bool DecodeLogin(const std::vector<uint8_t>& payload, Login& login);
     std::vector<uint8_t> EncodeLoginResult(const LoginResult& result);
+    bool DecodeQueueJoin(const std::vector<uint8_t>& payload, MatchMode& mode);
     std::vector<uint8_t> EncodeMatchFound(const MatchFound& found);
+    std::vector<uint8_t> EncodeHouseOffer(const HouseOfferMessage& offer);
+    bool DecodeHousePick(const std::vector<uint8_t>& payload, HousePick& pick);
+    std::vector<uint8_t> EncodeHouseReveal(const HouseReveal& reveal);
     std::vector<uint8_t> EncodeWaveStart(const WaveStart& start);
     bool DecodeHandConfirm(const std::vector<uint8_t>& payload, HandMessage& hand);
     std::vector<uint8_t> EncodeHandConfirmed(const HandConfirmed& confirmed);
@@ -270,7 +327,11 @@ namespace match
     // [테스트에서만 쓰는 함수] 서버 테스트가 클라이언트 역할을 할 때 사용
     std::vector<uint8_t> EncodeLogin(const Login& login);
     bool DecodeLoginResult(const std::vector<uint8_t>& payload, LoginResult& result);
+    std::vector<uint8_t> EncodeQueueJoin(MatchMode mode);
     bool DecodeMatchFound(const std::vector<uint8_t>& payload, MatchFound& found);
+    bool DecodeHouseOffer(const std::vector<uint8_t>& payload, HouseOfferMessage& offer);
+    std::vector<uint8_t> EncodeHousePick(const HousePick& pick);
+    bool DecodeHouseReveal(const std::vector<uint8_t>& payload, HouseReveal& reveal);
     bool DecodeWaveStart(const std::vector<uint8_t>& payload, WaveStart& start);
     std::vector<uint8_t> EncodeHandConfirm(const HandMessage& hand);
     bool DecodeHandConfirmed(const std::vector<uint8_t>& payload, HandConfirmed& confirmed);

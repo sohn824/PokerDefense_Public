@@ -2,6 +2,7 @@
 // 시간을 직접 움직이므로 실제로 기다리지 않음
 
 #include <algorithm>
+#include <cstring>
 #include <memory>
 
 #include "TestSupport.h"
@@ -43,10 +44,12 @@ namespace
         Clock::time_point now = Clock::now();
         std::vector<std::vector<uint8_t>> inbox[2];
         uint16_t sequence[2] = {};
-        Match match{1, {101, 102}, MatchTimes{},
-            [this](int seat, const std::vector<uint8_t>& payload) { inbox[seat].push_back(payload); }};
+        int extraMs = 0;  // 카드로 늘거나 줄어든 전투 제한 시간
+        Match match;
 
-        Table()
+        explicit Table(MatchMode mode = MatchMode::Classic)
+            : match(1, mode, {101, 102}, MatchTimes{},
+                [this](int seat, const std::vector<uint8_t>& payload) { inbox[seat].push_back(payload); })
         {
             match.Start(now);
             match.OnEntered(0);
@@ -120,7 +123,7 @@ namespace
         void PlayWave(uint16_t damage0, uint16_t damage1, uint32_t clearMs0 = 1000, uint32_t clearMs1 = 1000)
         {
             StartCombat();
-            uint32_t limit = WaveSeconds[Wave(0).wave - 1] * 1000;
+            uint32_t limit = WaveSeconds[Wave(0).wave - 1] * 1000 + extraMs;
             now += Milliseconds(limit);
             Result(0, damage0, damage0 > 0 ? limit : clearMs0);
             Result(1, damage1, damage1 > 0 ? limit : clearMs1);
@@ -479,4 +482,301 @@ TEST(돌아오지_않으면_지고_둘_다_돌아오지_않으면_무효다)
     CHECK(stalled.match.IsFinished() == false);
     stalled.Advance(Milliseconds(1));
     CHECK(stalled.EndedWith(Outcome::Lose, EndReason::Disconnected));
+}
+
+// ---------- 하우스 룰 ----------
+
+namespace
+{
+    uint8_t CardOf(const char* id)
+    {
+        for (uint8_t card = 0; card < HouseCardCount; card++)
+        {
+            if (std::strcmp(HouseCards[card].id, id) == 0)
+            {
+                return card;
+            }
+        }
+
+        CHECK(false);
+        return NoCard;
+    }
+
+    // 후보의 첫 자리에 정해 둔 카드가 차례로 나오는 하우스 룰 대전 (다 나오면 검사에 영향이 없는 house_edge)
+    struct HouseTable : Table
+    {
+        std::vector<const char*> cards;
+
+        explicit HouseTable(std::vector<const char*> first)
+            : Table(MatchMode::HouseRules), cards(std::move(first))
+        {
+            match.drawOffer = [this](const std::vector<HouseOffer>& previous, HouseOffer& offer)
+            {
+                const char* card = previous.size() < cards.size() ? cards[previous.size()] : "house_edge";
+                offer.cards = {CardOf(card), CardOf("house_edge"), CardOf("quick_bet")};
+                offer.random = 7;
+                return true;
+            };
+        }
+
+        uint8_t PickWave() const
+        {
+            HouseOfferMessage offer;
+            CHECK(DecodeHouseOffer(Last(0, MessageType::HouseOffer), offer));
+            return offer.wave;
+        }
+
+        void Pick(int seat, uint8_t slot) { Send(seat, EncodeHousePick({PickWave(), slot})); }
+
+        // 한 웨이브를 치르고 0번은 첫 자리, 1번은 house_edge를 고름
+        void Next(uint16_t damage0 = 0)
+        {
+            PlayWave(damage0, 0);
+            Pick(0, 0);
+            Pick(1, 1);
+        }
+
+        bool Fouled() { return EndedWith(Outcome::Lose, EndReason::InvalidPlay); }
+    };
+
+    // card를 고른 뒤 웨이브마다 조커를 써서, 반칙이 될 때까지 쓴 수
+    // from - 조커를 쓰기 시작하는 웨이브, damage - 그 앞의 웨이브에서 입는 피해
+    int JokersFrom(const char* card, int from, uint16_t damage = 0)
+    {
+        HouseTable table({card});
+        table.Next();
+        for (int wave = 2; wave < from; wave++)
+        {
+            table.Next(damage);
+        }
+
+        for (int used = 0;; used++)
+        {
+            table.Confirm(0, {{}, 0});
+            if (table.Fouled())
+            {
+                return used;
+            }
+
+            table.Next();
+        }
+    }
+}
+
+TEST(후보는_겹치지_않고_등급_확률대로_나온다)
+{
+    constexpr int Offers = 20000;
+    int grades[5] = {};
+    for (int i = 0; i < Offers; i++)
+    {
+        HouseOffer offer;
+        CHECK(DrawOffer({}, offer));
+        int penalties = 0;
+        for (uint8_t card : offer.cards)
+        {
+            CHECK(card < HouseCardCount);
+            CHECK(card != CardOf("re_entry") && card != CardOf("double_stack") && card != CardOf("vip_table"));
+            grades[static_cast<int>(HouseCards[card].grade)]++;
+            penalties += HasPenalty(HouseCards[card]) ? 1 : 0;
+        }
+
+        CHECK(penalties <= 1);
+        CHECK(offer.cards[0] != offer.cards[1] && offer.cards[1] != offer.cards[2] && offer.cards[0] != offer.cards[2]);
+    }
+
+    // 60000장이면 표준편차가 가장 큰 일반도 0.2%포인트라 1%포인트를 벗어날 일이 없음
+    constexpr double Expected[5] = {0.48, 0.33, 0.14, 0.04, 0.01};
+    for (int grade = 0; grade < 5; grade++)
+    {
+        CHECK(std::abs(grades[grade] / (Offers * 3.0) - Expected[grade]) < 0.01);
+    }
+
+    // 이미 나온 신화는 다시 나오지 않음
+    std::vector<HouseOffer> previous(3);
+    previous[0].cards = {CardOf("wild_table"), CardOf("fold"), CardOf("big_hand")};
+    previous[1].cards = {CardOf("house_joker"), CardOf("double_tap"), CardOf("overkill")};
+    previous[2].cards = {CardOf("double_up"), CardOf("run_it_twice"), CardOf("pair_table")};
+    for (int i = 0; i < 2000; i++)
+    {
+        HouseOffer offer;
+        CHECK(DrawOffer(previous, offer));
+        for (uint8_t card : offer.cards)
+        {
+            CHECK(HouseCards[card].grade != HouseGrade::Mythic);
+        }
+    }
+}
+
+TEST(둘_다_고르기_전에는_상대의_카드와_손패를_보내지_않는다)
+{
+    HouseTable table({"marker"});
+    table.PlayWave(0, 0);
+    HouseOfferMessage offers[2];
+    CHECK(DecodeHouseOffer(table.Last(0, MessageType::HouseOffer), offers[0]));
+    CHECK(DecodeHouseOffer(table.Last(1, MessageType::HouseOffer), offers[1]));
+    CHECK(offers[0].wave == 2 && offers[0].pickMs == 10000);
+    CHECK(offers[0].offer.cards == offers[1].offer.cards && offers[0].offer.random == offers[1].offer.random);
+
+    // 라이프를 내는 카드를 골라도 공개하기 전에는 상대가 받는 라이프가 그대로임
+    table.inbox[1].clear();
+    table.Pick(0, 0);
+    CHECK(table.inbox[1].size() == 1);
+    OpponentState state;
+    CHECK(DecodeOpponentState(table.inbox[1].back(), state) && state.picked && state.life == StartingLife);
+    CHECK(table.Wave(0).wave == 1);
+
+    // 고르는 중에 끊었다 돌아와도 후보와 내가 고른 사실을 다시 받음
+    table.match.OnDisconnected(0, table.now);
+    table.Advance(seconds(4));
+    table.match.OnResumed(0, 0, table.now);
+    MatchState resumed;
+    CHECK(DecodeMatchState(table.Last(0, MessageType::MatchState), resumed));
+    CHECK(resumed.phase == MatchPhase::Picking && resumed.picked && resumed.turns.empty() && resumed.wave.wave == 1);
+    CHECK(DecodeHouseOffer(table.Last(0, MessageType::HouseOffer), offers[0]) && offers[0].pickMs == 6000);
+    table.Pick(0, 1);  // 다시 보낸 것은 무시함
+
+    // 1번은 10초(여유 2초)가 지나면 고를 수 있는 첫 카드로 정해지고, 공개한 뒤 바로 손패를 받음
+    table.Advance(Milliseconds(7999));
+    CHECK(table.Count(0, MessageType::HouseReveal) == 0);
+    table.Advance(Milliseconds(1));
+    HouseReveal reveal;
+    CHECK(DecodeHouseReveal(table.Last(1, MessageType::HouseReveal), reveal));
+    CHECK(reveal.wave == 2 && reveal.slot == 0 && reveal.opponentSlot == 0);
+    CHECK(table.Wave(0).wave == 2 && table.Wave(1).wave == 2);
+    CHECK(DecodeOpponentState(table.Last(1, MessageType::OpponentState), state) && state.life == 15 && state.picked == false);
+    table.Send(1, EncodeHousePick({2, 1}));  // 한발 늦게 도착한 것은 잘못이 아님
+    table.match.OnResumed(1, 0, table.now);
+    CHECK(DecodeMatchState(table.Last(1, MessageType::MatchState), resumed));
+    CHECK(resumed.turns.size() == 1 && resumed.turns[0].opponentCard == CardOf("marker") && resumed.turns[0].random == 7);
+    CHECK(table.match.IsFinished() == false);
+}
+
+TEST(라이프와_시간과_교체를_바꾸는_카드를_검사에_반영한다)
+{
+    // 라이프 - 20에서 4를 잃고 +2, 최대 라이프 15로 줄어든 뒤 5를 냄, 가득 차면 회복할 수 없음
+    HouseTable life({"rebuy", "marker", "rebuy", "loose_call", "marker", "marker"});
+    life.PlayWave(4, 0);
+    life.Pick(0, 0);
+    life.Pick(1, 1);
+    life.Next();
+    life.Next();
+    life.Next();
+    life.Next();
+    CHECK(life.match.Record().sides[0].waves.back().life == 13);  // 18 -> 13 -> 15 -> 13
+    life.PlayWave(4, 0);  // 13 - 5 - 4 = 4, 5를 내면 짐
+    CHECK(life.match.Record().sides[0].waves.back().life == 4);
+    life.Pick(1, 1);
+    life.Pick(0, 0);
+    CHECK(life.Fouled());
+    HouseTable full({"rebuy"});
+    full.PlayWave(0, 0);
+    full.Pick(0, 0);
+    CHECK(full.Fouled());
+
+    // 전투 시간 - 바뀐 제한 시간까지 싸우고 조작해도 되고, 그보다 일찍 라이프가 깎이거나 늦게 조작하면 안 됨
+    const std::pair<const char*, int> times[] = {{"time_bank", 500}, {"straddle", -500}, {"slow_play", 2000}, {"speed_table", -1500}};
+    for (const auto& [card, extra] : times)
+    {
+        for (int late : {0, 1})
+        {
+            HouseTable table({card});
+            table.Next();
+            table.StartCombat();
+            int limit = 28000 + extra;
+            table.now += Milliseconds(limit);
+            table.Act(0, ActionType::Move, static_cast<uint16_t>(limit * 60 / 1000 + 1 + late));
+            table.Result(0, 1, limit);
+            CHECK(table.Fouled() == (late == 1));
+        }
+
+        HouseTable early({card});
+        early.Next();
+        early.StartCombat();
+        early.now += seconds(40);
+        early.Result(0, 1, 28000 + extra - 600);
+        CHECK(early.Fouled());
+    }
+
+    // 교체 장수 - 4장까지, 두 번 고르면 3장까지, 페널티가 한도에 닿으면 고를 수 없음
+    HouseTable exchange({"no_change", "blind_all_in", "no_change", "blind_all_in"});
+    exchange.Next();
+    exchange.Confirm(0, {{0, 1, 2, 3}, NoSlot});
+    CHECK(exchange.Count(0, MessageType::HandConfirmed) == 2);
+    exchange.Next();
+    exchange.Confirm(0, {{0, 1, 2, 3}, NoSlot});
+    CHECK(exchange.Fouled());
+    HouseTable maxed({"no_change", "blind_all_in", "no_change", "blind_all_in"});
+    for (int wave = 1; wave <= 3; wave++)
+    {
+        maxed.Next();
+    }
+
+    CHECK(maxed.match.IsFinished() == false);
+    maxed.Next();
+    CHECK(maxed.Fouled());
+    HouseTable turns({"under_the_gun", "under_the_gun"});
+    turns.Next();
+    CHECK(turns.match.IsFinished() == false);
+    turns.Next();
+    CHECK(turns.Fouled());
+}
+
+TEST(조커와_퇴장_점수를_바꾸는_카드를_검사에_반영한다)
+{
+    CHECK(JokersFrom("house_edge", 2) == 0);
+    CHECK(JokersFrom("joker_tip", 2) == 1);
+    CHECK(JokersFrom("loose_call", 2) == 2);
+    CHECK(JokersFrom("no_change", 2) == 7);    // 6장에 5웨이브 보상 1장
+    CHECK(JokersFrom("house_joker", 4) == 1);  // 3웨이브
+    CHECK(JokersFrom("bad_beat", 4, 1) == 3);  // 막지 못한 2, 3웨이브에 1장씩과 5웨이브 보상 1장
+    CHECK(JokersFrom("blood_bet", 6) == 3);    // 5웨이브 보스 보상 1장에 2장
+
+    // 퇴장 점수 - 소환한 유닛의 점수 합과 퇴장 횟수에서 얻을 수 있는 최대 장수
+    auto with = [](std::initializer_list<const char*> cards)
+    {
+        HousePicks picks;
+        for (const char* card : cards)
+        {
+            picks.Add(CardOf(card), StartingLife);
+        }
+
+        return picks;
+    };
+
+    CHECK(with({}).MaxJokers(0, 7, 9) == 0 && with({}).MaxJokers(0, 8, 9) == 1 && with({}).MaxJokers(0, 8, 1) == 0);
+    CHECK(with({"comp"}).MaxJokers(0, 4, 1) == 1 && with({"comp"}).MaxJokers(0, 3, 1) == 0);
+    CHECK(with({"comp", "comp"}).MaxJokers(0, 0, 0) == 1);
+    CHECK(with({"vip_comp"}).MaxJokers(0, 6, 2) == 1 && with({"vip_comp"}).MaxJokers(0, 5, 2) == 0);
+    CHECK(with({"dealers_choice"}).MaxJokers(0, 6, 2) == 1);
+    CHECK(with({"double_up"}).SummonPoints(HandCategory::HighCard, 5) == 2);
+    CHECK(with({"double_up"}).SummonPoints(HandCategory::HighCard, 6) == 1);
+    CHECK(with({"double_up"}).SummonPoints(HandCategory::FullHouse, 5) == 4);
+    CHECK(with({"run_it_twice"}).SummonPoints(HandCategory::FullHouse, 10) == 8);
+    CHECK(with({"run_it_twice", "double_up"}).SummonPoints(HandCategory::HighCard, 10) == 4);
+}
+
+TEST(하우스_룰은_남은_라이프부터_비교하고_클래식에서는_고를_수_없다)
+{
+    // 0번은 피해를 더 입었지만 회복해서 라이프가 더 많음
+    HouseTable table({"rebuy", "rebuy"});
+    table.PlayWave(4, 1);
+    table.Pick(0, 0);
+    table.Pick(1, 1);
+    for (int wave = 2; wave < WaveCount; wave++)
+    {
+        table.Next();
+    }
+
+    table.PlayWave(0, 0);
+    CHECK(table.EndedWith(Outcome::Win, EndReason::LifeLeft));
+    const MatchRecord& record = table.match.Record();
+    CHECK(record.ranked == HouseRulesRanked && record.offers.size() == WaveCount - 1);
+    CHECK(record.sides[0].waves[0].card == NoCard && record.sides[0].waves[1].card == CardOf("rebuy"));
+    CHECK(record.sides[1].cards.size() == WaveCount - 1);
+
+    Table classic;
+    classic.PlayWave(0, 0);
+    CHECK(classic.Wave(0).wave == 2 && classic.Count(0, MessageType::HouseOffer) == 0);
+    classic.Send(0, EncodeHousePick({3, 0}));
+    CHECK(classic.EndedWith(Outcome::Lose, EndReason::InvalidPlay));
 }

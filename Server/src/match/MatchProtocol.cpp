@@ -51,6 +51,18 @@ namespace match
             return size == 0 || (hasToken && reader.ReadBytes(token.data(), token.size()));
         }
 
+        void WriteRating(std::vector<uint8_t>& out, const Rating& rating)
+        {
+            rank::WriteUInt32(out, rating.rp);
+            rank::WriteByte(out, static_cast<uint8_t>(rating.tier));
+        }
+
+        void ReadRating(rank::ByteReader& reader, Rating& rating)
+        {
+            rating.rp = reader.ReadUInt32();
+            rating.tier = static_cast<Tier>(reader.ReadByte());
+        }
+
         void WriteWaveStart(std::vector<uint8_t>& out, const WaveStart& start)
         {
             rank::WriteByte(out, start.wave);
@@ -164,8 +176,11 @@ namespace match
         std::vector<uint8_t> out = Encode(MessageType::LoginResult);
         rank::WriteByte(out, static_cast<uint8_t>(result.status));
         WriteString(out, result.name);
-        rank::WriteUInt32(out, result.rp);
-        rank::WriteByte(out, static_cast<uint8_t>(result.tier));
+        for (const Rating& rating : result.ratings)
+        {
+            WriteRating(out, rating);
+        }
+
         WriteUInt64(out, result.matchId);
         WriteToken(out, result.hasToken, result.token);
         return out;
@@ -176,19 +191,36 @@ namespace match
         rank::ByteReader reader = Open(payload, MessageType::LoginResult);
         result.status = static_cast<LoginStatus>(reader.ReadByte());
         result.name = ReadString(reader);
-        result.rp = reader.ReadUInt32();
-        result.tier = static_cast<Tier>(reader.ReadByte());
+        for (Rating& rating : result.ratings)
+        {
+            ReadRating(reader, rating);
+        }
+
         result.matchId = ReadUInt64(reader);
         return ReadToken(reader, result.hasToken, result.token) && Complete(reader);
+    }
+
+    std::vector<uint8_t> EncodeQueueJoin(MatchMode mode)
+    {
+        std::vector<uint8_t> out = Encode(MessageType::QueueJoin);
+        rank::WriteByte(out, static_cast<uint8_t>(mode));
+        return out;
+    }
+
+    bool DecodeQueueJoin(const std::vector<uint8_t>& payload, MatchMode& mode)
+    {
+        rank::ByteReader reader = Open(payload, MessageType::QueueJoin);
+        mode = static_cast<MatchMode>(reader.ReadByte());
+        return Complete(reader) && mode <= MatchMode::HouseRules;
     }
 
     std::vector<uint8_t> EncodeMatchFound(const MatchFound& found)
     {
         std::vector<uint8_t> out = Encode(MessageType::MatchFound);
         WriteUInt64(out, found.matchId);
+        rank::WriteByte(out, static_cast<uint8_t>(found.mode));
         WriteString(out, found.opponentName);
-        rank::WriteUInt32(out, found.opponentRp);
-        rank::WriteByte(out, static_cast<uint8_t>(found.opponentTier));
+        WriteRating(out, found.opponent);
         return out;
     }
 
@@ -196,9 +228,63 @@ namespace match
     {
         rank::ByteReader reader = Open(payload, MessageType::MatchFound);
         found.matchId = ReadUInt64(reader);
+        found.mode = static_cast<MatchMode>(reader.ReadByte());
         found.opponentName = ReadString(reader);
-        found.opponentRp = reader.ReadUInt32();
-        found.opponentTier = static_cast<Tier>(reader.ReadByte());
+        ReadRating(reader, found.opponent);
+        return Complete(reader);
+    }
+
+    std::vector<uint8_t> EncodeHouseOffer(const HouseOfferMessage& offer)
+    {
+        std::vector<uint8_t> out = Encode(MessageType::HouseOffer);
+        rank::WriteByte(out, offer.wave);
+        rank::WriteUInt32(out, offer.pickMs);
+        out.insert(out.end(), offer.offer.cards.begin(), offer.offer.cards.end());
+        rank::WriteUInt32(out, offer.offer.random);
+        return out;
+    }
+
+    bool DecodeHouseOffer(const std::vector<uint8_t>& payload, HouseOfferMessage& offer)
+    {
+        rank::ByteReader reader = Open(payload, MessageType::HouseOffer);
+        offer.wave = reader.ReadByte();
+        offer.pickMs = reader.ReadUInt32();
+        reader.ReadBytes(offer.offer.cards.data(), offer.offer.cards.size());
+        offer.offer.random = reader.ReadUInt32();
+        return Complete(reader);
+    }
+
+    std::vector<uint8_t> EncodeHousePick(const HousePick& pick)
+    {
+        std::vector<uint8_t> out = Encode(MessageType::HousePick);
+        rank::WriteByte(out, pick.wave);
+        rank::WriteByte(out, pick.slot);
+        return out;
+    }
+
+    bool DecodeHousePick(const std::vector<uint8_t>& payload, HousePick& pick)
+    {
+        rank::ByteReader reader = Open(payload, MessageType::HousePick);
+        pick.wave = reader.ReadByte();
+        pick.slot = reader.ReadByte();
+        return Complete(reader) && (pick.slot < OfferSize || pick.slot == NoCard);
+    }
+
+    std::vector<uint8_t> EncodeHouseReveal(const HouseReveal& reveal)
+    {
+        std::vector<uint8_t> out = Encode(MessageType::HouseReveal);
+        rank::WriteByte(out, reveal.wave);
+        rank::WriteByte(out, reveal.slot);
+        rank::WriteByte(out, reveal.opponentSlot);
+        return out;
+    }
+
+    bool DecodeHouseReveal(const std::vector<uint8_t>& payload, HouseReveal& reveal)
+    {
+        rank::ByteReader reader = Open(payload, MessageType::HouseReveal);
+        reveal.wave = reader.ReadByte();
+        reveal.slot = reader.ReadByte();
+        reveal.opponentSlot = reader.ReadByte();
         return Complete(reader);
     }
 
@@ -331,6 +417,7 @@ namespace match
         rank::WriteByte(out, state.confirmed ? 1 : 0);
         rank::WriteByte(out, state.ready ? 1 : 0);
         rank::WriteByte(out, state.connected ? 1 : 0);
+        rank::WriteByte(out, state.picked ? 1 : 0);
         rank::WriteUInt32(out, state.totalDamage);
         rank::WriteUInt32(out, state.totalCombatMs);
         return out;
@@ -343,6 +430,7 @@ namespace match
         state.confirmed = reader.ReadByte() != 0;
         state.ready = reader.ReadByte() != 0;
         state.connected = reader.ReadByte() != 0;
+        state.picked = reader.ReadByte() != 0;
         state.totalDamage = reader.ReadUInt32();
         state.totalCombatMs = reader.ReadUInt32();
         return Complete(reader);
@@ -402,6 +490,15 @@ namespace match
         rank::WriteByte(out, state.ready ? 1 : 0);
         rank::WriteByte(out, state.hasResult ? 1 : 0);
         WriteWaveStart(out, state.wave);
+        rank::WriteByte(out, state.picked ? 1 : 0);
+        rank::WriteByte(out, static_cast<uint8_t>(state.turns.size()));
+        for (const HouseTurn& turn : state.turns)
+        {
+            rank::WriteByte(out, turn.card);
+            rank::WriteByte(out, turn.opponentCard);
+            rank::WriteUInt32(out, turn.random);
+        }
+
         return out;
     }
 
@@ -417,6 +514,15 @@ namespace match
         state.ready = reader.ReadByte() != 0;
         state.hasResult = reader.ReadByte() != 0;
         ReadWaveStart(reader, state.wave);
+        state.picked = reader.ReadByte() != 0;
+        state.turns.resize(reader.ReadByte());
+        for (HouseTurn& turn : state.turns)
+        {
+            turn.card = reader.ReadByte();
+            turn.opponentCard = reader.ReadByte();
+            turn.random = reader.ReadUInt32();
+        }
+
         return Complete(reader);
     }
 }

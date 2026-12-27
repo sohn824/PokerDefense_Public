@@ -6,6 +6,8 @@
 #include <utility>
 #include <vector>
 
+#include "MatchProtocol.h"
+
 namespace match
 {
     using Clock = std::chrono::steady_clock;
@@ -14,7 +16,7 @@ namespace match
     /**
      * Matchmaker - 대기열에서 짝을 찾음
      *
-     * 짝의 조건 - 규칙 버전이 같고, RP 차이가 허용 범위 안
+     * 짝의 조건 - 규칙 버전과 대전 규칙이 같고, RP 차이가 허용 범위 안
      * 허용 범위는 100에서 시작해 기다린 시간 5초마다 100씩 넓어짐
      * 두 사람의 범위가 다르면 더 오래 기다린 쪽(넓은 쪽)을 씀 -> 새로 온 사람이 오래 기다린 사람을 바로 구제함
      */
@@ -23,7 +25,7 @@ namespace match
     public:
         using Pair = std::pair<SessionId, SessionId>;
 
-        void Join(SessionId session, const std::string& ruleset, uint32_t rp, Clock::time_point now);
+        void Join(SessionId session, const std::string& ruleset, MatchMode mode, uint32_t rp, Clock::time_point now);
         bool Leave(SessionId session);  // 대기열에 없으면 false
 
         // 짝을 모두 찾아 대기열에서 빼고 돌려줌, 오래 기다린 사람부터 상대를 고름
@@ -37,6 +39,7 @@ namespace match
         {
             SessionId session;
             std::string ruleset;
+            MatchMode mode;
             uint32_t rp;
             Clock::time_point joinedAt;
         };

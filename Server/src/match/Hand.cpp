@@ -2,8 +2,7 @@
 
 #include <algorithm>
 
-#include <windows.h>
-#include <bcrypt.h>
+#include "SecureRandom.h"
 
 namespace match
 {
@@ -69,8 +68,7 @@ namespace match
     bool DrawDeal(Deal& deal)
     {
         std::array<uint32_t, DealSize> random;
-        if (BCRYPT_SUCCESS(BCryptGenRandom(nullptr, reinterpret_cast<PUCHAR>(random.data()),
-                static_cast<ULONG>(sizeof(random)), BCRYPT_USE_SYSTEM_PREFERRED_RNG)) == false)
+        if (FillRandom(random.data(), sizeof(random)) == false)
         {
             return false;
         }

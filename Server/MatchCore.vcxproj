@@ -43,6 +43,8 @@
     <ClCompile Include="src\match\Storage.cpp" />
     <ClCompile Include="src\match\StorageWorker.cpp" />
     <ClCompile Include="src\match\Hand.cpp" />
+    <ClCompile Include="src\match\HouseCards.cpp" />
+    <ClCompile Include="src\match\SecureRandom.cpp" />
     <ClCompile Include="src\match\Match.cpp" />
     <ClCompile Include="src\match\Lobby.cpp" />
     <ClCompile Include="src\match\MatchProtocol.cpp" />
@@ -60,6 +62,8 @@
     <ClInclude Include="src\match\Storage.h" />
     <ClInclude Include="src\match\StorageWorker.h" />
     <ClInclude Include="src\match\Hand.h" />
+    <ClInclude Include="src\match\HouseCards.h" />
+    <ClInclude Include="src\match\SecureRandom.h" />
     <ClInclude Include="src\match\Match.h" />
     <ClInclude Include="src\match\MatchRules.h" />
     <ClInclude Include="src\match\Lobby.h" />

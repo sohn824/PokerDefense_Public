@@ -31,13 +31,17 @@ namespace match
         return category >= HandCategory::FullHouse ? 4 : 1;
     }
 
+    // 하우스 룰 대전의 RP를 바꿀지 (적 체력 배율을 하우스 룰에 맞추기 전까지는 연습 대전)
+    constexpr bool HouseRulesRanked = false;
+
     // 대전에서 쓰는 시간, 테스트가 짧게 바꿀 수 있게 구조체로 둠
     struct MatchTimes
     {
         Milliseconds prepare{30000};       // 웨이브마다 주는 준비 시간
         Milliseconds firstWave{5000};      // 첫 웨이브에 더 주는 준비 시간 (매칭되자마자 시작되므로, 게임 화면을 여는 동안 깎이지 않게 함)
+        Milliseconds pick{10000};          // 하우스 룰 카드를 고르는 시간 (추가 시간은 쓰지 않음)
         Milliseconds bank{60000};          // 준비 시간을 넘기면 깎는 추가 시간 (판 전체)
-        Milliseconds prepareSlack{2000};   // 클라이언트가 마감에 맞춰 보낸 확정이 도착하기를 기다리는 여유
+        Milliseconds prepareSlack{2000};   // 클라이언트가 마감에 맞춰 보낸 카드나 확정이 도착하기를 기다리는 여유
         Milliseconds combatSlack{5000};    // 전투 제한 시간 뒤 결과를 기다리는 여유
         Milliseconds settle{3000};         // 웨이브 결과를 보여 주는 시간
         Milliseconds reconnect{30000};     // 끊긴 사람을 기다리는 시간

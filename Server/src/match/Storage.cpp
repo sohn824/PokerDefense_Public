@@ -6,6 +6,8 @@
 #include <windows.h>
 #include <bcrypt.h>
 
+#include "ByteIO.h"
+#include "SecureRandom.h"
 #include "sqlite3.h"
 
 namespace match
@@ -13,13 +15,6 @@ namespace match
     namespace
     {
         using Hash = std::array<uint8_t, 32>;
-
-        // 추측할 수 없는 무작위 값 (OS의 암호용 난수)
-        bool FillRandom(void* data, size_t size)
-        {
-            return BCRYPT_SUCCESS(BCryptGenRandom(nullptr, static_cast<PUCHAR>(data), static_cast<ULONG>(size),
-                BCRYPT_USE_SYSTEM_PREFERRED_RNG));
-        }
 
         bool HashToken(const Token& token, Hash& hash)
         {
@@ -54,8 +49,8 @@ namespace match
 
     Storage::~Storage()
     {
-        for (sqlite3_stmt* statement : {insertAccount, selectAccount, selectRating, updateRating,
-            insertMatch, insertWave, insertAction})
+        for (sqlite3_stmt* statement : {insertAccount, selectAccount, selectRating[0], selectRating[1],
+            updateRating[0], updateRating[1], insertMatch, insertWave, insertAction})
         {
             sqlite3_finalize(statement);
         }
@@ -90,11 +85,13 @@ namespace match
                        "PRIMARY KEY (match_id, account_id, sequence)) WITHOUT ROWID")
             && Upgrade()
             && Prepare("INSERT INTO accounts (token_hash, name, rp) VALUES (?, ?, ?)", insertAccount)
-            && Prepare("SELECT id, name, rp FROM accounts WHERE token_hash = ?", selectAccount)
-            && Prepare("SELECT rp, games FROM accounts WHERE id = ?", selectRating)
-            && Prepare("UPDATE accounts SET rp = ?, games = games + 1 WHERE id = ?", updateRating)
-            && Prepare("INSERT INTO matches VALUES (?, ?, ?, ?, ?, ?, unixepoch(), ?, ?, ?, ?, ?, ?)", insertMatch)
-            && Prepare("INSERT INTO match_waves VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", insertWave)
+            && Prepare("SELECT id, name, rp, house_rp FROM accounts WHERE token_hash = ?", selectAccount)
+            && Prepare("SELECT rp, games FROM accounts WHERE id = ?", selectRating[0])
+            && Prepare("SELECT house_rp, house_games FROM accounts WHERE id = ?", selectRating[1])
+            && Prepare("UPDATE accounts SET rp = ?, games = games + 1 WHERE id = ?", updateRating[0])
+            && Prepare("UPDATE accounts SET house_rp = ?, house_games = house_games + 1 WHERE id = ?", updateRating[1])
+            && Prepare("INSERT INTO matches VALUES (?, ?, ?, ?, ?, ?, unixepoch(), ?, ?, ?, ?, ?, ?, ?, ?)", insertMatch)
+            && Prepare("INSERT INTO match_waves VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", insertWave)
             && Prepare("INSERT INTO match_actions VALUES (?, ?, ?, ?, ?, ?, ?, ?)", insertAction);
     }
 
@@ -108,6 +105,10 @@ namespace match
 
         // 1 - 대전 전후의 RP, RP를 넣기 전의 대전은 NULL
         // 2 - account1이 받은 카드, 두 사람이 같은 카드를 받던 때의 대전은 NULL
+        // 3 - 하우스 룰 대전, RP는 처음 계정을 만들 때와 같은 1000(StartRp)에서 시작함
+        //   mode - MatchMode 값, 그 전의 대전은 모두 클래식
+        //   offers - 2웨이브부터 웨이브마다 후보의 카드 번호 3바이트와 무작위 값 4바이트(빅엔디언), 클래식은 NULL
+        //   card - 그 웨이브 앞에 고른 카드 번호, 고르지 않았으면 NULL
         return read && (version >= 1 || Execute("BEGIN;"
             "ALTER TABLE matches ADD COLUMN rp0_before INTEGER; ALTER TABLE matches ADD COLUMN rp0_after INTEGER;"
             "ALTER TABLE matches ADD COLUMN rp1_before INTEGER; ALTER TABLE matches ADD COLUMN rp1_after INTEGER;"
@@ -116,6 +117,13 @@ namespace match
             && (version >= 2 || Execute("BEGIN;"
             "ALTER TABLE matches ADD COLUMN deals1 BLOB;"
             "PRAGMA user_version=2;"
+            "COMMIT"))
+            && (version >= 3 || Execute("BEGIN;"
+            "ALTER TABLE accounts ADD COLUMN house_rp INTEGER NOT NULL DEFAULT 1000;"
+            "ALTER TABLE accounts ADD COLUMN house_games INTEGER NOT NULL DEFAULT 0;"
+            "ALTER TABLE matches ADD COLUMN mode INTEGER NOT NULL DEFAULT 0; ALTER TABLE matches ADD COLUMN offers BLOB;"
+            "ALTER TABLE match_waves ADD COLUMN card INTEGER;"
+            "PRAGMA user_version=3;"
             "COMMIT"));
     }
 
@@ -135,12 +143,12 @@ namespace match
         }
 
         account.name = MakeName(random);
-        account.rp = StartRp;
+        account.rp.fill(StartRp);
 
         ResetOnExit reset{insertAccount};
         sqlite3_bind_blob(insertAccount, 1, hash.data(), static_cast<int>(hash.size()), SQLITE_STATIC);
         sqlite3_bind_text(insertAccount, 2, account.name.c_str(), -1, SQLITE_STATIC);
-        sqlite3_bind_int64(insertAccount, 3, account.rp);
+        sqlite3_bind_int64(insertAccount, 3, StartRp);
         if (sqlite3_step(insertAccount) != SQLITE_DONE)
         {
             return false;
@@ -166,43 +174,49 @@ namespace match
         {
             account.id = sqlite3_column_int64(selectAccount, 0);
             account.name = reinterpret_cast<const char*>(sqlite3_column_text(selectAccount, 1));
-            account.rp = static_cast<uint32_t>(sqlite3_column_int64(selectAccount, 2));
+            for (int mode = 0; mode < static_cast<int>(ModeCount); mode++)
+            {
+                account.rp[mode] = static_cast<uint32_t>(sqlite3_column_int64(selectAccount, 2 + mode));
+            }
         }
 
         return result == SQLITE_ROW || result == SQLITE_DONE;
     }
 
-    // UpdateRatings - 두 사람의 RP와 판 수를 바꿈, 무효인 대전은 판 수도 세지 않음
+    // UpdateRatings - 두 사람의 RP와 판 수를 바꿈, 무효이거나 RP를 걸지 않은 대전은 판 수도 세지 않음
     // 대기열에 들어갈 때의 값이 아니라 DB의 지금 값으로 계산함
     bool Storage::UpdateRatings(const MatchRecord& record, std::array<RpChange, 2>& changes)
     {
         std::array<int64_t, 2> games{};
+        sqlite3_stmt* select = selectRating[static_cast<size_t>(record.mode)];
+        sqlite3_stmt* update = updateRating[static_cast<size_t>(record.mode)];
         for (int seat = 0; seat < 2; seat++)
         {
-            ResetOnExit reset{selectRating};
-            sqlite3_bind_int64(selectRating, 1, record.sides[seat].accountId);
-            if (sqlite3_step(selectRating) != SQLITE_ROW)
+            ResetOnExit reset{select};
+            sqlite3_bind_int64(select, 1, record.sides[seat].accountId);
+            if (sqlite3_step(select) != SQLITE_ROW)
             {
                 return false;
             }
 
-            changes[seat].before = static_cast<uint32_t>(sqlite3_column_int64(selectRating, 0));
-            games[seat] = sqlite3_column_int64(selectRating, 1);
+            changes[seat].before = static_cast<uint32_t>(sqlite3_column_int64(select, 0));
+            games[seat] = sqlite3_column_int64(select, 1);
         }
 
         for (int seat = 0; seat < 2; seat++)
         {
             const MatchRecord::Side& side = record.sides[seat];
-            changes[seat].after = UpdateRp(changes[seat].before, games[seat], changes[1 - seat].before, side.outcome);
-            if (side.outcome == Outcome::Void)
+            Outcome outcome = record.ranked ? side.outcome : Outcome::Void;
+            changes[seat].after = UpdateRp(changes[seat].before, games[seat], changes[1 - seat].before, outcome);
+            if (outcome == Outcome::Void)
             {
                 continue;
             }
 
-            ResetOnExit reset{updateRating};
-            sqlite3_bind_int64(updateRating, 1, changes[seat].after);
-            sqlite3_bind_int64(updateRating, 2, side.accountId);
-            if (sqlite3_step(updateRating) != SQLITE_DONE)
+            ResetOnExit reset{update};
+            sqlite3_bind_int64(update, 1, changes[seat].after);
+            sqlite3_bind_int64(update, 2, side.accountId);
+            if (sqlite3_step(update) != SQLITE_DONE)
             {
                 return false;
             }
@@ -229,6 +243,13 @@ namespace match
             }
         }
 
+        std::vector<uint8_t> offers;
+        for (const HouseOffer& offer : record.offers)
+        {
+            offers.insert(offers.end(), offer.cards.begin(), offer.cards.end());
+            rank::WriteUInt32(offers, offer.random);
+        }
+
         {
             ResetOnExit reset{insertMatch};
             sqlite3_bind_int64(insertMatch, 1, matchId);
@@ -250,6 +271,12 @@ namespace match
                     static_cast<int>(deals[seat].size()), SQLITE_STATIC);
                 sqlite3_bind_int64(insertMatch, 8 + seat * 2, changes[seat].before);
                 sqlite3_bind_int64(insertMatch, 9 + seat * 2, changes[seat].after);
+            }
+
+            sqlite3_bind_int(insertMatch, 13, static_cast<int>(record.mode));
+            if (offers.empty() == false)
+            {
+                sqlite3_bind_blob(insertMatch, 14, offers.data(), static_cast<int>(offers.size()), SQLITE_STATIC);
             }
 
             if (sqlite3_step(insertMatch) != SQLITE_DONE)
@@ -278,6 +305,11 @@ namespace match
                 sqlite3_bind_int(insertWave, 8, wave.result.damage);
                 sqlite3_bind_int64(insertWave, 9, wave.result.combatMs);
                 sqlite3_bind_int(insertWave, 10, wave.life);
+                if (wave.card != NoCard)
+                {
+                    sqlite3_bind_int(insertWave, 11, wave.card);
+                }
+
                 if (sqlite3_step(insertWave) != SQLITE_DONE)
                 {
                     return false;

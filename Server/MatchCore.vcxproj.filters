@@ -21,6 +21,12 @@
     <ClCompile Include="src\match\Hand.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\match\HouseCards.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\match\SecureRandom.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="src\match\Match.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -51,6 +57,12 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\match\Hand.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\match\HouseCards.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\match\SecureRandom.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\match\Match.h">

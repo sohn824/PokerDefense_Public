@@ -54,7 +54,7 @@ namespace match
             return;
         }
 
-        // 상태에 맞지 않는 요청은 무시함
+        // 상태에 맞지 않는 요청은 무시하고, 형식이 잘못된 요청은 끊음
         // (서버가 보낸 메시지와 엇갈리면 정상 클라이언트도 보낼 수 있음, 예: 막 끝난 대전에 보드 조작을 보냄)
         switch (type)
         {
@@ -63,13 +63,22 @@ namespace match
             break;
 
         case MessageType::QueueJoin:
-            if (player.state == State::Idle)
+        {
+            MatchMode mode;
+            if (DecodeQueueJoin(payload, mode) == false)
+            {
+                Remove(session, now);
+                output.close(session);
+            }
+            else if (player.state == State::Idle)
             {
                 player.state = State::Queued;
-                matchmaker.Join(session, player.ruleset, player.rp, now);
+                player.mode = mode;
+                matchmaker.Join(session, player.ruleset, mode, player.rp[static_cast<size_t>(mode)], now);
             }
 
             break;
+        }
 
         case MessageType::QueueLeave:
             if (player.state == State::Queued)
@@ -81,6 +90,7 @@ namespace match
 
             break;
 
+        case MessageType::HousePick:
         case MessageType::HandConfirm:
         case MessageType::BoardAction:
         case MessageType::Ready:
@@ -186,8 +196,11 @@ namespace match
         }
 
         result.name = account.name;
-        result.rp = account.rp;
-        result.tier = TierOf(account.rp, tiers);
+        for (size_t mode = 0; mode < ModeCount; mode++)
+        {
+            result.ratings[mode] = {account.rp[mode], TierOf(account.rp[mode], tiers)};
+        }
+
         result.matchId = player.matchId;
         result.hasToken = account.created;
         result.token = account.token;
@@ -212,8 +225,9 @@ namespace match
             Player& player = players.at(session->second);
             player.state = State::Idle;
             player.matchId = 0;
-            RpChange change = saved ? changes[seat] : RpChange{player.rp, player.rp};
-            player.rp = change.after;
+            uint32_t& rp = player.rp[static_cast<size_t>(record.mode)];
+            RpChange change = saved ? changes[seat] : RpChange{rp, rp};
+            rp = change.after;
 
             MatchResult result;
             result.matchId = matchId;
@@ -258,6 +272,7 @@ namespace match
         uint64_t matchId = nextMatchId++;
         std::array<SessionId, 2> sessions{pair.first, pair.second};
         std::array<Player*, 2> members{&players.at(pair.first), &players.at(pair.second)};
+        MatchMode mode = members[0]->mode;
 
         Room& room = rooms[matchId];
         room.sessions = sessions;
@@ -270,11 +285,12 @@ namespace match
             player.seat = seat;
             playing[player.accountId] = matchId;
             room.accounts[seat] = player.accountId;
-            output.send(sessions[seat], EncodeMatchFound({matchId, opponent.name, opponent.rp, TierOf(opponent.rp, tiers)}));
+            uint32_t rp = opponent.rp[static_cast<size_t>(mode)];
+            output.send(sessions[seat], EncodeMatchFound({matchId, mode, opponent.name, {rp, TierOf(rp, tiers)}}));
         }
 
         // unordered_map은 다른 방을 넣고 빼도 원소의 위치가 바뀌지 않으므로 room을 참조로 잡아도 됨
-        room.match = std::make_unique<Match>(matchId, room.accounts, times,
+        room.match = std::make_unique<Match>(matchId, mode, room.accounts, times,
             [this, &room](int seat, const std::vector<uint8_t>& payload) { output.send(room.sessions[seat], payload); });
         room.match->Start(now);
     }

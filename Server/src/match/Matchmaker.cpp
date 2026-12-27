@@ -10,9 +10,9 @@ namespace match
         constexpr std::chrono::seconds RangeInterval{5};
     }
 
-    void Matchmaker::Join(SessionId session, const std::string& ruleset, uint32_t rp, Clock::time_point now)
+    void Matchmaker::Join(SessionId session, const std::string& ruleset, MatchMode mode, uint32_t rp, Clock::time_point now)
     {
-        waiting.push_back({session, ruleset, rp, now});
+        waiting.push_back({session, ruleset, mode, rp, now});
     }
 
     bool Matchmaker::Leave(SessionId session)
@@ -46,7 +46,8 @@ namespace match
             {
                 const Entry& second = waiting[j];
                 int64_t difference = static_cast<int64_t>(first.rp) - static_cast<int64_t>(second.rp);
-                if (taken[j] == false && first.ruleset == second.ruleset && difference <= range && difference >= -range)
+                if (taken[j] == false && first.ruleset == second.ruleset && first.mode == second.mode
+                    && difference <= range && difference >= -range)
                 {
                     taken[i] = true;
                     taken[j] = true;

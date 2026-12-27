@@ -31,6 +31,13 @@ namespace PokerDefense.Game
         MatchState = 22,     // S→C
     }
 
+    // 대전 규칙, 규칙이 다르면 만나지 않고 RP도 따로 셈
+    public enum MatchMode : byte
+    {
+        Classic = 0,
+        HouseRules = 1,
+    }
+
     // Ok가 아니면 서버가 LoginResult를 보낸 뒤 연결을 끊음
     public enum MatchLoginStatus : byte
     {
@@ -66,8 +73,10 @@ namespace PokerDefense.Game
     {
         public MatchLoginStatus Status;
         public string Name;
-        public uint Rp;
+        public uint Rp;         // 클래식 대전의 RP와 계급
         public MatchTier Tier;
+        public uint HouseRp;    // 하우스 룰 대전의 RP와 계급
+        public MatchTier HouseTier;
         public ulong MatchId;  // 이어서 할 대전, 없으면 0
         public byte[] Token;   // 계정을 새로 만들었을 때만 있음, 아니면 null
     }
@@ -75,6 +84,7 @@ namespace PokerDefense.Game
     public sealed class MatchFound
     {
         public ulong MatchId;
+        public MatchMode Mode;
         public string OpponentName;
         public uint OpponentRp;
         public MatchTier OpponentTier;
@@ -141,6 +151,7 @@ namespace PokerDefense.Game
         public bool Confirmed;
         public bool Ready;
         public bool Connected;
+        public bool Picked;         // 고르는 중인 하우스 룰 카드를 골랐는지
         public uint TotalDamage;    // 끝난 웨이브의 라이프 피해 합계
         public uint TotalCombatMs;  // 끝난 웨이브의 전투 시간 합계
     }
@@ -162,6 +173,7 @@ namespace PokerDefense.Game
         Disconnected = 4,
         InvalidPlay = 5,  // 규칙에 어긋난 행동을 보냄
         ServerError = 6,  // 서버가 결과를 저장하지 못함
+        LifeLeft = 7,     // 끝까지 버티고 남은 라이프로 가림 (하우스 룰만)
     }
 
     public sealed class MatchResult
@@ -182,6 +194,17 @@ namespace PokerDefense.Game
         Preparing = 0,
         Fighting = 1,
         Settling = 2,
+        Picking = 3,    // 다음 웨이브의 하우스 룰 카드를 고르는 중
+    }
+
+    // 한 웨이브에 두 사람이 고른 하우스 룰 카드
+    public sealed class MatchHouseTurn
+    {
+        public const int NoCard = 0xFF;
+
+        public int Card;          // HouseCard.All에서의 순서, 받지 않았으면 NoCard
+        public int OpponentCard;
+        public uint Random;       // 카드 효과가 쓰는 무작위 값 (딜러스 초이스가 올릴 유닛)
     }
 
     // 다시 접속했을 때 지금 상황, 아래에서 false인 것은 서버가 받지 못한 것이므로 다시 보내야 함
@@ -195,6 +218,8 @@ namespace PokerDefense.Game
         public bool Confirmed;
         public bool Ready;
         public bool HasResult;
-        public MatchWaveStart Wave;
+        public MatchWaveStart Wave;     // Picking이면 끝난 웨이브의 것
+        public bool Picked;             // Picking일 때 내가 고른 카드를 서버가 받았는지
+        public MatchHouseTurn[] Turns;  // 지금까지 공개한 카드, 2웨이브부터 순서대로
     }
 }

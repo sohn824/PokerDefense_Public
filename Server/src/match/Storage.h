@@ -16,7 +16,7 @@ namespace match
     {
         int64_t id = 0;
         std::string name;
-        uint32_t rp = 0;
+        std::array<uint32_t, ModeCount> rp{};  // MatchMode 순서
         bool created = false;  // 이번에 새로 만들었으면 true
         Token token{};         // 새로 만들었을 때만 채움 (서버는 해시만 저장하므로 다시 알려 줄 수 없음)
     };
@@ -51,7 +51,7 @@ namespace match
         // 저장소 오류면 false, 없는 토큰이면 true이고 account.id가 0
         bool Find(const Token& token, Account& account);
 
-        // 대전 기록을 저장하고 두 사람의 RP를 바꿈, 바뀐 RP를 seat 순서로 changes에 담음
+        // 대전 기록을 저장하고 두 사람의 그 규칙 RP를 바꿈 (record.ranked가 false면 그대로), 바뀐 RP를 seat 순서로 changes에 담음
         // 같은 대전 번호가 이미 있으면 false -> 같은 결과가 두 번 와도 RP는 한 번만 바뀜
         bool SaveMatch(const MatchRecord& record, std::array<RpChange, 2>& changes);
 
@@ -64,8 +64,8 @@ namespace match
         sqlite3* database = nullptr;
         sqlite3_stmt* insertAccount = nullptr;
         sqlite3_stmt* selectAccount = nullptr;
-        sqlite3_stmt* selectRating = nullptr;
-        sqlite3_stmt* updateRating = nullptr;
+        std::array<sqlite3_stmt*, ModeCount> selectRating{};  // MatchMode 순서
+        std::array<sqlite3_stmt*, ModeCount> updateRating{};
         sqlite3_stmt* insertMatch = nullptr;
         sqlite3_stmt* insertWave = nullptr;
         sqlite3_stmt* insertAction = nullptr;

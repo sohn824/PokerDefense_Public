@@ -176,7 +176,7 @@ namespace PokerDefense.Game
         {
             if (State == MatchClientState.Idle)
             {
-                connection.Send(MatchProtocol.Encode(MatchMessageType.QueueJoin));
+                connection.Send(MatchProtocol.EncodeQueueJoin(MatchMode.Classic));
                 SetState(MatchClientState.Queued);
             }
         }

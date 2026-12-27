@@ -6,7 +6,7 @@ using PokerDefense.Poker;
 namespace PokerDefense.Game
 {
     /**
-     * MatchProtocol - 대전 프로토콜 v1 인코딩·디코딩 (연결은 하지 않고 바이트 변환만)
+     * MatchProtocol - 대전 프로토콜 v3 인코딩·디코딩 (연결은 하지 않고 바이트 변환만)
      *
      * C++ 서버의 MatchProtocol.h와 같은 형식
      * (형식을 바꾸면 서버 테스트와 MatchProtocolTests의 고정 바이트열도 같이 고쳐야 함)
@@ -18,7 +18,7 @@ namespace PokerDefense.Game
     public static class MatchProtocol
     {
         // 프로토콜 형식이 바뀌면 이 값을 올림
-        public const byte Version = 2;
+        public const byte Version = 3;
 
         // 본문 최대 크기, 넘으면 연결을 끊음
         public const int MaxPayloadSize = 1024;
@@ -33,7 +33,7 @@ namespace PokerDefense.Game
 
         // [보내는 메시지]
 
-        // 종류만 있는 메시지 (QueueJoin, QueueLeave, Surrender, Ping)
+        // 종류만 있는 메시지 (QueueLeave, Surrender, Ping)
         public static byte[] Encode(MatchMessageType type)
         {
             return Begin(type).ToArray();
@@ -52,6 +52,13 @@ namespace PokerDefense.Game
                 bytes.AddRange(token);
             }
 
+            return bytes.ToArray();
+        }
+
+        public static byte[] EncodeQueueJoin(MatchMode mode)
+        {
+            List<byte> bytes = Begin(MatchMessageType.QueueJoin);
+            bytes.Add((byte)mode);
             return bytes.ToArray();
         }
 
@@ -126,13 +133,15 @@ namespace PokerDefense.Game
                 Name = ReadString(reader),
                 Rp = reader.ReadUInt32(),
                 Tier = (MatchTier)reader.ReadByte(),
+                HouseRp = reader.ReadUInt32(),
+                HouseTier = (MatchTier)reader.ReadByte(),
                 MatchId = reader.ReadUInt64(),
             };
 
             int tokenSize = reader.ReadByte();
             result.Token = tokenSize == 0 ? null : reader.ReadBytes(tokenSize);
             return Complete(reader) && result.Status <= MatchLoginStatus.UnsupportedRuleset && result.Tier <= MatchTier.Royal
-                && (tokenSize == 0 || tokenSize == TokenSize);
+                && result.HouseTier <= MatchTier.Royal && (tokenSize == 0 || tokenSize == TokenSize);
         }
 
         public static bool TryDecodeMatchFound(byte[] payload, out MatchFound found)
@@ -141,11 +150,12 @@ namespace PokerDefense.Game
             found = new MatchFound
             {
                 MatchId = reader.ReadUInt64(),
+                Mode = (MatchMode)reader.ReadByte(),
                 OpponentName = ReadString(reader),
                 OpponentRp = reader.ReadUInt32(),
                 OpponentTier = (MatchTier)reader.ReadByte(),
             };
-            return Complete(reader) && found.OpponentTier <= MatchTier.Royal;
+            return Complete(reader) && found.Mode <= MatchMode.HouseRules && found.OpponentTier <= MatchTier.Royal;
         }
 
         public static bool TryDecodeWaveStart(byte[] payload, out MatchWaveStart start)
@@ -199,6 +209,7 @@ namespace PokerDefense.Game
                 Confirmed = reader.ReadByte() != 0,
                 Ready = reader.ReadByte() != 0,
                 Connected = reader.ReadByte() != 0,
+                Picked = reader.ReadByte() != 0,
                 TotalDamage = reader.ReadUInt32(),
                 TotalCombatMs = reader.ReadUInt32(),
             };
@@ -218,7 +229,7 @@ namespace PokerDefense.Game
                 TierBefore = (MatchTier)reader.ReadByte(),
                 TierAfter = (MatchTier)reader.ReadByte(),
             };
-            return Complete(reader) && result.Outcome <= MatchOutcome.Void && result.Reason <= MatchEndReason.ServerError
+            return Complete(reader) && result.Outcome <= MatchOutcome.Void && result.Reason <= MatchEndReason.LifeLeft
                 && result.TierBefore <= MatchTier.Royal && result.TierAfter <= MatchTier.Royal;
         }
 
@@ -236,7 +247,15 @@ namespace PokerDefense.Game
                 Ready = reader.ReadByte() != 0,
                 HasResult = reader.ReadByte() != 0,
             };
-            return TryReadWaveStart(reader, out state.Wave) && Complete(reader) && state.Phase <= MatchPhase.Settling;
+            bool valid = TryReadWaveStart(reader, out state.Wave);
+            state.Picked = reader.ReadByte() != 0;
+            state.Turns = new MatchHouseTurn[reader.ReadByte()];
+            for (int i = 0; i < state.Turns.Length; i++)
+            {
+                state.Turns[i] = new MatchHouseTurn { Card = reader.ReadByte(), OpponentCard = reader.ReadByte(), Random = reader.ReadUInt32() };
+            }
+
+            return valid && Complete(reader) && state.Phase <= MatchPhase.Picking;
         }
 
         static List<byte> Begin(MatchMessageType type)

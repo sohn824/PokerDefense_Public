@@ -73,7 +73,8 @@ namespace match
             std::string ruleset;
             int64_t accountId = 0;
             std::string name;
-            uint32_t rp = 0;
+            std::array<uint32_t, ModeCount> rp{};  // MatchMode 순서
+            MatchMode mode = MatchMode::Classic;   // 대기 중인 규칙
             uint64_t matchId = 0;
             int seat = 0;
         };

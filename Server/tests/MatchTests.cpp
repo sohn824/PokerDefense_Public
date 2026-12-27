@@ -105,6 +105,8 @@ namespace
 
         void Send(SessionId session, MessageType type) { lobby.OnMessage(session, Encode(type), now); }
 
+        void Queue(SessionId session, MatchMode mode = MatchMode::Classic) { lobby.OnMessage(session, EncodeQueueJoin(mode), now); }
+
         void StartLogin(SessionId session)
         {
             lobby.OnConnected(session);
@@ -116,7 +118,7 @@ namespace
             Account account;
             account.id = accountId;
             account.name = "Ace000" + std::to_string(accountId);
-            account.rp = 1000;
+            account.rp = {1000, 1000};
             lobby.OnLoginResult(session, LoginStatus::Ok, account, now);
         }
 
@@ -144,7 +146,7 @@ namespace
         for (SessionId session : {1, 2})
         {
             fake.Enter(session, static_cast<int64_t>(session));
-            fake.Send(session, MessageType::QueueJoin);
+            fake.Queue(session);
         }
 
         fake.lobby.Update(fake.now);
@@ -287,12 +289,11 @@ namespace
 
 TEST(대전_메시지는_고정_바이트열과_같다)
 {
-    CHECK(Hex(EncodeLogin({"v7", false, {}})) == "0201" "027637" "00");
+    CHECK(Hex(EncodeLogin({"v7", false, {}})) == "0301" "027637" "00");
 
     LoginResult result;
     result.name = "Ace1";
-    result.rp = 1000;
-    result.tier = Tier::SilverII;
+    result.ratings = {{{1000, Tier::SilverII}, {1110, Tier::GoldIII}}};
     result.hasToken = true;
     result.token.fill(0xAB);
     std::string token;
@@ -301,28 +302,33 @@ TEST(대전_메시지는_고정_바이트열과_같다)
         token += "ab";
     }
 
-    CHECK(Hex(EncodeLoginResult(result)) == "0202" "00" "0441636531" "000003e8" "04" "0000000000000000" "20" + token);
-    CHECK(Hex(EncodeMatchFound({0x0102030405060708, "Ace1", 1000, Tier::SilverII})) == "0206" "0102030405060708" "0441636531" "000003e8" "04");
+    CHECK(Hex(EncodeLoginResult(result)) == "0302" "00" "0441636531" "000003e8" "04" "00000456" "06" "0000000000000000" "20" + token);
+    CHECK(Hex(EncodeQueueJoin(MatchMode::HouseRules)) == "0303" "01");
+    CHECK(Hex(EncodeMatchFound({0x0102030405060708, MatchMode::HouseRules, "Ace1", {1000, Tier::SilverII}}))
+        == "0306" "0102030405060708" "01" "0441636531" "000003e8" "04");
+    CHECK(Hex(EncodeHouseOffer({2, 10000, {{5, 96, 0}, 0x01020304}})) == "0317" "02" "00002710" "056000" "01020304");
+    CHECK(Hex(EncodeHousePick({2, 1})) == "0318" "02" "01");
+    CHECK(Hex(EncodeHouseReveal({2, 1, NoCard})) == "0319" "02" "01" "ff");
     CHECK(Hex(EncodeMatchResult({1, Outcome::Win, EndReason::Damage, 1090, 1114, Tier::SilverI, Tier::GoldIII}))
-        == "0208" "0000000000000001" "01" "01" "00000442" "0000045a" "05" "06");
+        == "0308" "0000000000000001" "01" "01" "00000442" "0000045a" "05" "06");
 
     Deal deal{0, 1, 2, 3, 4, 5, 6, 7, 8, 51};
     WaveStart wave{3, 30000, 60000, deal};
     const std::string waveHex = "03" "00007530" "0000ea60" "00010203040506070833";
-    CHECK(Hex(EncodeWaveStart(wave)) == "020b" + waveHex);
+    CHECK(Hex(EncodeWaveStart(wave)) == "030b" + waveHex);
 
     HandMessage hand{3, {{4, 0}, 2}, HandCategory::Flush};
-    CHECK(Hex(EncodeHandConfirm(hand)) == "020c" "03" "020400" "02" "05");
-    CHECK(Hex(EncodeHandConfirmed({true, hand})) == "020d" "01" "03" "020400" "02" "05");
-    CHECK(Hex(EncodeHandReveal({3, {}, HandCategory::HighCard})) == "020e" "03" "00" "ff" "00");
+    CHECK(Hex(EncodeHandConfirm(hand)) == "030c" "03" "020400" "02" "05");
+    CHECK(Hex(EncodeHandConfirmed({true, hand})) == "030d" "01" "03" "020400" "02" "05");
+    CHECK(Hex(EncodeHandReveal({3, {}, HandCategory::HighCard})) == "030e" "03" "00" "ff" "00");
     BoardAction action{3, 258, 600, ActionType::Merge, 14, 2};
-    CHECK(Hex(EncodeBoardAction(action)) == "020f" "03" "0102" "0258" "05" "0e" "02");
-    CHECK(Hex(EncodeOpponentAction(action)) == "0210" "03" "0102" "0258" "05" "0e" "02");
-    CHECK(Hex(EncodeReady(3)) == "0211" "03");
-    CHECK(Hex(EncodeCombatStart(3)) == "0212" "03");
-    CHECK(Hex(EncodeWaveResult({3, 7, 30000})) == "0213" "03" "0007" "00007530");
-    CHECK(Hex(EncodeOpponentState({20, true, false, true, 7, 30000})) == "0214" "14" "01" "00" "01" "00000007" "00007530");
-    CHECK(Hex(EncodeMatchResume({1, 9})) == "0215" "0000000000000001" "0009");
+    CHECK(Hex(EncodeBoardAction(action)) == "030f" "03" "0102" "0258" "05" "0e" "02");
+    CHECK(Hex(EncodeOpponentAction(action)) == "0310" "03" "0102" "0258" "05" "0e" "02");
+    CHECK(Hex(EncodeReady(3)) == "0311" "03");
+    CHECK(Hex(EncodeCombatStart(3)) == "0312" "03");
+    CHECK(Hex(EncodeWaveResult({3, 7, 30000})) == "0313" "03" "0007" "00007530");
+    CHECK(Hex(EncodeOpponentState({20, true, false, true, true, 7, 30000})) == "0314" "14" "01" "00" "01" "01" "00000007" "00007530");
+    CHECK(Hex(EncodeMatchResume({1, 9})) == "0315" "0000000000000001" "0009");
 
     MatchState state;
     state.matchId = 1;
@@ -333,7 +339,8 @@ TEST(대전_메시지는_고정_바이트열과_같다)
     state.confirmed = true;
     state.ready = true;
     state.wave = wave;
-    CHECK(Hex(EncodeMatchState(state)) == "0216" "0000000000000001" "01" "000003e8" "14" "0009" "01" "01" "00" + waveHex);
+    state.turns = {{5, NoCard, 0x01020304}};
+    CHECK(Hex(EncodeMatchState(state)) == "0316" "0000000000000001" "01" "000003e8" "14" "0009" "01" "01" "00" + waveHex + "00" "01" "05ff01020304");
 }
 
 TEST(로그인_메시지는_길이가_어긋나면_읽지_않는다)
@@ -364,8 +371,8 @@ TEST(RP_허용_범위는_5초마다_100씩_넓어진다)
 {
     Matchmaker matchmaker;
     Clock::time_point start = Clock::now();
-    matchmaker.Join(1, Ruleset, 1000, start);
-    matchmaker.Join(2, Ruleset, 1250, start);
+    matchmaker.Join(1, Ruleset, MatchMode::Classic, 1000, start);
+    matchmaker.Join(2, Ruleset, MatchMode::Classic, 1250, start);
     CHECK(matchmaker.TakePairs(start).empty());
     CHECK(matchmaker.TakePairs(start + std::chrono::milliseconds(9999)).empty());
 
@@ -374,8 +381,8 @@ TEST(RP_허용_범위는_5초마다_100씩_넓어진다)
     CHECK(matchmaker.Count() == 0);
 
     // 방금 들어온 사람도 오래 기다린 사람의 범위로 만남
-    matchmaker.Join(3, Ruleset, 1400, start);
-    matchmaker.Join(4, Ruleset, 1000, start + seconds(15));
+    matchmaker.Join(3, Ruleset, MatchMode::Classic, 1400, start);
+    matchmaker.Join(4, Ruleset, MatchMode::Classic, 1000, start + seconds(15));
     CHECK(matchmaker.TakePairs(start + seconds(15)).size() == 1);
 }
 
@@ -383,15 +390,22 @@ TEST(오래_기다린_사람부터_같은_규칙끼리만_만난다)
 {
     Matchmaker matchmaker;
     Clock::time_point now = Clock::now();
-    matchmaker.Join(1, "hand-loop-v6", 1000, now);
-    matchmaker.Join(2, Ruleset, 1000, now);
-    matchmaker.Join(3, Ruleset, 1090, now);
-    matchmaker.Join(4, Ruleset, 1000, now);
+    matchmaker.Join(1, "hand-loop-v6", MatchMode::Classic, 1000, now);
+    matchmaker.Join(2, Ruleset, MatchMode::Classic, 1000, now);
+    matchmaker.Join(3, Ruleset, MatchMode::Classic, 1090, now);
+    matchmaker.Join(4, Ruleset, MatchMode::Classic, 1000, now);
 
     // RP가 같은 4번보다 먼저 온 3번과 만남
     std::vector<Matchmaker::Pair> pairs = matchmaker.TakePairs(now);
     CHECK(pairs.size() == 1 && pairs[0] == Matchmaker::Pair(2, 3));
     CHECK(matchmaker.Count() == 2);
+
+    // 하우스 룰은 하우스 룰끼리만 만남
+    matchmaker.Join(5, Ruleset, MatchMode::HouseRules, 1000, now);
+    CHECK(matchmaker.TakePairs(now + seconds(60)).empty());
+    matchmaker.Join(6, Ruleset, MatchMode::HouseRules, 1000, now);
+    pairs = matchmaker.TakePairs(now);
+    CHECK(pairs.size() == 1 && pairs[0] == Matchmaker::Pair(5, 6));
     CHECK(matchmaker.Leave(4));
     CHECK(matchmaker.Leave(4) == false);
 }
@@ -403,10 +417,10 @@ TEST(대전이_끝나면_저장한_뒤에_결과를_알리고_방을_없앤다)
     FakeLobby fake;
     fake.Enter(1, 1);
     fake.Enter(2, 2);
-    fake.Send(1, MessageType::QueueJoin);
-    fake.Send(1, MessageType::QueueJoin);  // 두 번 눌러도 한 번만 들어감
+    fake.Queue(1);
+    fake.Queue(1);  // 두 번 눌러도 한 번만 들어감
     CHECK(fake.lobby.QueueCount() == 1);
-    fake.Send(2, MessageType::QueueJoin);
+    fake.Queue(2);
     fake.lobby.Update(fake.now);
 
     MatchFound first, second;
@@ -437,18 +451,18 @@ TEST(대전이_끝나면_저장한_뒤에_결과를_알리고_방을_없앤다)
 
     // 늦게 도착한 대전 메시지는 무시하고, 바로 다시 대기할 수 있음
     fake.lobby.OnMessage(1, EncodeReady(1), fake.now);
-    fake.Send(1, MessageType::QueueJoin);
+    fake.Queue(1);
     CHECK(fake.closed.empty());
     CHECK(fake.lobby.QueueCount() == 1);
 
     // 다음 상대에게는 바뀐 RP를 보여 주고, 바뀐 RP로 짝을 찾음 (차이 220은 바로 매칭되지 않음)
-    fake.Send(2, MessageType::QueueJoin);
+    fake.Queue(2);
     fake.lobby.Update(fake.now);
     CHECK(fake.lobby.RoomCount() == 0);
     fake.now += seconds(10);
     size_t before = fake.sent[1].size();
     fake.lobby.Update(fake.now);
-    CHECK(DecodeMatchFound(fake.sent[1].at(before), first) && first.opponentRp == 1110);
+    CHECK(DecodeMatchFound(fake.sent[1].at(before), first) && first.opponent.rp == 1110);
 }
 
 TEST(매칭되는_순간_끊겨_대전을_받지_못했으면_무효다)
@@ -457,8 +471,8 @@ TEST(매칭되는_순간_끊겨_대전을_받지_못했으면_무효다)
     FakeLobby fake;
     fake.Enter(1, 1);
     fake.Enter(2, 2);
-    fake.Send(1, MessageType::QueueJoin);
-    fake.Send(2, MessageType::QueueJoin);
+    fake.Queue(1);
+    fake.Queue(2);
     fake.lobby.Update(fake.now);
     fake.lobby.OnMessage(2, EncodeMatchResume({1, 0}), fake.now);
     fake.lobby.OnClosed(1, fake.now);
@@ -497,7 +511,7 @@ TEST(대전_중에_끊겨도_같은_계정으로_돌아와_이어서_한다)
 
     // MatchResume을 보내기 전에는 대전 메시지를 주고받지 않음, 대기열에도 들어갈 수 없음
     fake.lobby.OnMessage(3, EncodeReady(1), fake.now);
-    fake.Send(3, MessageType::QueueJoin);
+    fake.Queue(3);
     CHECK(fake.sent[3].size() == 1 && fake.lobby.QueueCount() == 0);
     fake.lobby.OnMessage(3, EncodeMatchResume({1, 0}), fake.now);
     CHECK(fake.Count(3, MessageType::MatchState) == 1);
@@ -522,15 +536,15 @@ TEST(취소는_매칭되기_전에만_받아들인다)
     FakeLobby fake;
     fake.Enter(1, 1);
     fake.Enter(2, 2);
-    fake.Send(1, MessageType::QueueJoin);
-    fake.Send(2, MessageType::QueueJoin);
+    fake.Queue(1);
+    fake.Queue(2);
     fake.Send(1, MessageType::QueueLeave);
     fake.lobby.Update(fake.now);
     CHECK(fake.Count(1, MessageType::QueueLeft) == 1);
     CHECK(fake.lobby.RoomCount() == 0);
 
     // 매칭된 뒤 도착한 취소는 답하지 않음, 이미 보낸 MatchFound가 답이 됨
-    fake.Send(1, MessageType::QueueJoin);
+    fake.Queue(1);
     fake.lobby.Update(fake.now);
     fake.Send(1, MessageType::QueueLeave);
     CHECK(fake.Count(1, MessageType::QueueLeft) == 1);
@@ -543,8 +557,8 @@ TEST(같은_계정으로_다시_로그인하면_먼저_있던_연결을_내보�
     FakeLobby fake;
     fake.Enter(1, 1);
     fake.Enter(2, 2);
-    fake.Send(1, MessageType::QueueJoin);
-    fake.Send(2, MessageType::QueueJoin);
+    fake.Queue(1);
+    fake.Queue(2);
     fake.lobby.Update(fake.now);
 
     fake.Enter(3, 1);
@@ -554,7 +568,7 @@ TEST(같은_계정으로_다시_로그인하면_먼저_있던_연결을_내보�
     CHECK(fake.lobby.RoomCount() == 1);
 
     // 내보낸 연결의 늦은 메시지와 끊김 알림이 새 연결을 건드리지 않음
-    fake.Send(1, MessageType::QueueJoin);
+    fake.Queue(1);
     fake.lobby.OnMessage(3, EncodeMatchResume({1, 0}), fake.now);
     fake.lobby.OnClosed(1, fake.now);
     fake.now += seconds(31);
@@ -567,15 +581,17 @@ TEST(로그인하지_않았거나_잘못된_메시지는_끊는다)
 {
     FakeLobby fake;
     fake.lobby.OnConnected(1);
-    fake.Send(1, MessageType::QueueJoin);
+    fake.Queue(1);
 
     fake.Enter(2, 2);
     fake.lobby.OnMessage(2, EncodeLogin({Ruleset, false, {}}), fake.now);
 
     fake.Enter(3, 3);
     fake.lobby.OnMessage(3, {ProtocolVersion, 99}, fake.now);
-    CHECK((fake.closed == std::vector<SessionId>{1, 2, 3}));
-    CHECK(fake.loginRequests.size() == 2);
+    fake.Enter(6, 6);
+    fake.Queue(6, static_cast<MatchMode>(2));
+    CHECK((fake.closed == std::vector<SessionId>{1, 2, 3, 6}));
+    CHECK(fake.loginRequests.size() == 3);
 
     // 저장소가 처리하는 동안 끊긴 사람은 결과가 와도 들어오지 않음
     fake.StartLogin(4);
@@ -615,7 +631,7 @@ TEST(계정은_다시_열어도_토큰으로_찾고_토큰은_파일에_남지_�
         CHECK(store.Open(file.path));
         Account found;
         CHECK(store.Find(created.token, found));
-        CHECK(found.id == created.id && found.name == created.name && found.rp == 1000);
+        CHECK(found.id == created.id && found.name == created.name && found.rp[0] == 1000 && found.rp[1] == 1000);
     }
 
     std::ifstream input(file.path, std::ios::binary);
@@ -693,6 +709,22 @@ TEST(대전_기록과_RP는_한_번만_함께_저장된다)
         record.sides[0].outcome = record.sides[1].outcome = Outcome::Void;
         CHECK(store.Begin() && store.SaveMatch(record, changes) && store.Commit());
 
+        // 하우스 룰은 하우스 룰 RP만 바꾸고, 연습 대전이면 아무 RP도 바꾸지 않음
+        record.mode = MatchMode::HouseRules;
+        record.matchId = 10;
+        record.sides[0].outcome = Outcome::Lose;
+        record.sides[1].outcome = Outcome::Win;
+        record.offers = {{{5, 96, 0}, 0x01020304}};
+        record.sides[0].waves[1].card = 96;
+        CHECK(store.Begin() && store.SaveMatch(record, changes) && store.Commit());
+        CHECK(changes[0].before == 1000 && changes[0].after == 976);
+        record.matchId = 11;
+        record.ranked = false;
+        CHECK(store.Begin() && store.SaveMatch(record, changes) && store.Commit());
+        CHECK(changes[0].before == 976 && changes[0].after == 976);
+        record.mode = MatchMode::Classic;
+        record.ranked = true;
+
         // 커밋하기 전에 꺼지면 RP도 기록도 남지 않음
         record.matchId = 9;
         record.sides[0].outcome = Outcome::Win;
@@ -703,7 +735,11 @@ TEST(대전_기록과_RP는_한_번만_함께_저장된다)
     // 1024와 976, 판 수는 한 번씩
     CHECK(Query(file.path, "SELECT count(*) FROM accounts WHERE games = 1 AND rp = 1000 + (CASE id WHEN 1 THEN 24 ELSE -24 END)") == 2);
     CHECK(Query(file.path, "SELECT count(*) FROM matches WHERE rp0_after = 1024 AND rp1_after = 976") == 2);
-    CHECK(Query(file.path, "SELECT count(*) FROM matches") == 3);
+    CHECK(Query(file.path, "SELECT count(*) FROM matches") == 5);
+    CHECK(Query(file.path, "SELECT count(*) FROM matches WHERE mode = 0 AND offers IS NULL") == 3);
+    CHECK(Query(file.path, "SELECT count(*) FROM accounts WHERE house_games = 1 AND house_rp = 1000 - (CASE id WHEN 1 THEN 24 ELSE -24 END)") == 2);
+    CHECK(Query(file.path, "SELECT count(*) FROM matches WHERE mode = 1 AND hex(offers) = '05600001020304'") == 2);
+    CHECK(Query(file.path, "SELECT card FROM match_waves WHERE match_id = 10 AND card IS NOT NULL") == 96);
 
     CHECK(Query(file.path, "SELECT winner FROM matches WHERE id = 7") == 1);
     CHECK(Query(file.path, "SELECT length(deals) + length(deals1) FROM matches WHERE id = 7") == 40);
@@ -769,7 +805,7 @@ TEST(동시에_1000명이_대기하면_모두_한_번씩_짝지어진다)
         std::vector<uint8_t> payload;
         each([&](int i) { return clients[i].StartLogin(server.Port()); });
         each([&](int i) { return clients[i].FinishLogin(); });
-        each([&](int i) { return clients[i].Send(Encode(MessageType::QueueJoin)); });
+        each([&](int i) { return clients[i].Send(EncodeQueueJoin(MatchMode::Classic)); });
         each([&](int i) { return clients[i].Receive(payload) && DecodeMatchFound(payload, found[i]); });
 
         // 두 번 매칭됐다면 Pong보다 먼저 MatchFound가 또 옴
@@ -851,7 +887,7 @@ TEST(취소와_매칭과_끊김이_겹쳐도_유령_방이_남지_않는다)
 
             // 대기 직후 취소 - 취소가 매칭보다 먼저인지는 그때그때 다름
             connected = true;
-            client.Send(Encode(MessageType::QueueJoin));
+            client.Send(EncodeQueueJoin(MatchMode::Classic));
             if (random() % 2 == 0)
             {
                 std::this_thread::sleep_for(std::chrono::microseconds(100));
@@ -908,6 +944,7 @@ namespace
     struct Bot
     {
         Client client;
+        MatchMode mode = MatchMode::Classic;
         std::mt19937 random;
         uint64_t matchId = 0;
         MatchResult result;
@@ -919,6 +956,33 @@ namespace
         int revealedWave = 0;
         std::vector<BoardAction> sent;
         std::vector<BoardAction> received;
+
+        // 하우스 룰 - 고른 카드와 라이프를 서버와 따로 셈
+        HouseOfferMessage offer;
+        uint8_t slot = NoCard;
+        HousePicks picks;
+        int turns = 0;
+        int life = StartingLife;
+
+        void PickCard()
+        {
+            do
+            {
+                slot = static_cast<uint8_t>(random() % OfferSize);
+            }
+            while (picks.FirstSlot(offer.offer, life) != NoCard && picks.CanPick(offer.offer.cards[slot], life) == false);
+
+            slot = picks.FirstSlot(offer.offer, life) == NoCard ? NoCard : slot;
+            client.Send(EncodeHousePick({offer.wave, slot}));
+        }
+
+        bool picking = false;  // 다시 접속해 보니 이미 골랐음
+
+        void AddCard(uint8_t card)
+        {
+            life = picks.Add(card, life);
+            turns++;
+        }
 
         void Act(uint16_t tick)
         {
@@ -932,11 +996,11 @@ namespace
         {
             Act(0);
             HandPlay play;
-            for (uint8_t slot = 0; slot < HandSize; slot++)
+            for (uint8_t each = 0; each < HandSize; each++)
             {
-                if (random() % 2 == 0)
+                if (random() % 2 == 0 && static_cast<int>(play.exchanged.size()) < picks.ExchangeLimit())
                 {
-                    play.exchanged.push_back(slot);
+                    play.exchanged.push_back(each);
                 }
             }
 
@@ -958,11 +1022,26 @@ namespace
             HandMessage hand;
             BoardAction action;
             MatchState state;
+            HouseReveal reveal;
             switch (static_cast<MessageType>(payload[1]))
             {
             case MessageType::MatchFound:
                 DecodeMatchFound(payload, found);
                 matchId = found.matchId;
+                error = found.mode == mode ? "" : "다른 규칙으로 매칭됨";
+                break;
+            case MessageType::HouseOffer:
+                DecodeHouseOffer(payload, offer);
+                if (picking == false)
+                {
+                    PickCard();
+                }
+
+                picking = false;
+                break;
+            case MessageType::HouseReveal:
+                DecodeHouseReveal(payload, reveal);
+                AddCard(reveal.slot == NoCard ? NoCard : offer.offer.cards[reveal.slot]);
                 break;
             case MessageType::WaveStart:
                 DecodeWaveStart(payload, wave);
@@ -991,6 +1070,17 @@ namespace
                 // 서버가 받지 못한 것만 다시 보냄
                 DecodeMatchState(payload, state);
                 wave = state.wave;
+                picking = state.picked;
+                for (size_t i = turns; i < state.turns.size(); i++)
+                {
+                    AddCard(state.turns[i].card);
+                }
+
+                if (life != state.life)
+                {
+                    error = "라이프가 서버와 다름";
+                }
+
                 for (size_t i = state.nextSequence; i < sent.size(); i++)
                 {
                     client.Send(EncodeBoardAction(sent[i]));
@@ -1025,7 +1115,7 @@ namespace
                 return;
             }
 
-            client.Send(Encode(MessageType::QueueJoin));
+            client.Send(EncodeQueueJoin(mode));
             while (finished == false && error.empty())
             {
                 if (client.Receive(payload) == false)
@@ -1073,6 +1163,7 @@ TEST(끊었다_돌아오기를_반복해도_모든_대전이_끝까지_진행된
         RunClients(server, Players, [&](int index)
         {
             bots[index].random.seed(index);
+            bots[index].mode = static_cast<MatchMode>(index % 2);
             bots[index].Play(server.Port());
         });
 
@@ -1096,10 +1187,13 @@ TEST(끊었다_돌아오기를_반복해도_모든_대전이_끝까지_진행된
         const Bot& first = *entry.second[0];
         const Bot& second = *entry.second[1];
 
-        // 규칙을 어기거나 끊겨서가 아니라 15웨이브를 다 치르고 전투 시간으로 끝났어야 함
+        // 규칙을 어기거나 끊겨서가 아니라 15웨이브를 다 치르고 전투 시간(하우스 룰은 남은 라이프도)으로 끝났어야 함
+        CHECK(first.mode == second.mode);
         if (first.finished && second.finished)
         {
-            CHECK(first.result.reason == EndReason::CombatTime && second.result.reason == EndReason::CombatTime);
+            CHECK(first.result.reason == second.result.reason);
+            CHECK(first.result.reason == EndReason::CombatTime
+                || (first.mode == MatchMode::HouseRules && first.result.reason == EndReason::LifeLeft));
             CHECK(static_cast<int>(first.result.outcome) + static_cast<int>(second.result.outcome) == 1
                 || (first.result.outcome == Outcome::Draw && second.result.outcome == Outcome::Draw));
         }
@@ -1115,8 +1209,10 @@ TEST(끊었다_돌아오기를_반복해도_모든_대전이_끝까지_진행된
         }
     }
 
-    CHECK(Query(file.path, "SELECT count(*) FROM matches WHERE reason = 2") == Players / 2);
+    CHECK(Query(file.path, "SELECT count(*) FROM matches WHERE reason = 2 OR (reason = 7 AND mode = 1)") == Players / 2);
     CHECK(Query(file.path, "SELECT sum(rp) FROM accounts") == Players * StartRp);
-    CHECK(Query(file.path, "SELECT count(*) FROM accounts WHERE games = 1") == Players);
+    CHECK(Query(file.path, "SELECT count(*) FROM accounts WHERE games = 1") == Players / 2);
+    CHECK(Query(file.path, "SELECT count(*) FROM accounts WHERE house_games = 0 AND house_rp = 1000") == Players);
+    CHECK(Query(file.path, "SELECT count(*) FROM matches WHERE mode = 1 AND length(offers) = 14 * 7") == Players / 4);
     CHECK(Query(file.path, "SELECT count(*) FROM match_waves") == Players * WaveCount);
 }
