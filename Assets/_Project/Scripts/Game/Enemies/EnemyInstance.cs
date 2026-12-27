@@ -41,8 +41,10 @@ namespace PokerDefense.Game
         // 보드 중심을 원점으로 하는 좌표 (TrackPath가 progress로 계산)
         public Vector2 Position => GridBoard.TrackPosition(Progress);
 
+        // 지금 속도로 seconds초 더 갔을 때의 좌표 (화면이 계산과 계산 사이의 위치를 그릴 때 씀)
+        public Vector2 PositionAfter(float seconds) => GridBoard.TrackPosition(Progress + ProgressIn(seconds));
+
         // deltaTime(초) 동안 이동 속도만큼 트랙을 따라 나아감
-        // 이동 속도는 칸 단위라 트랙 길이로 나눠 progress 단위(1 = 한 바퀴)로 바꿈
         public void Move(float deltaTime)
         {
             if (deltaTime < 0f)
@@ -50,8 +52,11 @@ namespace PokerDefense.Game
                 throw new ArgumentOutOfRangeException(nameof(deltaTime), "deltaTime은 음수가 될 수 없음");
             }
 
-            Progress += Definition.MoveSpeed * deltaTime / GridBoard.TrackLength;
+            Progress += ProgressIn(deltaTime);
         }
+
+        // 이동 속도는 칸 단위라 트랙 길이로 나눠 progress 단위(1 = 한 바퀴)로 바꿈
+        float ProgressIn(float seconds) => Definition.MoveSpeed * seconds / GridBoard.TrackLength;
 
         // amount만큼 HP를 깎되 HP는 0 아래로는 내려가지 않음
         public void TakeDamage(float amount)

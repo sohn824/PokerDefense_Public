@@ -8,7 +8,7 @@ namespace PokerDefense.Game
      *
      * 웨이브 하나의 전투(CombatContext)를 시작하고 매 프레임 진행시키는 객체
      * CombatContext는 MonoBehaviour가 아닌 순수 C# 객체라 Unity가 Update를 불러 주지 않음
-     * 그래서 이 객체의 Update에서 Time.deltaTime을 넘겨 CombatContext.Tick을 대신 부름
+     * 그래서 이 객체의 Update에서 Time.deltaTime을 CombatClock에 넘겨 CombatContext.Tick을 대신 부름
      *
      * 전투가 끝나면 결과를 StageController에 반영함
      * 시간 초과 - 라이프 감소
@@ -35,6 +35,11 @@ namespace PokerDefense.Game
 
         // 지금 또는 직전 전투 context (전투가 끝나도 다음 StartCombat 전까지 남아 결과 화면이 읽음, 첫 전투 전에는 null)
         public CombatContext LatestCombatContext { get; private set; }
+
+        readonly CombatClock clock = new CombatClock();
+
+        // 마지막 계산 뒤로 지난 시간(초), CombatScreen이 이만큼 앞선 위치에 적을 그려 움직임이 끊겨 보이지 않게 함
+        public float SecondsSinceTick => clock.Leftover;
 
         // 하우스 룰 모드에서 지금까지 고른 카드의 합산 값 (클래식이거나 고른 카드가 없으면 null)
         public HouseRule CurrentRule => stageController.House?.Rule;
@@ -82,6 +87,7 @@ namespace PokerDefense.Game
             }
 
             LatestCombatContext = new CombatContext(placement.Board, Stage.CurrentWave, LatestCombatContext, CurrentRule, CurrentMoment);
+            clock.Reset();
             CombatStarted?.Invoke(LatestCombatContext);
         }
 
@@ -100,16 +106,12 @@ namespace PokerDefense.Game
 
             while (LatestCombatContext.Outcome == CombatOutcome.InProgress)
             {
-                LatestCombatContext.Tick(ResolveStep);
+                LatestCombatContext.Tick(CombatClock.Step);
                 afterTick?.Invoke(LatestCombatContext);
             }
 
             Finish();
         }
-
-        // 즉시 계산할 때 Tick 한 번에 넘기는 시간 (60fps 한 프레임)
-        // 실시간 전투도 한 Tick이 이 값을 넘지 않게 나눔
-        const float ResolveStep = 1f / 60f;
 
         // 전투 중이고 일시정지가 아니면 Tick을 진행하고, 결과가 나면 Stage에 반영한 뒤 CombatFinished로 알림
         void Update()
@@ -119,16 +121,7 @@ namespace PokerDefense.Game
                 return;
             }
 
-            // 배속이나 프레임 끊김으로 한 프레임이 길면 ResolveStep 이하로 나눠 진행함
-            // 큰 Tick 한 번이면 유닛이 한 발만 쏘고 적이 건너뛰어 즉시 계산·시뮬레이터 결과와 달라짐
-            // 60fps 1배속 프레임이 한 번에 진행되도록 나눌 수를 살짝 내림
-            int steps = Mathf.Max(1, Mathf.CeilToInt(Time.deltaTime / ResolveStep - 0.01f));
-            float step = Time.deltaTime / steps;
-
-            for (int i = 0; i < steps && LatestCombatContext.Outcome == CombatOutcome.InProgress; i++)
-            {
-                LatestCombatContext.Tick(step);
-            }
+            clock.Advance(LatestCombatContext, Time.deltaTime);
 
             if (LatestCombatContext.Outcome == CombatOutcome.InProgress)
             {

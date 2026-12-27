@@ -277,6 +277,9 @@ namespace PokerDefense.Game
         // 전투 시작 후 지난 시간
         public float ElapsedTime { get; private set; }
 
+        // 지금까지 계산한 횟수 (보드 조작을 어느 시점에 했는지 적는 데 씀)
+        public int Ticks { get; private set; }
+
         // 트랙에 살아 있는 적 목록
         public IReadOnlyList<EnemyInstance> Enemies => enemies;
 
@@ -426,6 +429,7 @@ namespace PokerDefense.Game
             }
 
             ElapsedTime += deltaTime;
+            Ticks++;
 
             // 0.5초(EffectMemorySeconds)가 지난 이펙트 기록(피격·관통·폭발)을 버림
             RemoveOldEffectRecords();

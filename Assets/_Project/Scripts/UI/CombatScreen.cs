@@ -1065,7 +1065,7 @@ namespace PokerDefense.UI
                     }
                 }
 
-                Vector2 local = enemy.Position;
+                Vector2 local = enemy.PositionAfter(controller.SecondsSinceTick);
                 view.Root.localPosition = new Vector3(local.x, local.y, 0f);
 
                 if (enemy.Definition.HasArt)
