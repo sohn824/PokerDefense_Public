@@ -263,7 +263,7 @@ namespace PokerDefense.UI
             }
 
             blend = Mathf.MoveTowards(blend, targetBlend, Time.unscaledDeltaTime / 0.8f);
-            duck = Mathf.MoveTowards(duck, AudioSettings.dspTime < duckUntil ? 0.55f : 1f, Time.unscaledDeltaTime * 3f);
+            duck = Mathf.MoveTowards(duck, AudioSettings.dspTime < duckUntil ? DuckedMusicScale() : 1f, Time.unscaledDeltaTime * 3f);
             runEndFade = Mathf.MoveTowards(runEndFade, finished ? 0f : 1f, Time.unscaledDeltaTime / 0.8f);
 
             if (runEndFade == 0f)
@@ -829,6 +829,16 @@ namespace PokerDefense.UI
             voiceSource.volume = voiceVolume * AudioPreferences.EffectsGain;
             voiceSource.Play();
             duckUntil = Math.Max(duckUntil, AudioSettings.dspTime + clip.length);
+        }
+
+        // 대사나 중요한 효과음이 나오는 동안 BGM에 곱하는 값 (가장 많이 줄이면 0.55)
+        // 옵션에서 효과음을 음악보다 작게 했으면 그 비율만큼 덜 줄임
+        // (들리지도 않을 만큼 작은 대사에 BGM만 크게 꺼지지 않게 함)
+        static float DuckedMusicScale()
+        {
+            float music = AudioPreferences.Music;
+            float ratio = music > 0f ? Mathf.Clamp01(AudioPreferences.Effects / music) : 1f;
+            return Mathf.Lerp(1f, 0.55f, ratio);
         }
 
         // 옵션에서 음성을 끄면 말하던 대사도 멈춤
