@@ -33,7 +33,8 @@ namespace PokerDefense.Game
         public int SurgeWave => surgeWave > 1 && surgeWave <= waves.Length ? surgeWave : 0;
 
         // 튜토리얼과 대전 판의 정의 - source의 앞 waveCount웨이브만 쓰고 라이프는 life로 시작함 (에셋으로 저장하지 않음)
-        public static StageDefinition CreateShort(StageDefinition source, int waveCount, int life)
+        // hpScales - 웨이브마다 적 체력에 더 곱할 배율 (없으면 그대로)
+        public static StageDefinition CreateShort(StageDefinition source, int waveCount, int life, float[] hpScales = null)
         {
             if (source == null)
             {
@@ -50,7 +51,11 @@ namespace PokerDefense.Game
             shortened.startingLife = life;
             shortened.dangerLife = source.dangerLife;
             shortened.waves = new WaveDefinition[waveCount];
-            System.Array.Copy(source.waves, shortened.waves, waveCount);
+            for (int i = 0; i < waveCount; i++)
+            {
+                shortened.waves[i] = hpScales == null ? source.waves[i] : WaveDefinition.CreateScaled(source.waves[i], hpScales[i]);
+            }
+
             shortened.surgeWave = 0;
             return shortened;
         }

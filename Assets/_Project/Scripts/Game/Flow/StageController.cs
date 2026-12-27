@@ -21,6 +21,12 @@ namespace PokerDefense.Game
         public const int MatchWaves = 15;
         public const int MatchLife = 20;
 
+        // 대전 판의 웨이브마다 적 체력에 더 곱하는 배율 (MatchBalanceSim으로 정함)
+        // 그대로 두면 둘 다 라이프를 잃지 않아 전투 시간으로 승부가 나는 판이 많음
+        // 보스를 놓치면 라이프를 모두 잃으므로 5, 10, 15웨이브는 조금만 올림
+        // 11웨이브는 적이 93마리로 많아 그대로 둠
+        public static readonly float[] MatchHpScales = { 1f, 1.2f, 1.4f, 1.6f, 1.4f, 2f, 2f, 2.2f, 2.5f, 1.2f, 1f, 2.5f, 2.5f, 2.8f, 1.4f };
+
         [SerializeField] StageDefinition definition;
 
         [Tooltip("하우스 룰 카드가 유닛의 족보 계열을 찾을 때 씀")]
@@ -41,7 +47,7 @@ namespace PokerDefense.Game
          */
         public StageContext Stage => stage ?? (stage = new StageContext(
             GameSession.IsTutorial ? StageDefinition.CreateShort(definition, TutorialWaves, TutorialLife)
-            : GameSession.IsMatch ? StageDefinition.CreateShort(definition, MatchWaves, MatchLife) : definition));
+            : GameSession.IsMatch ? StageDefinition.CreateShort(definition, MatchWaves, MatchLife, MatchHpScales) : definition));
 
         HouseRun house;
 

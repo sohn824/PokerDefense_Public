@@ -57,6 +57,19 @@ namespace PokerDefense.Game
         // 배열 순서는 상관없음, CombatContext가 적이 나오는 시각순으로 다시 정렬
         [SerializeField] SpawnEntry[] entries;
 
+        // 적 체력에 scale을 더 곱한 웨이브 (대전 판, 에셋으로 저장하지 않음)
+        public static WaveDefinition CreateScaled(WaveDefinition source, float scale)
+        {
+            WaveDefinition scaled = Instantiate(source);
+            scaled.name = source.name;
+            for (int i = 0; i < scaled.entries.Length; i++)
+            {
+                scaled.entries[i].hpMultiplier = source.entries[i].HpMultiplier * scale;
+            }
+
+            return scaled;
+        }
+
         public int WaveNumber => waveNumber;
         public float TimeLimit => timeLimit;
         public int JokerReward => jokerReward;

@@ -541,7 +541,7 @@ namespace PokerDefense.EditorTools
         // 같은 숫자가 2장 이상이면 그 묶음을 남기고 나머지를 교체함
         // 페어가 없으면 같은 무늬 3장 이상을, 그것도 없으면 숫자가 높은 2장을 남김
         // 다섯 장이 모두 쓰이는 족보(스트레이트 계열·플러시·풀하우스)가 이미 완성돼 있으면 바꾸지 않음
-        static List<int> DecideGreedyExchange(IReadOnlyList<Card> hand)
+        internal static List<int> DecideGreedyExchange(IReadOnlyList<Card> hand)
         {
             if (CompleteHands.Contains(HandEvaluator.CategoryOf(hand)))
             {
