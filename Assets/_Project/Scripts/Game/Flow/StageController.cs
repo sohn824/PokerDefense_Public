@@ -27,6 +27,9 @@ namespace PokerDefense.Game
         // 11웨이브는 적이 93마리로 많아 그대로 둠
         public static readonly float[] MatchHpScales = { 1f, 1.2f, 1.4f, 1.6f, 1.4f, 2f, 2f, 2.2f, 2.5f, 1.2f, 1f, 2.5f, 2.5f, 2.8f, 1.4f };
 
+        // 하우스 룰 대전의 배율 (카드를 14장 골라 클래식보다 강해지므로 더 높게 둠)
+        public static readonly float[] HouseMatchHpScales = { 1f, 1.4f, 1.8f, 2.4f, 1.8f, 2.6f, 2.6f, 3f, 3.2f, 1.6f, 1.1f, 3f, 2.8f, 3f, 1.7f };
+
         [SerializeField] StageDefinition definition;
 
         [Tooltip("하우스 룰 카드가 유닛의 족보 계열을 찾을 때 씀")]
@@ -50,7 +53,8 @@ namespace PokerDefense.Game
         // 이 판을 처음 시작하는 상태의 StageContext (상대 화면도 이것으로 상대의 진행을 따로 셈)
         public StageContext NewStage() => new StageContext(
             GameSession.IsTutorial ? StageDefinition.CreateShort(definition, TutorialWaves, TutorialLife)
-            : GameSession.IsMatch ? StageDefinition.CreateShort(definition, MatchWaves, MatchLife, MatchHpScales) : definition);
+            : GameSession.IsMatch ? StageDefinition.CreateShort(definition, MatchWaves, MatchLife,
+                GameSession.IsHouseRules ? HouseMatchHpScales : MatchHpScales) : definition);
 
         HouseRun house;
 

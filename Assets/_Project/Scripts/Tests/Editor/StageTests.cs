@@ -370,14 +370,16 @@ namespace PokerDefense.Tests
 
         // ---------- 1:1 대전 ----------
 
-        [Test]
-        public void 대전_정의는_적_체력만_배율대로_올리고_웨이브_에셋은_그대로다()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void 대전_정의는_적_체력만_배율대로_올리고_웨이브_에셋은_그대로다(bool houseRules)
         {
+            float[] scales = houseRules ? StageController.HouseMatchHpScales : StageController.MatchHpScales;
             var source = UnityEditor.AssetDatabase.LoadAssetAtPath<StageDefinition>("Assets/_Project/Data/Stage_1.asset");
             float[] before = source.Waves[14].Entries.Select(entry => entry.hpMultiplier).ToArray();
-            var match = StageDefinition.CreateShort(source, StageController.MatchWaves, StageController.MatchLife, StageController.MatchHpScales);
+            var match = StageDefinition.CreateShort(source, StageController.MatchWaves, StageController.MatchLife, scales);
 
-            Assert.AreEqual(StageController.MatchWaves, StageController.MatchHpScales.Length);
+            Assert.AreEqual(StageController.MatchWaves, scales.Length);
             for (int i = 0; i < StageController.MatchWaves; i++)
             {
                 WaveDefinition wave = source.Waves[i], scaled = match.Waves[i];
@@ -385,7 +387,7 @@ namespace PokerDefense.Tests
                 for (int k = 0; k < wave.Entries.Count; k++)
                 {
                     Assert.AreEqual((wave.Entries[k].enemy, wave.Entries[k].count), (scaled.Entries[k].enemy, scaled.Entries[k].count));
-                    Assert.AreEqual(wave.Entries[k].HpMultiplier * StageController.MatchHpScales[i], scaled.Entries[k].HpMultiplier, 1e-4f);
+                    Assert.AreEqual(wave.Entries[k].HpMultiplier * scales[i], scaled.Entries[k].HpMultiplier, 1e-4f);
                 }
             }
 
