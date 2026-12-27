@@ -185,7 +185,7 @@ namespace PokerDefense.UI
             }
             if (tutorialButton != null)
             {
-                // 튜토리얼은 일반 런 저장을 건드리지 않으므로 확인 없이 바로 시작
+                // 튜토리얼은 일반 Run 저장을 건드리지 않으므로 확인 없이 바로 시작
                 tutorialButton.onClick.AddListener(GameSession.LoadTutorial);
                 tutorialButton.GetComponentInChildren<TMP_Text>().text = Loc.T("menu.tutorial");
             }

@@ -34,7 +34,8 @@ namespace PokerDefense.Poker
      * 카드 한 장을 나타내는 값 타입 (Rank + Suit)
      * 덱 검색·손패 비교처럼 카드끼리 비교할 일이 많아 IEquatable<Card>를 직접 구현함
      * (구현하지 않으면 List.IndexOf 같은 비교가 boxing을 거쳐 느려짐)
-     * 조커는 덱 52장에 없고 보스 보상으로만 손패에 들어오는 와일드 카드 (Rank 값 0)
+     * 조커는 덱 52장에는 없고, 보유한 조커를 손패에 넣을 때만 들어오는 와일드 카드 (Rank 값 0)
+     * 보스 웨이브 보상, 퇴장 점수, 하우스 룰로 받음
      */
     public readonly struct Card : IEquatable<Card>
     {

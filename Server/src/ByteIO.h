@@ -15,7 +15,7 @@ namespace rank
         out.push_back(value);
     }
 
-    // 2바이트. value 타입이 uint16_t라 범위 검사가 필요 없음 (C#은 int를 받아 잘라서 씀)
+    // 2바이트, value 타입이 uint16_t라 범위 검사가 필요 없음 (C#은 int를 받아 잘라서 씀)
     inline void WriteUInt16(std::vector<uint8_t>& out, uint16_t value)
     {
         out.push_back(static_cast<uint8_t>(value >> 8));

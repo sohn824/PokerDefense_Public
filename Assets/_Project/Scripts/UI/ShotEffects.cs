@@ -916,7 +916,7 @@ namespace PokerDefense.UI
             }
         }
 
-        // 금빛 섬광과 카드 문양을 표시한다.
+        // 금빛 섬광과 카드 문양을 표시함
         static void TickGlint(Glint glint)
         {
             float t = (Time.time - glint.BornAt) / (glint.Joker ? 0.31f : GlintSeconds);
@@ -933,7 +933,7 @@ namespace PokerDefense.UI
                 mark.color = DisplayPreferences.EffectColor(glint.Joker ? new Color(1f, 0.13f, 0.15f, 1f-t) : new Color(1f, 0.82f, 0.34f, 1f-t));
                 glint.Shard.transform.localPosition = glint.Position + new Vector2(t * 0.22f, 0.06f - t * t * 0.18f);
                 glint.Shard.transform.localRotation = Quaternion.Euler(0f, 0f, t * 180f);
-                // 조커 본체만 강조하고 주변 파편은 기존 크기를 유지한다.
+                // 조커 본체만 강조하고 주변 파편은 기존 크기를 유지함
                 glint.Shard.transform.localScale = iconScale * ((glint.Joker ? 0.32f : 0.18f) * 0.58f * (1f - t));
                 glint.Shard.color = mark.color;
             }
@@ -942,7 +942,7 @@ namespace PokerDefense.UI
                 return;
             }
 
-            // 마지막 조커는 금빛 섬광이 먼저 퍼지고 붉은 문양이 잠시 남는다.
+            // 마지막 조커는 금빛 섬광이 먼저 퍼지고 붉은 문양이 잠시 남음
             if (glint.Joker)
             {
                 float pulse = Mathf.Clamp01(t / 0.58f);
@@ -1314,7 +1314,7 @@ namespace PokerDefense.UI
             TickBeam(beam);
         }
 
-        // 짧은 백색 충격과 흩어지는 황동색 파편. 원형 마법진이나 지속 광선은 사용하지 않는다.
+        // 짧은 백색 충격과 흩어지는 황동색 파편 (원형 마법진이나 지속 광선은 쓰지 않음)
         public void SpawnSniperImpact(Vector2 position, float size = 1f, int order = FrontOrder + 2, float delay = 0f, float seconds = 0.24f)
         {
             var impact = impacts[impactCursor];

@@ -181,7 +181,7 @@ namespace PokerDefense.EditorTools
                     + Rule.TopRowBonusOf(i) + Rule.SqueezeBonusOf(slots, i);
                 float value = EffectiveDps(unit, boardBonus, Rule == null ? 0f : Rule.BoardRateOf(slots, i)) * Coverage(i, HouseRule.RangeOf(unit, Rule)) * Weight(unit.Definition);
 
-                // 종류마다 가장 센 한 기만 기억해 두었다가 끝에 덤을 더함
+                // 종류마다 가장 센 한 기만 기억해 두었다가 마지막에 그 가치를 한 번 더 더함 (collector의 2배)
                 if (kinds != null && (kinds.TryGetValue(unit.Definition, out float kindBest) == false || value > kindBest))
                 {
                     kinds[unit.Definition] = value;

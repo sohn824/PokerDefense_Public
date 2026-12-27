@@ -67,7 +67,7 @@ namespace PokerDefense.Tests
             }
         }
 
-        // 조건이 될 때까지 클라이언트를 돌림 (통신은 워커 스레드에서 하므로 잠깐씩 기다려야 함)
+        // 조건이 될 때까지 클라이언트를 돌림 (통신은 Worker 스레드에서 하므로 잠깐씩 기다려야 함)
         void Until(Func<bool> condition, string what)
         {
             for (int i = 0; i < 3000; i++)

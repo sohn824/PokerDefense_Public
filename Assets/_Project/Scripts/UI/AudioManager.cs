@@ -178,7 +178,7 @@ namespace PokerDefense.UI
                 }
             }
 
-            // 각 음원에 카드 소리와 음높이 변화가 들어 있어 연격 순서대로 한 번씩 재생한다.
+            // 각 음원에 카드 소리와 음높이 변화가 들어 있어 연격 순서대로 한 번씩 재생함
             foreach (Sfx id in EmpressShots)
             {
                 AudioClip clip = Resources.Load<AudioClip>("EmpressFX/" + id);
@@ -731,7 +731,7 @@ namespace PokerDefense.UI
             }
 
             // 발사음은 여기서 막지 않고 MixFireVoices가 함께 줄임
-            // 런 결과음은 직전 보스 처치음이 남은 볼륨을 차지해도 묻히지 않도록 상한을 받지 않음
+            // Run 결과음은 직전 보스 처치음이 남은 볼륨을 차지해도 묻히지 않도록 상한을 받지 않음
             bool runEndCue = id == Sfx.StageClear || id == Sfx.GameOver;
             float gain = fireCue || runEndCue ? sfxVolume * cue.gain
                 : Mathf.Min(sfxVolume * cue.gain, poolCap - usedGain);

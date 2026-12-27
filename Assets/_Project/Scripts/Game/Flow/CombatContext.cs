@@ -165,7 +165,7 @@ namespace PokerDefense.Game
             return total > 0f ? damage / total : 0f;
         }
 
-        // 전투 도중 퇴장하거나 합쳐진 유닛의 피해도 포함한다.
+        // 전투 도중 퇴장하거나 합쳐진 유닛의 피해도 포함함
         public void RecordRunDamage(RunStats stats)
         {
             foreach (var entry in damageDealt)
@@ -181,7 +181,7 @@ namespace PokerDefense.Game
             return damageDealt.TryGetValue(unit, out float damage) ? damage : 0f;
         }
 
-        // 전투 종료 시 아직 등장하지 않은 적도 웨이브의 체력 배율을 반영한다.
+        // 전투가 끝날 때까지 나오지 않은 적과 웨이브의 체력 배율을 곱한 체력
         public IEnumerable<(EnemyDefinition enemy, float hp)> PendingEnemies()
         {
             for (int i = nextSpawnIndex; i < waveSchedule.Count; i++)
@@ -234,7 +234,7 @@ namespace PokerDefense.Game
                 }
 
                 damageDealt[unit] = 0f;
-                // 자리를 옮겨도 같은 유닛이면 방향만 이어받고 발사 횟수와 반동은 초기화한다.
+                // 자리를 옮겨도 같은 유닛이면 방향만 이어받고 발사 횟수와 반동은 초기화함
                 if (previousCombat != null && previousCombat.aims.TryGetValue(unit, out AimState last))
                 {
                     aims[unit] = new AimState { Direction = last.Direction };
@@ -525,7 +525,7 @@ namespace PokerDefense.Game
 
         readonly Dictionary<UnitInstance, Salvo> salvos = new Dictionary<UnitInstance, Salvo>();
 
-        // 먼저 가장 멀리 진행한 다섯 기를 고르고, 사망하거나 이탈한 적은 다음 발부터 제외한다.
+        // 첫 발에 트랙을 가장 많이 간 다섯 기를 고르고, 죽거나 사거리를 벗어난 적은 다음 발부터 뺌
         EnemyInstance NextSalvoTarget(Vector2 origin, UnitInstance unit, Salvo salvo)
         {
             if (salvo.Fired == 0)
@@ -613,7 +613,7 @@ namespace PokerDefense.Game
                 float interval = 1f / RateOf(unit, slot);
                 if (salvo != null)
                 {
-                    // 한 세트의 남은 시간은 마지막 발 뒤에 둔다.
+                    // 다섯 발은 최대 0.09초 간격으로 쏘고, 남은 쿨타임은 마지막 발 뒤에 몰아서 기다림
                     float gap = Mathf.Min(0.09f, interval / SalvoSize);
                     salvo.Fired++;
                     interval = salvo.Fired == SalvoSize ? interval - gap * (SalvoSize - 1) : gap;
@@ -886,7 +886,8 @@ namespace PokerDefense.Game
             splashes.RemoveRange(keepIndex, splashes.Count - keepIndex);
         }
 
-        // 각 산탄은 부채꼴 안에서 가장 가까운 적에게 소모됨. 중복 피해 상한에 도달해도 관통하지 않음.
+        // 산탄 한 발은 부채꼴 안에서 가장 먼저 닿는 적에게 소모됨
+        // 그 적이 이미 최대 탄 수만큼 맞았어도 뒤로 관통하지 않음
         void CollectShotgun(Vector2 origin, UnitInstance unit, EnemyInstance target, AimDirection aim)
         {
             shotTargets.Clear();

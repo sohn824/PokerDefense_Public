@@ -393,7 +393,7 @@ namespace PokerDefense.Game
             }
             UnitInstance retired = board[index];
             board.ClearAt(index);
-            // 화면이 머크를 반영해 그리도록 이벤트보다 먼저 기록함
+            // 머크 카드(퇴장한 웨이브의 공격력 증가)가 화면에 바로 반영되도록 이벤트보다 먼저 기록함
             RewardRetire(retired);
             BoardChanged?.Invoke();
             BoardActed?.Invoke(BoardAction.Retired);

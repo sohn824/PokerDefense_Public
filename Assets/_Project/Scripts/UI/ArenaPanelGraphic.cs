@@ -146,7 +146,7 @@ namespace PokerDefense.UI
                 return;
             }
 
-            // 누를 때 밝아지는 정도를 위아래 색에도 똑같이 반영한다.
+            // 누를 때 밝아지는 정도를 위아래 색에도 똑같이 반영함
             Color delta = fill - UiStyle.Champagne;
             Polygon(vh, rect, cut, UiStyle.ChampagneTop + delta, UiStyle.ChampagneBottom + delta);
             if (rect.width > cut * 2 && rect.height > 2)

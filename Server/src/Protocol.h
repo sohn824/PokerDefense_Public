@@ -78,10 +78,10 @@ namespace rank
         uint16_t life = 0;         // 남은 라이프 (게임 오버면 0)
         uint16_t summons = 0;      // 총 소환 수 (손패 유닛을 배치할 때만 셈, 놓은 뒤 퇴장해도 포함하며 조합은 제외)
         uint8_t bestHand = NoHand; // 확정한 족보 중 가장 희귀한 것의 HandCategory 값, 확정한 적 없으면 NoHand
-        uint32_t elapsedMs = 0;    // 게임 시간 기준 (ms). 일시정지는 빠지고, 배속 중에는 실제 시간보다 빨리 흐름
+        uint32_t elapsedMs = 0;    // 게임 시간 기준(ms), 일시정지는 빠지고, 배속 중에는 실제 시간보다 빨리 흐름
     };
 
-    // SubmitAck - 제출에 대한 서버 응답
+    // SubmitAck - 제출을 받은 서버의 응답
     struct SubmitAck
     {
         RunId runId{};              // 어느 제출의 응답인지
@@ -93,7 +93,7 @@ namespace rank
 
     // Encode = 구조체 -> 바이트, Decode = 바이트 -> 구조체
     // 둘 다 메시지 본문만 다룸
-    // 앞의 길이 4바이트는 MakeFrame · FrameReader가 담당
+    // 앞의 길이 4바이트는 MakeFrame과 FrameReader가 담당
 
     // [서버가 쓰는 함수]
     // 제출을 받아 답장하는 순서 (TcpServer::Handle)

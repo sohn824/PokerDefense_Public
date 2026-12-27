@@ -41,7 +41,7 @@ namespace PokerDefense.UI
 
         void Update()
         {
-            // 대전이 끝나 타이틀로 돌아가는 중
+            // 대전이 끝남 (결과 화면이 떠 있음)
             if (client.Wave == null)
             {
                 return;

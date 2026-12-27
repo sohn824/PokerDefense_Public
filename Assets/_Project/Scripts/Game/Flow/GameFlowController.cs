@@ -40,7 +40,7 @@ namespace PokerDefense.Game
                 TimeLimit = combat.TimeLimit;
                 Elapsed = Mathf.Min(combat.ElapsedTime, TimeLimit);
 
-                // 분모는 남은 적의 최대 체력 합계다. 등장 대기 중인 적은 체력이 가득 찬 상태로 센다.
+                // 분모는 남은 적의 최대 체력 합계 (아직 안 나온 적은 체력이 가득 찬 것으로 셈)
                 float hp = 0f, max = 0f, bossHp = 0f, bossMax = 0f;
                 foreach (var enemy in combat.Enemies)
                 {
@@ -189,7 +189,7 @@ namespace PokerDefense.Game
                 return;
             }
 
-            // 대전은 서버가 준 카드로 시작함 (씬을 여는 사이에 대전이 끝났으면 Wave가 없고, 곧 타이틀로 돌아감)
+            // 대전은 서버가 준 카드로 시작함 (씬을 여는 사이에 대전이 끝났으면 Wave가 없고, 결과 화면이 뜸)
             if (GameSession.IsMatch)
             {
                 StartMatchRound(MatchSession.Client.Wave?.Deal);

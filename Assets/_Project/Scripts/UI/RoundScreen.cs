@@ -92,7 +92,7 @@ namespace PokerDefense.UI
         Texture2D rarePlates;
         Texture2D emeraldTexture;
         Image bannerBackground;
-        // 배너 연출 경과 시간 (초). 게임 배속의 영향을 받지 않으며 일시 정지 중에는 멈춤
+        // 배너 연출 경과 시간(초), 게임 배속의 영향을 받지 않고 일시정지 중에는 멈춤
         float rankUpElapsed = -1f;
 
 

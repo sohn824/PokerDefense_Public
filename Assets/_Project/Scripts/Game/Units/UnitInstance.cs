@@ -67,7 +67,7 @@ namespace PokerDefense.Game
         // 머지로 랭크를 올릴 수 있는지 (랭크 없는 유닛과 ★3은 false)
         public bool CanPromote => HasStars && Star < UnitDefinition.MaxStar;
 
-        // 화면·로그용 등급 (조합 전용·특수는 별 대신 전용 표기를 씀)
+        // 화면·로그용 랭크 표기 (조합 전용·특수는 별 대신 전용 문구를 씀)
         public string GradeLabel => Definition.CombinationOnly ? Loc.T("unit.grade_combination_only") : Definition.Special ? Loc.T("unit.grade_special") : new string('★', Star);
         public string DisplayLabel => Definition.DisplayName + " " + GradeLabel;
 

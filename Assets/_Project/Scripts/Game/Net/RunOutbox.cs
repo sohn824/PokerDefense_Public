@@ -13,7 +13,7 @@ namespace PokerDefense.Game
      * 파일 하나 = 기록 하나 (이름은 runId, 내용은 제출 본문 바이트)
      * 메서드마다 부르는 스레드가 다름 (모두 RunReporter가 부름)
      * Save() - 메인 스레드 (게임이 끝났을 때)
-     * LoadPending()·Remove()·MarkRejected() - 워커 스레드 (전송 루프 안에서)
+     * LoadPending()·Remove()·MarkRejected() - Worker 스레드 (전송 루프 안에서)
      * Save()가 .tmp에 다 쓴 뒤 이름을 .run으로 바꾸므로 LoadPending()이 쓰다 만 파일을 읽는 일은 없음
      * 깨진 파일은 .bad, 거부된 기록은 .rejected로 확장자를 바꿔 대기열에서 뺌 (다시 보내지 않음)
      */

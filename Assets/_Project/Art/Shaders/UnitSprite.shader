@@ -1,12 +1,12 @@
 /**
  * UnitSprite
  *
- * 유닛 아트에 머지·승급 Sweep, 최고 성급 Rim, 배치·교체 Appear 연출을 그리는 셰이더
+ * 유닛 아트에 머지·승급 Sweep, 최고 랭크 Rim, 배치·교체 Appear 연출을 그리는 셰이더
  * Sweep 연출 정의 - 비스듬한 빛 띠가 왼쪽 아래에서 오른쪽 위로 유닛을 한 번 지나감
  * Rim 연출 정의 - 그림 가장자리 안쪽이 금빛으로 천천히 밝아졌다 어두워짐
  * Appear 연출 정의 - 발끝부터 울퉁불퉁한 금빛 경계가 올라오며 유닛이 나타남
  * _SweepProgress는 UnitSlotView.cs가 0 -> 1로 올림 (0이면 효과 없음)
- * _RimAmount는 UnitSlotView.cs가 최고 성급이면 1, 아니면 0으로 넣음
+ * _RimAmount는 UnitSlotView.cs가 최고 랭크면 1, 아니면 0으로 넣음
  * _AppearProgress는 UnitSlotView.cs가 0 -> 1로 올림 (다른 값과 반대로 1이면 효과 없음, 0이면 안 보임)
  */
 Shader "PokerDefense/UnitSprite"

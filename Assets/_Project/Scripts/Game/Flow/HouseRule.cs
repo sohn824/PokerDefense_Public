@@ -115,7 +115,7 @@ namespace PokerDefense.Game
         const float MinRange = 1f;
         const int MinExchange = 2;
 
-        // 웨이브마다 카드를 골라 값이 계속 쌓이므로 밸런스나 성능이 망가지지 않게 두는 한도
+        // 웨이브마다 카드 효과가 쌓여 값이 끝없이 커지지 않게 두는 한도
         // 배율은 1을 뺀 값으로 적음 (적 수 1.5면 2.5배)
         // 공격력은 적 체력도 함께 올라 상쇄되므로 상한을 두지 않음 (하한은 MinMultiplier)
         const float MaxEnemyCount = 1.5f;

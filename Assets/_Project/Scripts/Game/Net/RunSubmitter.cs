@@ -42,7 +42,7 @@ namespace PokerDefense.Game
     /**
      * RunSubmitter - 결과 하나를 서버에 보내고 ACK를 받을 때까지 기다림
      *
-     * 워커 스레드에서 실행되므로 Unity API는 쓰지 않음 (Unity API는 메인 스레드에서만 쓸 수 있음)
+     * Worker 스레드에서 실행되므로 Unity API는 쓰지 않음 (Unity API는 메인 스레드에서만 쓸 수 있음)
      * 시간 제한(timeout)이 지나면 소켓을 닫아 기다리던 작업을 끝냄
      * 모든 await에 ConfigureAwait(false)를 붙여 메인 스레드로 돌아가지 않게 함 (메인 스레드가 멈춰 있어도 전송은 끝까지 진행됨)
      */

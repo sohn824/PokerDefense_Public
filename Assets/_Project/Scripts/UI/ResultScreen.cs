@@ -158,7 +158,7 @@ namespace PokerDefense.UI
             FitResult();
         }
 
-        // 버튼 위에 딜미터 공간을 먼저 확보하고 남은 높이에 결과 요약을 맞춘다.
+        // 버튼 위에 딜미터 공간을 먼저 확보하고 남은 높이에 결과 요약을 맞춤
         void FitResult()
         {
             RectTransform body = bodyLabel.rectTransform;

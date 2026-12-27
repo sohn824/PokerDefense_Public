@@ -36,7 +36,7 @@ namespace PokerDefense.UI
         }
     }
 
-    // 결과 화면별로 행을 한 번만 만들고, 다시 열 때 내용과 표시할 행 수만 바꾼다.
+    // 결과 화면별로 행을 한 번만 만들고, 다시 열 때 내용과 표시할 행 수만 바꿈
     sealed class DamageMeterView
     {
         const float HeaderHeight = 62f;
@@ -92,7 +92,7 @@ namespace PokerDefense.UI
 
         public void ShowHistory(GameFlowController.RoundSummary? summary, RunStats.DamageTotal[] ranked, int limit)
         {
-            // 랭킹 서버의 응답으로 결과 창이 다시 그려져도 보던 탭과 페이지를 유지한다.
+            // 랭킹 서버의 응답으로 결과 창이 다시 그려져도 보던 탭과 페이지를 유지함
             bool preserve = history && recent?.Wave == summary?.Wave;
             history = true;
             recent = summary;
@@ -174,7 +174,7 @@ namespace PokerDefense.UI
             double total = cumulative ? cumulativeDamage : recent?.TotalDamage ?? 0f;
             bool visible = history || count > 0 || total > 0;
             root.gameObject.SetActive(visible);
-            // 두 탭의 높이를 맞춰 탭 전환이나 페이지 이동 중에 버튼이 움직이지 않게 한다.
+            // 두 탭의 높이를 맞춰 탭 전환이나 페이지 이동 중에 버튼이 움직이지 않게 함
             int capacity = history ? Mathf.Min(pageSize, Mathf.Max(recentCount, totalCount)) : count;
             float inset = history ? TabHeight : 0f;
             root.sizeDelta = new Vector2(880, visible ? inset + HeaderHeight + rowHeight * capacity : 0f);
@@ -269,7 +269,7 @@ namespace PokerDefense.UI
 
         static void SetCell(TMP_Text label, string value)
         {
-            // 페이지 전환으로 행을 재사용할 때 이전 값에 맞춰 줄인 글자 크기를 복원한다.
+            // 페이지 전환으로 행을 재사용할 때 이전 값에 맞춰 줄인 글자 크기를 복원함
             label.enableAutoSizing = false;
             label.fontSize = label.fontSizeMax;
             label.text = value;

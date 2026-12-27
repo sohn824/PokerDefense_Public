@@ -88,7 +88,7 @@ namespace PokerDefense.Game
                 outcome = context.Outcome.ToString();
                 elapsedSeconds = context.ElapsedTime;
 
-                // 빈 칸은 생략하고 같은 유닛도 슬롯 번호(0부터 시작)로 구분한다.
+                // 빈 칸은 생략하고, 같은 유닛도 슬롯 번호(0부터 시작)로 구분함
                 for (int slot = 0; slot < GridBoard.SlotCount; slot++)
                 {
                     UnitInstance unit = grid[slot];
@@ -277,7 +277,7 @@ namespace PokerDefense.Game
             RecordPerf(result);
             journal.waves.Add(result);
 
-            // 종료 알림이 먼저 와서 저장한 경우에도 마지막 전투 결과를 반영한다.
+            // 종료 알림이 먼저 와서 저장한 경우에도 마지막 전투 결과를 반영함
             if (flow.IsFinished)
             {
                 Save();

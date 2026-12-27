@@ -232,7 +232,7 @@ namespace PokerDefense.UI
                     continue;
                 }
 
-                // 전투가 끝나면 마지막 방향은 유지하고 반동과 연격 표시만 초기화한다.
+                // 전투가 끝나면 마지막 방향은 유지하고 반동과 연격 표시만 초기화함
                 if (!fighting)
                 {
                     slots[i].SetAim(combatContext?.AimOf(unit) ?? AimDirection.Down, -1f, RateOf(unit, i), 0);

@@ -351,7 +351,7 @@ namespace PokerDefense.UI
             float needed = details[index].GetPreferredValues(details[index].text, detail.rect.width, Mathf.Infinity).y;
             float extra = Mathf.Max(0f, needed - detail.rect.height);
             float height = row.rect.height + extra;
-            // 안내 문구가 늘어나도 초상화는 행의 세로 중앙에 둔다.
+            // 안내 문구가 늘어나도 초상화는 행의 세로 중앙에 둠
             Transform portraitFrame = portraits[index].transform.parent;
             foreach (RectTransform child in row)
             {

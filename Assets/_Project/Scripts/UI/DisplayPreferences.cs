@@ -16,7 +16,7 @@ namespace PokerDefense.UI
 
         const string ShakeKey = "PokerDefense.Display.ScreenShake";
         const string OpponentViewKey = "PokerDefense.Display.OpponentView";
-        // 기존 설정과 호환되도록 저장할 때만 투명도 기준으로 변환한다.
+        // 기존 설정과 호환되도록 저장할 때만 투명도 기준으로 변환함
         const string TransparencyKey = "PokerDefense.Display.EffectTransparency";
 
         public static bool ShakeEnabled { get; private set; } = PlayerPrefs.GetInt(ShakeKey, 1) != 0;
@@ -42,7 +42,7 @@ namespace PokerDefense.UI
             PlayerPrefs.SetInt(TransparencyKey, 100 - EffectOpacity);
         }
 
-        // 이펙트가 원래 가지고 있는 시간별 투명도 변화는 유지한다.
+        // 이펙트의 시간별 투명도에 설정값을 곱함 (옅어지는 연출은 그대로)
         public static Color EffectColor(Color color)
         {
             color.a *= EffectOpacity * 0.01f;

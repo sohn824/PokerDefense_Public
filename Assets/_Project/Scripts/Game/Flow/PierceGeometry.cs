@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace PokerDefense.Game
 {
-    // 직선 관통 판정과 탄광이 같은 총구·종점을 사용한다.
+    // 직선 관통 판정과 탄광이 같은 총구·종점을 쓰게 하는 계산 모음
     public static class PierceGeometry
     {
         public const float HitRadius = 0.28f;

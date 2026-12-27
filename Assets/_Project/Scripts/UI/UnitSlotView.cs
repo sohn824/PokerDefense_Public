@@ -365,7 +365,7 @@ namespace PokerDefense.UI
             actionHint.gameObject.SetActive(show);
         }
 
-        // 카드는 바깥쪽부터 소모하고 가운데 조커를 마지막에 남긴다.
+        // 카드는 바깥쪽부터 소모하고 가운데 조커를 마지막에 남김
         SpriteRenderer[] salvoCards;
         static readonly int[] CardPositions = { -2, 2, -1, 1, 0 };
 

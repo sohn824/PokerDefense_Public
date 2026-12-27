@@ -57,7 +57,7 @@ namespace PokerDefense.UI
             dismissArea.onClick.AddListener(Proceed);
             panel.SetActive(false);
 
-            // 상단 바로가기 버튼 위에 피해 기록을 띄우고 메뉴와 안내창은 그 위에 둔다.
+            // 결과 화면을 상단 바로가기 버튼보다 위, 메뉴와 안내창보다 아래에 그림
             panel.AddComponent<Canvas>();
             panel.AddComponent<GraphicRaycaster>();
 
