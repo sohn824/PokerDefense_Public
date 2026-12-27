@@ -140,7 +140,7 @@ Windows 에디터에서 워밍업 2회 후 9회 측정한 중앙값입니다. �
 
 코드: [IocpServer.cpp](Server/src/net/IocpServer.cpp) · [Lobby.cpp](Server/src/match/Lobby.cpp) · [Match.cpp](Server/src/match/Match.cpp) · [Matchmaker.cpp](Server/src/match/Matchmaker.cpp) · [MatchClient.cs](Assets/_Project/Scripts/Game/Net/MatchClient.cs) · [OpponentReplay.cs](Assets/_Project/Scripts/Game/Net/OpponentReplay.cs)
 
-RP가 비슷한 두 사람이 각자 15웨이브를 막으며 겨루는 모드입니다. 한쪽만 라이프가 0이 되면 그쪽이 지고, 클래식 규칙에서 둘 다 끝까지 버티면 라이프 피해가 적은 쪽이 이깁니다.
+RP(대전 점수)가 비슷한 두 사람이 각자 15웨이브를 막으며 겨루는 모드입니다. 한쪽만 라이프가 0이 되면 그쪽이 지고, 클래식 규칙에서 둘 다 끝까지 버티면 라이프 피해가 적은 쪽이 이깁니다.
 
 - **스레드 구조**: 통신은 IOCP 워커 스레드가, 저장은 SQLite 전용 스레드가 맡습니다. 대기와 대전 상태는 로직 스레드 하나만 다루므로 락이 필요 없습니다.
 - **짝 찾기**: RP 차이 100 이내에서 찾기 시작해, 5초 기다릴 때마다 범위를 100씩 넓힙니다.
