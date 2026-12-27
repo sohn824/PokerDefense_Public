@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 
+#include "Match.h"
 #include "MatchProtocol.h"
 
 struct sqlite3;
@@ -20,20 +21,20 @@ namespace match
     };
 
     /**
-     * AccountStore - 게스트 계정을 SQLite 파일에 저장함
+     * Storage - 게스트 계정과 대전 기록을 SQLite 파일에 저장함
      *
      * 토큰은 SHA-256 해시만 저장함 -> DB 파일이 새어 나가도 그 값으로는 로그인할 수 없음
      *   비밀번호와 달리 32바이트 무작위 값이라 대입해서 맞힐 수 없으므로, 솔트나 느린 해시는 필요 없음
-     * 디스크를 기다리므로 로직 스레드에서 부르지 않음 (AccountWorker가 자기 스레드에서 부름)
+     * 디스크를 기다리므로 로직 스레드에서 부르지 않음 (StorageWorker가 자기 스레드에서 부름)
      */
-    class AccountStore
+    class Storage
     {
     public:
-        AccountStore() = default;
-        ~AccountStore();
+        Storage() = default;
+        ~Storage();
 
-        AccountStore(const AccountStore&) = delete;
-        AccountStore& operator=(const AccountStore&) = delete;
+        Storage(const Storage&) = delete;
+        Storage& operator=(const Storage&) = delete;
 
         // 파일을 열고 표가 없으면 만듦
         bool Open(const std::string& path);
@@ -49,11 +50,18 @@ namespace match
         // 저장소 오류면 false, 없는 토큰이면 true이고 account.id가 0
         bool Find(const Token& token, Account& account);
 
+        // 대전 기록을 저장함, 같은 대전 번호가 이미 있으면 false
+        bool SaveMatch(const MatchRecord& record);
+
     private:
         bool Execute(const char* sql);
+        bool Prepare(const char* sql, sqlite3_stmt*& statement);
 
         sqlite3* database = nullptr;
-        sqlite3_stmt* insert = nullptr;
-        sqlite3_stmt* select = nullptr;
+        sqlite3_stmt* insertAccount = nullptr;
+        sqlite3_stmt* selectAccount = nullptr;
+        sqlite3_stmt* insertMatch = nullptr;
+        sqlite3_stmt* insertWave = nullptr;
+        sqlite3_stmt* insertAction = nullptr;
     };
 }

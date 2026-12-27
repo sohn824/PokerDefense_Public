@@ -4,14 +4,14 @@
 #include <string>
 #include <vector>
 
-#include "AccountWorker.h"
 #include "Lobby.h"
+#include "StorageWorker.h"
 #include "net/IocpServer.h"
 
 namespace match
 {
     /**
-     * MatchServer - 통신(IocpServer), 로비(Lobby), 저장(AccountWorker)을 이어 붙인 매칭 서버
+     * MatchServer - 통신(IocpServer), 로비(Lobby), 저장(StorageWorker)을 이어 붙인 매칭 서버
      *
      * Poll을 부르는 스레드가 로직 스레드가 됨
      */
@@ -30,11 +30,14 @@ namespace match
         uint16_t Port() const { return network->Port(); }
         const Lobby& State() const { return *lobby; }
 
+        MatchTimes times;  // 바꾸려면 Start 전에 (테스트용)
+
     private:
-        AccountStore store;
+        Storage storage;
         std::unique_ptr<net::IocpServer> network;
-        std::unique_ptr<AccountWorker> accounts;
+        std::unique_ptr<StorageWorker> storageWorker;
         std::unique_ptr<Lobby> lobby;
         std::vector<net::NetEvent> events;
+        Clock::time_point nextUpdate;
     };
 }

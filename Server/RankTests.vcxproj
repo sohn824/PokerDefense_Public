@@ -44,6 +44,7 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="tests\MatchPlayTests.cpp" />
     <ClCompile Include="tests\MatchTests.cpp" />
     <ClCompile Include="tests\NetTests.cpp" />
     <ClCompile Include="tests\Tests.cpp" />

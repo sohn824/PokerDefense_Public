@@ -1,15 +1,17 @@
-// 매칭 서버 테스트 - 메시지 형식, 짝 찾기, 상태 이동, 계정 저장, 실제 소켓으로 여러 명 동시 접속
+// 매칭 서버 테스트 - 메시지 형식, 짝 찾기, 상태 이동, 저장, 실제 소켓으로 여러 명 동시 접속과 대전
 
 #include <atomic>
 #include <cstdio>
 #include <fstream>
 #include <functional>
+#include <algorithm>
 #include <iterator>
 #include <map>
 #include <memory>
 #include <random>
 #include <thread>
 
+#include "../third_party/sqlite/sqlite3.h"
 #include "TestSupport.h"
 #include "match/MatchServer.h"
 
@@ -59,12 +61,31 @@ namespace
         }
     };
 
+    // 결과가 숫자 하나인 SQL을 실행함 (실패하면 -1)
+    int64_t Query(const std::string& path, const char* sql)
+    {
+        sqlite3* database = nullptr;
+        sqlite3_stmt* statement = nullptr;
+        int64_t value = -1;
+        if (sqlite3_open(path.c_str(), &database) == SQLITE_OK
+            && sqlite3_prepare_v2(database, sql, -1, &statement, nullptr) == SQLITE_OK
+            && sqlite3_step(statement) == SQLITE_ROW)
+        {
+            value = sqlite3_column_int64(statement, 0);
+        }
+
+        sqlite3_finalize(statement);
+        sqlite3_close(database);
+        return value;
+    }
+
     // Lobby가 내보낸 일을 모아 두는 가짜 통신과 저장소
     struct FakeLobby
     {
         std::map<SessionId, std::vector<std::vector<uint8_t>>> sent;
         std::vector<SessionId> closed;
         std::vector<SessionId> loginRequests;
+        std::vector<uint64_t> saves;
         Clock::time_point now = Clock::now();
         Lobby lobby;
 
@@ -72,7 +93,8 @@ namespace
             : lobby({
                 [this](SessionId session, const std::vector<uint8_t>& payload) { sent[session].push_back(payload); },
                 [this](SessionId session) { closed.push_back(session); },
-                [this](SessionId session, const Login&) { loginRequests.push_back(session); }}, 1)
+                [this](SessionId session, const Login&) { loginRequests.push_back(session); },
+                [this](const MatchRecord& record) { saves.push_back(record.matchId); }}, 1, MatchTimes{})
         {
         }
 
@@ -90,7 +112,7 @@ namespace
             account.id = accountId;
             account.name = "Ace000" + std::to_string(accountId);
             account.rp = 1000;
-            lobby.OnLoginResult(session, LoginStatus::Ok, account);
+            lobby.OnLoginResult(session, LoginStatus::Ok, account, now);
         }
 
         void Enter(SessionId session, int64_t accountId)
@@ -111,12 +133,25 @@ namespace
         }
     };
 
+    // 로그인한 두 사람을 짝지음
+    void EnterMatch(FakeLobby& fake)
+    {
+        for (SessionId session : {1, 2})
+        {
+            fake.Enter(session, static_cast<int64_t>(session));
+            fake.Send(session, MessageType::QueueJoin);
+        }
+
+        fake.lobby.Update(fake.now);
+    }
+
     // 테스트용 블로킹 클라이언트 (기다리는 메시지가 아니거나 3초 안에 안 오면 실패)
     struct Client
     {
         SOCKET socket = INVALID_SOCKET;
         rank::FrameReader reader{MaxPayloadSize};
         LoginResult account;
+        uint64_t matchId = 0;  // 로그인했을 때 이어서 할 대전
 
         ~Client() { Disconnect(); }
 
@@ -155,6 +190,20 @@ namespace
             return true;
         }
 
+        // type 메시지가 올 때까지 다른 메시지는 건너뜀
+        bool ReceiveUntil(MessageType type, std::vector<uint8_t>& payload)
+        {
+            while (Receive(payload))
+            {
+                if (payload[1] == static_cast<uint8_t>(type))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // 처음이면 새 계정, 두 번째부터는 받아 둔 토큰으로 로그인
         bool StartLogin(uint16_t port)
         {
@@ -176,6 +225,7 @@ namespace
             // 토큰은 계정을 만들 때 한 번만 옴
             bool firstTime = account.hasToken == false;
             bool expected = result.hasToken == firstTime && (firstTime || result.name == account.name);
+            matchId = result.matchId;
             if (firstTime)
             {
                 account = result;
@@ -211,10 +261,11 @@ namespace
     }
 
     // 모두 나간 뒤 사람, 대기열, 방이 하나도 남지 않는지 확인 (최대 3초 기다림)
+    // 끊긴 대전은 times.reconnect 뒤에 끝나므로, 쓰는 테스트는 그 시간을 줄여야 함
     bool Emptied(MatchServer& server)
     {
         Clock::time_point deadline = Clock::now() + seconds(3);
-        while (server.State().PlayerCount() > 0 && Clock::now() < deadline)
+        while (server.State().PlayerCount() + server.State().RoomCount() > 0 && Clock::now() < deadline)
         {
             server.Poll(5);
         }
@@ -240,9 +291,38 @@ TEST(대전_메시지는_고정_바이트열과_같다)
         token += "ab";
     }
 
-    CHECK(Hex(EncodeLoginResult(result)) == "0102" "00" "0441636531" "000003e8" "20" + token);
+    CHECK(Hex(EncodeLoginResult(result)) == "0102" "00" "0441636531" "000003e8" "0000000000000000" "20" + token);
     CHECK(Hex(EncodeMatchFound({0x0102030405060708, "Ace1", 1000})) == "0106" "0102030405060708" "0441636531" "000003e8");
-    CHECK(Hex(EncodeMatchEnded(1)) == "0108" "0000000000000001");
+    CHECK(Hex(EncodeMatchResult({1, Outcome::Win, EndReason::Damage})) == "0108" "0000000000000001" "01" "01");
+
+    Deal deal{0, 1, 2, 3, 4, 5, 6, 7, 8, 51};
+    WaveStart wave{3, 30000, 60000, deal};
+    const std::string waveHex = "03" "00007530" "0000ea60" "00010203040506070833";
+    CHECK(Hex(EncodeWaveStart(wave)) == "010b" + waveHex);
+
+    HandMessage hand{3, {{4, 0}, 2}, HandCategory::Flush};
+    CHECK(Hex(EncodeHandConfirm(hand)) == "010c" "03" "020400" "02" "05");
+    CHECK(Hex(EncodeHandConfirmed({true, hand})) == "010d" "01" "03" "020400" "02" "05");
+    CHECK(Hex(EncodeHandReveal({3, {}, HandCategory::HighCard})) == "010e" "03" "00" "ff" "00");
+    BoardAction action{3, 258, 600, ActionType::Merge, 14, 2};
+    CHECK(Hex(EncodeBoardAction(action)) == "010f" "03" "0102" "0258" "05" "0e" "02");
+    CHECK(Hex(EncodeOpponentAction(action)) == "0110" "03" "0102" "0258" "05" "0e" "02");
+    CHECK(Hex(EncodeReady(3)) == "0111" "03");
+    CHECK(Hex(EncodeCombatStart(3)) == "0112" "03");
+    CHECK(Hex(EncodeWaveResult({3, 7, 30000})) == "0113" "03" "0007" "00007530");
+    CHECK(Hex(EncodeOpponentState({20, true, false, true})) == "0114" "14" "01" "00" "01");
+    CHECK(Hex(EncodeMatchResume({1, 9})) == "0115" "0000000000000001" "0009");
+
+    MatchState state;
+    state.matchId = 1;
+    state.phase = MatchPhase::Fighting;
+    state.phaseMs = 1000;
+    state.life = 20;
+    state.nextSequence = 9;
+    state.confirmed = true;
+    state.ready = true;
+    state.wave = wave;
+    CHECK(Hex(EncodeMatchState(state)) == "0116" "0000000000000001" "01" "000003e8" "14" "0009" "01" "01" "00" + waveHex);
 }
 
 TEST(로그인_메시지는_길이가_어긋나면_읽지_않는다)
@@ -307,7 +387,7 @@ TEST(오래_기다린_사람부터_같은_규칙끼리만_만난다)
 
 // ---------- 상태 이동 ----------
 
-TEST(매칭되면_둘_다_알리고_한쪽이_항복하면_방이_없어진다)
+TEST(대전이_끝나면_저장한_뒤에_결과를_알리고_방을_없앤다)
 {
     FakeLobby fake;
     fake.Enter(1, 1);
@@ -319,20 +399,80 @@ TEST(매칭되면_둘_다_알리고_한쪽이_항복하면_방이_없어진다)
     fake.lobby.Update(fake.now);
 
     MatchFound first, second;
-    CHECK(DecodeMatchFound(fake.sent[1].back(), first));
-    CHECK(DecodeMatchFound(fake.sent[2].back(), second));
+    CHECK(DecodeMatchFound(fake.sent[1].at(1), first));
+    CHECK(DecodeMatchFound(fake.sent[2].at(1), second));
     CHECK(first.matchId == second.matchId);
     CHECK(first.opponentName == "Ace0002" && second.opponentName == "Ace0001");
-    CHECK(fake.lobby.RoomCount() == 1);
+    CHECK(fake.Count(1, MessageType::WaveStart) == 1 && fake.Count(2, MessageType::WaveStart) == 1);
 
-    // 둘이 동시에 항복해도 한 번만 끝나고, 바로 다시 대기할 수 있음
+    // 둘이 동시에 항복하면 먼저 도착한 쪽이 지고, 저장은 한 번만 맡김
     fake.Send(1, MessageType::Surrender);
     fake.Send(2, MessageType::Surrender);
+    fake.lobby.Update(fake.now);
+    fake.lobby.Update(fake.now);
+    CHECK(fake.saves == std::vector<uint64_t>{first.matchId});
+    CHECK(fake.Count(1, MessageType::MatchResult) == 0);
+    CHECK(fake.lobby.RoomCount() == 1);
+
+    fake.lobby.OnMatchSaved(first.matchId, true);
+    MatchResult lost, won;
+    CHECK(DecodeMatchResult(fake.sent[1].back(), lost) && lost.outcome == Outcome::Lose);
+    CHECK(DecodeMatchResult(fake.sent[2].back(), won) && won.outcome == Outcome::Win && won.reason == EndReason::Surrender);
     CHECK(fake.lobby.RoomCount() == 0);
-    CHECK(fake.Count(1, MessageType::MatchEnded) == 1);
-    CHECK(fake.Count(2, MessageType::MatchEnded) == 1);
+
+    // 늦게 도착한 대전 메시지는 무시하고, 바로 다시 대기할 수 있음
+    fake.lobby.OnMessage(1, EncodeReady(1), fake.now);
     fake.Send(1, MessageType::QueueJoin);
+    CHECK(fake.closed.empty());
     CHECK(fake.lobby.QueueCount() == 1);
+}
+
+TEST(결과를_저장하지_못하면_무효로_알린다)
+{
+    FakeLobby fake;
+    EnterMatch(fake);
+    fake.Send(1, MessageType::Surrender);
+    fake.lobby.Update(fake.now);
+    fake.lobby.OnMatchSaved(fake.saves.at(0), false);
+    for (SessionId session : {1, 2})
+    {
+        MatchResult result;
+        CHECK(DecodeMatchResult(fake.sent[session].back(), result));
+        CHECK(result.outcome == Outcome::Void && result.reason == EndReason::ServerError);
+    }
+}
+
+TEST(대전_중에_끊겨도_같은_계정으로_돌아와_이어서_한다)
+{
+    FakeLobby fake;
+    EnterMatch(fake);
+    fake.lobby.OnClosed(1, fake.now);
+    CHECK(fake.lobby.RoomCount() == 1);
+
+    fake.Enter(3, 1);
+    LoginResult login;
+    CHECK(DecodeLoginResult(fake.sent[3].back(), login) && login.matchId == 1);
+
+    // MatchResume을 보내기 전에는 대전 메시지를 주고받지 않음, 대기열에도 들어갈 수 없음
+    fake.lobby.OnMessage(3, EncodeReady(1), fake.now);
+    fake.Send(3, MessageType::QueueJoin);
+    CHECK(fake.sent[3].size() == 1 && fake.lobby.QueueCount() == 0);
+    fake.lobby.OnMessage(3, EncodeMatchResume({1, 0}), fake.now);
+    CHECK(fake.Count(3, MessageType::MatchState) == 1);
+
+    // 돌아왔으므로 30초가 지나도 끝나지 않음
+    fake.now += seconds(31);
+    fake.lobby.Update(fake.now);
+    CHECK(fake.saves.empty());
+
+    // 대전을 기억하지 못하는 클라이언트는 이어 받지 않고 바로 항복할 수 있음
+    fake.lobby.OnClosed(3, fake.now);
+    fake.Enter(4, 1);
+    fake.Send(4, MessageType::Surrender);
+    fake.lobby.Update(fake.now);
+    fake.lobby.OnMatchSaved(1, true);
+    MatchResult result;
+    CHECK(DecodeMatchResult(fake.sent[4].back(), result) && result.outcome == Outcome::Lose);
 }
 
 TEST(취소는_매칭되기_전에만_받아들인다)
@@ -369,15 +509,16 @@ TEST(같은_계정으로_다시_로그인하면_먼저_있던_연결을_내보�
     LoginResult kicked;
     CHECK(DecodeLoginResult(fake.sent[1].back(), kicked) && kicked.status == LoginStatus::LoggedInElsewhere);
     CHECK(fake.closed == std::vector<SessionId>{1});
-    CHECK(fake.lobby.RoomCount() == 0);
-    CHECK(fake.Count(2, MessageType::MatchEnded) == 1);
+    CHECK(fake.lobby.RoomCount() == 1);
 
     // 내보낸 연결의 늦은 메시지와 끊김 알림이 새 연결을 건드리지 않음
     fake.Send(1, MessageType::QueueJoin);
-    fake.lobby.OnClosed(1);
-    fake.Send(3, MessageType::QueueJoin);
+    fake.lobby.OnMessage(3, EncodeMatchResume({1, 0}), fake.now);
+    fake.lobby.OnClosed(1, fake.now);
+    fake.now += seconds(31);
+    fake.lobby.Update(fake.now);
     CHECK(fake.lobby.PlayerCount() == 2);
-    CHECK(fake.lobby.QueueCount() == 1);
+    CHECK(fake.saves.empty());
 }
 
 TEST(로그인하지_않았거나_잘못된_메시지는_끊는다)
@@ -396,9 +537,16 @@ TEST(로그인하지_않았거나_잘못된_메시지는_끊는다)
 
     // 저장소가 처리하는 동안 끊긴 사람은 결과가 와도 들어오지 않음
     fake.StartLogin(4);
-    fake.lobby.OnClosed(4);
+    fake.lobby.OnClosed(4, fake.now);
     fake.FinishLogin(4, 4);
     CHECK(fake.lobby.PlayerCount() == 0);
+
+    // 다른 규칙 버전은 이유를 알리고 끊음
+    fake.lobby.OnConnected(5);
+    fake.lobby.OnMessage(5, EncodeLogin({"hand-loop-v6", false, {}}), fake.now);
+    LoginResult result;
+    CHECK(DecodeLoginResult(fake.sent[5].back(), result) && result.status == LoginStatus::UnsupportedRuleset);
+    CHECK(fake.closed.back() == 5);
 }
 
 // ---------- 계정 저장 ----------
@@ -408,7 +556,7 @@ TEST(계정은_다시_열어도_토큰으로_찾고_토큰은_파일에_남지_�
     TempDatabase file("match_test_account.db");
     Account created;
     {
-        AccountStore store;
+        Storage store;
         CHECK(store.Open(file.path));
         CHECK(store.Begin() && store.Create(created) && store.Commit());
 
@@ -421,7 +569,7 @@ TEST(계정은_다시_열어도_토큰으로_찾고_토큰은_파일에_남지_�
     }
 
     {
-        AccountStore store;
+        Storage store;
         CHECK(store.Open(file.path));
         Account found;
         CHECK(store.Find(created.token, found));
@@ -432,6 +580,42 @@ TEST(계정은_다시_열어도_토큰으로_찾고_토큰은_파일에_남지_�
     std::string bytes((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
     CHECK(bytes.find(created.name) != std::string::npos);
     CHECK(bytes.find(std::string(created.token.begin(), created.token.end())) == std::string::npos);
+}
+
+TEST(대전_기록은_한_번만_저장된다)
+{
+    TempDatabase file("match_test_record.db");
+    MatchRecord record;
+    record.matchId = 7;
+    record.reason = EndReason::Life;
+    record.deals.resize(2);
+    record.sides[0].accountId = 1;
+    record.sides[0].outcome = Outcome::Win;
+    record.sides[1].accountId = 2;
+    record.sides[1].outcome = Outcome::Lose;
+    for (MatchRecord::Side& side : record.sides)
+    {
+        side.waves.push_back({{false, {1, {{3}, NoSlot}, HandCategory::OnePair}}, {1, 0, 9000}, 20});
+        side.waves.push_back({{true, {2, {}, HandCategory::HighCard}}, {2, 5, 28000}, 15});
+        side.actions.push_back({1, 0, 0, ActionType::Place, 4, 0});
+    }
+
+    {
+        Storage store;
+        CHECK(store.Open(file.path));
+        CHECK(store.Begin() && store.SaveMatch(record) && store.Commit());
+
+        // 같은 번호는 거절되고 처음 기록이 그대로 남음
+        record.sides[0].outcome = Outcome::Void;
+        CHECK(store.Begin() && store.SaveMatch(record) == false);
+        store.Rollback();
+    }
+
+    CHECK(Query(file.path, "SELECT winner FROM matches WHERE id = 7") == 1);
+    CHECK(Query(file.path, "SELECT length(deals) FROM matches WHERE id = 7") == 20);
+    CHECK(Query(file.path, "SELECT count(*) FROM match_waves") == 4);
+    CHECK(Query(file.path, "SELECT combat_ms FROM match_waves WHERE account_id = 2 AND wave = 2") == 28000);
+    CHECK(Query(file.path, "SELECT from_slot FROM match_actions WHERE account_id = 1 AND sequence = 0") == 4);
 }
 
 // ---------- 실제 소켓 ----------
@@ -469,6 +653,7 @@ TEST(동시에_1000명이_대기하면_모두_한_번씩_짝지어진다)
 
     TempDatabase file("match_test_1000.db");
     MatchServer server;
+    server.times.reconnect = Milliseconds(100);
     std::string error;
     CHECK(server.Start(0, file.path, error));
 
@@ -492,9 +677,20 @@ TEST(동시에_1000명이_대기하면_모두_한_번씩_짝지어진다)
         each([&](int i) { return clients[i].Send(Encode(MessageType::QueueJoin)); });
         each([&](int i) { return clients[i].Receive(payload) && DecodeMatchFound(payload, found[i]); });
 
-        // 두 번 매칭됐다면 Pong보다 먼저 MatchFound가 옴
+        // 두 번 매칭됐다면 Pong보다 먼저 MatchFound가 또 옴
         each([&](int i) { return clients[i].Send(Encode(MessageType::Ping)); });
-        each([&](int i) { return clients[i].Receive(payload) && payload == Encode(MessageType::Pong); });
+        each([&](int i)
+        {
+            while (clients[i].Receive(payload) && payload[1] != static_cast<uint8_t>(MessageType::MatchFound))
+            {
+                if (payload == Encode(MessageType::Pong))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        });
     });
 
     CHECK(failures == 0);
@@ -528,6 +724,7 @@ TEST(취소와_매칭과_끊김이_겹쳐도_유령_방이_남지_않는다)
 
     TempDatabase file("match_test_cancel.db");
     MatchServer server;
+    server.times.reconnect = Milliseconds(100);
     std::string error;
     CHECK(server.Start(0, file.path, error));
 
@@ -543,6 +740,15 @@ TEST(취소와_매칭과_끊김이_겹쳐도_유령_방이_남지_않는다)
         for (int round = 0; round < Rounds; round++)
         {
             if (connected == false && (client.StartLogin(server.Port()) == false || client.FinishLogin() == false))
+            {
+                failures++;
+                return;
+            }
+
+            // 답을 받지 않고 끊은 사이 매칭됐으면 그 대전부터 끝냄
+            if (connected == false && client.matchId != 0
+                && (client.Send(Encode(MessageType::Surrender)) == false
+                    || client.ReceiveUntil(MessageType::MatchResult, payload) == false))
             {
                 failures++;
                 return;
@@ -578,12 +784,12 @@ TEST(취소와_매칭과_끊김이_겹쳐도_유령_방이_남지_않는다)
                 continue;
             }
 
-            uint64_t ended = 0;
+            MatchResult result;
             if (DecodeMatchFound(payload, found) == false
                 || client.Send(Encode(MessageType::Surrender)) == false
-                || client.Receive(payload) == false
-                || DecodeMatchEnded(payload, ended) == false
-                || ended != found.matchId)
+                || client.ReceiveUntil(MessageType::MatchResult, payload) == false
+                || DecodeMatchResult(payload, result) == false
+                || result.matchId != found.matchId)
             {
                 failures++;
                 return;
@@ -599,4 +805,221 @@ TEST(취소와_매칭과_끊김이_겹쳐도_유령_방이_남지_않는다)
     // 두 경우가 모두 충분히 일어났어야 의미가 있는 테스트
     CHECK(cancelled > 100);
     CHECK(matched > 100);
+}
+
+namespace
+{
+    // 서버와 대전 한 판을 끝까지 하는 봇, 아무 때나 끊었다가 돌아옴
+    struct Bot
+    {
+        Client client;
+        std::mt19937 random;
+        uint64_t matchId = 0;
+        MatchResult result;
+        bool finished = false;
+        int reconnects = 0;
+        std::string error;
+
+        WaveStart wave;
+        int revealedWave = 0;
+        std::vector<BoardAction> sent;
+        std::vector<BoardAction> received;
+
+        void Act(uint16_t tick)
+        {
+            BoardAction action{wave.wave, static_cast<uint16_t>(sent.size()), tick, ActionType::Move,
+                static_cast<uint8_t>(random() % BoardSlots), static_cast<uint8_t>(random() % BoardSlots)};
+            sent.push_back(action);
+            client.Send(EncodeBoardAction(action));
+        }
+
+        void Confirm()
+        {
+            Act(0);
+            HandPlay play;
+            for (uint8_t slot = 0; slot < HandSize; slot++)
+            {
+                if (random() % 2 == 0)
+                {
+                    play.exchanged.push_back(slot);
+                }
+            }
+
+            std::shuffle(play.exchanged.begin(), play.exchanged.end(), random);
+            std::array<Card, HandSize> cards;
+            ApplyPlay(wave.deal, play, cards);
+            client.Send(EncodeHandConfirm({wave.wave, play, CategoryOf(cards)}));
+        }
+
+        void Fight()
+        {
+            Act(30);
+            client.Send(EncodeWaveResult({wave.wave, 0, static_cast<uint32_t>(random() % 400)}));
+        }
+
+        void Handle(const std::vector<uint8_t>& payload)
+        {
+            MatchFound found;
+            HandMessage hand;
+            BoardAction action;
+            MatchState state;
+            switch (static_cast<MessageType>(payload[1]))
+            {
+            case MessageType::MatchFound:
+                DecodeMatchFound(payload, found);
+                matchId = found.matchId;
+                break;
+            case MessageType::WaveStart:
+                DecodeWaveStart(payload, wave);
+                Confirm();
+                break;
+            case MessageType::HandConfirmed:
+                client.Send(EncodeReady(wave.wave));
+                break;
+            case MessageType::HandReveal:
+                DecodeHandReveal(payload, hand);
+                revealedWave = hand.wave;
+                break;
+            case MessageType::OpponentAction:
+                DecodeOpponentAction(payload, action);
+                if (action.sequence != received.size() || (action.wave == wave.wave && revealedWave != wave.wave))
+                {
+                    error = "상대 조작의 순서가 어긋나거나 공개 전에 옴";
+                }
+
+                received.push_back(action);
+                break;
+            case MessageType::CombatStart:
+                Fight();
+                break;
+            case MessageType::MatchState:
+                // 서버가 받지 못한 것만 다시 보냄
+                DecodeMatchState(payload, state);
+                wave = state.wave;
+                for (size_t i = state.nextSequence; i < sent.size(); i++)
+                {
+                    client.Send(EncodeBoardAction(sent[i]));
+                }
+
+                if (state.phase == MatchPhase::Preparing && state.confirmed == false)
+                {
+                    Confirm();
+                }
+                else if (state.phase == MatchPhase::Fighting && state.hasResult == false)
+                {
+                    Fight();
+                }
+
+                break;
+            case MessageType::MatchResult:
+                DecodeMatchResult(payload, result);
+                finished = true;
+                break;
+            default:
+                break;
+            }
+        }
+
+        void Play(uint16_t port)
+        {
+            std::vector<uint8_t> payload;
+            client.StartLogin(port);
+            if (client.FinishLogin() == false)
+            {
+                error = "로그인 실패";
+                return;
+            }
+
+            client.Send(Encode(MessageType::QueueJoin));
+            while (finished == false && error.empty())
+            {
+                if (client.Receive(payload) == false)
+                {
+                    error = "응답 없음";
+                    return;
+                }
+
+                Handle(payload);
+                if (matchId == 0 || finished || random() % 40 != 0)
+                {
+                    continue;
+                }
+
+                reconnects++;
+                client.StartLogin(port);
+                if (client.FinishLogin() == false)
+                {
+                    error = "다시 로그인 실패";
+                }
+                else if (client.matchId == 0)
+                {
+                    return;  // 끊긴 사이에 대전이 끝나 결과를 받지 못함
+                }
+                else
+                {
+                    client.Send(EncodeMatchResume({matchId, static_cast<uint16_t>(received.size())}));
+                }
+            }
+        }
+    };
+}
+
+TEST(끊었다_돌아오기를_반복해도_모든_대전이_끝까지_진행된다)
+{
+    constexpr int Players = 40;
+
+    TempDatabase file("match_test_play.db");
+    std::vector<Bot> bots(Players);
+    {
+        MatchServer server;
+        server.times.settle = Milliseconds(10);
+        std::string error;
+        CHECK(server.Start(0, file.path, error));
+        RunClients(server, Players, [&](int index)
+        {
+            bots[index].random.seed(index);
+            bots[index].Play(server.Port());
+        });
+
+        CHECK(server.State().RoomCount() == 0);
+    }
+
+    std::map<uint64_t, std::vector<const Bot*>> matches;
+    int reconnects = 0;
+    for (const Bot& bot : bots)
+    {
+        CHECK(bot.error == "");
+        reconnects += bot.reconnects;
+        matches[bot.matchId].push_back(&bot);
+    }
+
+    CHECK(reconnects > Players);
+    CHECK(matches.size() == Players / 2);
+    for (const auto& entry : matches)
+    {
+        CHECK(entry.second.size() == 2);
+        const Bot& first = *entry.second[0];
+        const Bot& second = *entry.second[1];
+
+        // 규칙을 어기거나 끊겨서가 아니라 15웨이브를 다 치르고 전투 시간으로 끝났어야 함
+        if (first.finished && second.finished)
+        {
+            CHECK(first.result.reason == EndReason::CombatTime && second.result.reason == EndReason::CombatTime);
+            CHECK(static_cast<int>(first.result.outcome) + static_cast<int>(second.result.outcome) == 1
+                || (first.result.outcome == Outcome::Draw && second.result.outcome == Outcome::Draw));
+        }
+
+        // 받은 상대 조작은 빠지거나 겹치지 않고 상대가 보낸 것과 같음
+        for (const auto& pair : {std::make_pair(&first, &second), std::make_pair(&second, &first)})
+        {
+            CHECK(pair.first->received.size() <= pair.second->sent.size());
+            for (size_t i = 0; i < pair.first->received.size(); i++)
+            {
+                CHECK(EncodeBoardAction(pair.first->received[i]) == EncodeBoardAction(pair.second->sent[i]));
+            }
+        }
+    }
+
+    CHECK(Query(file.path, "SELECT count(*) FROM matches WHERE reason = 2") == Players / 2);
+    CHECK(Query(file.path, "SELECT count(*) FROM match_waves") == Players * WaveCount);
 }
