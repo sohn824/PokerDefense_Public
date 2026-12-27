@@ -14,6 +14,7 @@ namespace PokerDefense.UI
      * 메뉴 화면 - 일시정지, 오디오 옵션, 도움말, 타이틀로 갈 때의 선택(저장하고 나가기·포기), 새 게임 확인
      * 타이틀 - 이어하기 저장이 없으면 이어하기 버튼을 비활성화하고, 저장이 있으면 새 게임은 저장이 사라진다고 확인받은 뒤 시작함
      * 타이틀 - 이어하기 아래에 튜토리얼 버튼을 코드로 만듦 (옵션 버튼을 복제하고 아래 버튼들을 한 칸씩 내린 뒤 판을 반 칸 키움)
+     * 타이틀 - 대전 버튼을 누르면 대전 창을 띄움 (창 안의 일은 MatchLobbyScreen이 맡음)
      * 옵션 판을 한 줄 키워 언어·음성 버튼을 코드로 만듦 (누르면 아래로 목록을 펼침, 언어는 고르면 확인 창을 띄운 뒤 씬을 다시 불러오고 음성은 바로 바뀜)
      * 게임 씬은 지금 판을 저장하고 이어하기로 다시 엶 (전투 중·튜토리얼에서는 막음)
      */
@@ -37,6 +38,8 @@ namespace PokerDefense.UI
         [SerializeField] Button startButton;
         [SerializeField] Button continueButton;
         [SerializeField] Button tutorialButton;
+        [SerializeField] Button matchButton;
+        [SerializeField] MatchLobbyScreen matchLobby;
         [SerializeField] Button newGameConfirmButton;
         [SerializeField] Button newGameCancelButton;
 
@@ -175,6 +178,12 @@ namespace PokerDefense.UI
                 tutorialButton.onClick.AddListener(GameSession.LoadTutorial);
                 tutorialButton.GetComponentInChildren<TMP_Text>().text = Loc.T("menu.tutorial");
             }
+            if (matchButton != null)
+            {
+                matchButton.onClick.AddListener(() => Show(matchLobby.gameObject));
+                matchButton.GetComponentInChildren<TMP_Text>().text = Loc.T("match.title");
+                matchLobby.CloseButton.onClick.AddListener(Back);
+            }
             if (newGameConfirmButton != null)
             {
                 newGameConfirmButton.onClick.AddListener(() =>
@@ -221,8 +230,8 @@ namespace PokerDefense.UI
             abandonButton.onClick.AddListener(() => GameSession.Load(GameSession.TitleScene));
             if (saveTitleButton != null)
             {
-                // 튜토리얼 판은 저장하지 않으므로 숨김
-                saveTitleButton.gameObject.SetActive(saver != null && GameSession.IsTutorial == false);
+                // 튜토리얼과 대전 판은 저장하지 않으므로 숨김
+                saveTitleButton.gameObject.SetActive(saver != null && GameSession.IsRecorded);
                 if (saver != null)
                 {
                     saveTitleButton.onClick.AddListener(saver.SaveAndLeave);
@@ -535,7 +544,7 @@ namespace PokerDefense.UI
 
         // 저장 유무와 종료 버튼 유무에 맞춰 타이틀 버튼 자리와 모양을 잡음
         // 저장이 있으면 이어하기가 크게 위로, 없으면 게임 시작이 위로 감
-        // 종료 버튼이 없으면 옵션·도움말 두 개를 넓게 나눔
+        // 둘째 줄은 나머지 하나와 대전, 셋째 줄은 튜토리얼과 옵션·도움말·종료
         public void ArrangeTitle(bool hasSave, bool quit)
         {
             Button main = hasSave ? continueButton : startButton;
@@ -544,10 +553,19 @@ namespace PokerDefense.UI
             PlaceTitleItem(alternate.transform, -185f, -90f, 350f, 104f);
             main.GetComponent<ButtonSkin>().StyleAction(true);
             alternate.GetComponent<ButtonSkin>().StyleAction(false);
-            float width = quit ? 228f : 350f;
-            PlaceTitleItem(optionsButton.transform, quit ? -246f : -185f, -214f, width, 96f);
-            PlaceTitleItem(helpButton.transform, quit ? 0f : 185f, -214f, width, 96f);
-            PlaceTitleItem(quitButton.transform, 246f, -214f, width, 96f);
+            PlaceTitleItem(matchButton.transform, 185f, -90f, 350f, 104f);
+            matchButton.GetComponent<ButtonSkin>().StyleAction(false);
+
+            // 네 개일 때는 일본어 글자가 가장 긴 튜토리얼 칸을 넓힘
+            const float gap = 16f;
+            Button[] row = { tutorialButton, optionsButton, helpButton, quitButton };
+            float[] widths = quit ? new[] { 206f, 158f, 150f, 158f } : new[] { 230f, 229f, 229f };
+            float left = -360f;
+            for (int i = 0; i < widths.Length; i++)
+            {
+                PlaceTitleItem(row[i].transform, left + widths[i] * 0.5f, -214f, widths[i], 96f);
+                left += widths[i] + gap;
+            }
         }
 
         // 타이틀 버튼 기준선 - 화면 아래에서 18% 높이 (타이틀 그늘도 이 높이를 기준으로 그림)
@@ -647,6 +665,10 @@ namespace PokerDefense.UI
             {
                 newGamePage.SetActive(page == newGamePage);
             }
+            if (matchLobby != null)
+            {
+                matchLobby.gameObject.SetActive(page == matchLobby.gameObject);
+            }
             backButton.gameObject.SetActive(page == optionsPage || page == helpPage);
             ((RectTransform)backButton.transform).anchoredPosition = new Vector2(0, -580);
             if (home != null)
@@ -659,6 +681,11 @@ namespace PokerDefense.UI
         void Back()
         {
             AudioPreferences.Save();
+            // 상대를 찾은 뒤에는 대전 창을 닫지 못함
+            if (matchLobby != null && matchLobby.gameObject.activeSelf && matchLobby.CanClose == false)
+            {
+                return;
+            }
             if (languagePage.activeSelf)
             {
                 OpenOptions();

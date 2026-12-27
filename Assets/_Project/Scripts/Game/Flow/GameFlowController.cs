@@ -189,6 +189,12 @@ namespace PokerDefense.Game
                 return;
             }
 
+            // 대전은 서버가 준 카드로 시작함 (씬을 여는 사이에 대전이 끝났으면 Wave가 없고, 곧 타이틀로 돌아감)
+            if (GameSession.IsMatch)
+            {
+                round.SetNextDeckTop(MatchSession.Client.Wave?.Deal);
+            }
+
             // 첫 라운드도 GameFlowController가 제어함
             // (라운드 루프의 책임을 GameFlowController 한 곳에 모으기 위함)
             StartNextRound();

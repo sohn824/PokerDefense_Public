@@ -67,8 +67,9 @@ namespace PokerDefense.Tests
                 (action.Wave, action.Sequence, action.Tick, action.Type, action.From, action.To));
             Assert.IsTrue(MatchProtocol.TryDecodeCombatStart(Bytes("0112" + "03"), out int combatWave));
             Assert.AreEqual(3, combatWave);
-            Assert.IsTrue(MatchProtocol.TryDecodeOpponentState(Bytes("0114" + "14" + "01" + "00" + "01"), out MatchOpponentState opponent));
+            Assert.IsTrue(MatchProtocol.TryDecodeOpponentState(Bytes("0114" + "14" + "01" + "00" + "01" + "00000007" + "00007530"), out MatchOpponentState opponent));
             Assert.AreEqual((20, true, false, true), (opponent.Life, opponent.Confirmed, opponent.Ready, opponent.Connected));
+            Assert.AreEqual((7u, 30000u), (opponent.TotalDamage, opponent.TotalCombatMs));
             Assert.IsTrue(MatchProtocol.TryDecodeMatchResult(Bytes("0108" + "0000000000000001" + "01" + "01"), out MatchResult result));
             Assert.AreEqual((1ul, MatchOutcome.Win, MatchEndReason.Damage), (result.MatchId, result.Outcome, result.Reason));
 

@@ -35,6 +35,7 @@ namespace match
     struct MatchTimes
     {
         Milliseconds prepare{30000};       // 웨이브마다 주는 준비 시간
+        Milliseconds firstWave{5000};      // 첫 웨이브에 더 주는 준비 시간 (매칭되자마자 시작되므로, 게임 화면을 여는 동안 깎이지 않게 함)
         Milliseconds bank{60000};          // 준비 시간을 넘기면 깎는 추가 시간 (판 전체)
         Milliseconds prepareSlack{2000};   // 클라이언트가 마감에 맞춰 보낸 확정이 도착하기를 기다리는 여유
         Milliseconds combatSlack{5000};    // 전투 제한 시간 뒤 결과를 기다리는 여유

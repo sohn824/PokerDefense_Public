@@ -23,7 +23,7 @@ namespace PokerDefense.Tests
         const string LoginInMatch = "0102" + "00" + "0141" + "000003e8" + "0000000000000001" + "00";
         const string Found = "0106" + "0000000000000001" + "0142" + "000003e8";
         const string Deal = "00007530" + "0000ea60" + "00010203040506070809";
-        const string OpponentAlive = "0114" + "14" + "00" + "00" + "01";
+        const string OpponentAlive = "0114" + "14" + "00" + "00" + "01" + "0000000000000000";
 
         string directory;
         TcpListener listener;
@@ -208,7 +208,7 @@ namespace PokerDefense.Tests
 
             // 서버는 첫 조작만 받았고, 그 사이 상대는 확정했음
             string preparing = "0116" + "0000000000000001" + "00" + "000007d0" + "14" + "0001" + "00" + "00" + "00" + "01" + Deal;
-            Reconnect(preparing, "0114" + "14" + "01" + "00" + "01");
+            Reconnect(preparing, "0114" + "14" + "01" + "00" + "01" + "0000000000000000");
             Assert.AreEqual("010f" + "01" + "0001" + "0000" + "07" + "03" + "00", Next());
             Assert.AreEqual("010f" + "01" + "0002" + "0000" + "00" + "05" + "00", Next());
             Assert.AreEqual("010c" + "01" + "020400" + "ff" + "01", Next());

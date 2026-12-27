@@ -115,8 +115,8 @@ namespace PokerDefense.UI
                 if (flow.IsSimulated == false)
 #endif
                 {
-                    // 튜토리얼 판도 세지 않음
-                    if (GameSession.IsTutorial == false)
+                    // 튜토리얼과 대전 판도 세지 않음
+                    if (GameSession.IsRecorded)
                     {
                         GuideProgress.FinishRun();
                     }

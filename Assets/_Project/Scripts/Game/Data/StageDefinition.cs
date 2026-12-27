@@ -32,8 +32,8 @@ namespace PokerDefense.Game
         public IReadOnlyList<WaveDefinition> Waves => waves;
         public int SurgeWave => surgeWave > 1 && surgeWave <= waves.Length ? surgeWave : 0;
 
-        // 튜토리얼 판의 정의 - source의 앞 waveCount웨이브만 쓰고 라이프는 life로 시작함 (에셋으로 저장하지 않음)
-        public static StageDefinition CreateTutorial(StageDefinition source, int waveCount, int life)
+        // 튜토리얼과 대전 판의 정의 - source의 앞 waveCount웨이브만 쓰고 라이프는 life로 시작함 (에셋으로 저장하지 않음)
+        public static StageDefinition CreateShort(StageDefinition source, int waveCount, int life)
         {
             if (source == null)
             {
@@ -45,14 +45,14 @@ namespace PokerDefense.Game
                 throw new System.ArgumentOutOfRangeException(nameof(waveCount), $"웨이브 수는 1~{source.waves.Length}이어야 함: {waveCount}");
             }
 
-            StageDefinition tutorial = CreateInstance<StageDefinition>();
-            tutorial.name = source.name + "_Tutorial";
-            tutorial.startingLife = life;
-            tutorial.dangerLife = source.dangerLife;
-            tutorial.waves = new WaveDefinition[waveCount];
-            System.Array.Copy(source.waves, tutorial.waves, waveCount);
-            tutorial.surgeWave = 0;
-            return tutorial;
+            StageDefinition shortened = CreateInstance<StageDefinition>();
+            shortened.name = source.name + "_Short";
+            shortened.startingLife = life;
+            shortened.dangerLife = source.dangerLife;
+            shortened.waves = new WaveDefinition[waveCount];
+            System.Array.Copy(source.waves, shortened.waves, waveCount);
+            shortened.surgeWave = 0;
+            return shortened;
         }
     }
 }

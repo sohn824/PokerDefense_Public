@@ -277,10 +277,11 @@ TEST(준비_시간을_넘기면_추가_시간을_깎고_다_쓰면_대신_확정
 {
     Table table;
 
-    // 0번은 바로, 1번은 50초에 준비 -> 1번만 추가 시간 20초를 씀
+    // 첫 웨이브의 준비 시간은 35초
+    // 0번은 바로, 1번은 55초에 준비 -> 1번만 추가 시간 20초를 씀
     table.Confirm(0);
     table.Ready(0);
-    table.Advance(seconds(50));
+    table.Advance(seconds(55));
     CHECK(table.Count(0, MessageType::CombatStart) == 0);
     table.Confirm(1);
     table.Ready(1);
@@ -288,7 +289,7 @@ TEST(준비_시간을_넘기면_추가_시간을_깎고_다_쓰면_대신_확정
     table.Result(0, 0, 0);
     table.Result(1, 0, 0);
     table.Advance(seconds(3));
-    CHECK(table.Wave(0).bankMs == 60000 && table.Wave(1).bankMs == 40000);
+    CHECK(table.Wave(0).prepareMs == 30000 && table.Wave(0).bankMs == 60000 && table.Wave(1).bankMs == 40000);
 
     // 1번은 30 + 40초(여유 2초)가 지나면 처음 받은 손패로 확정됨
     table.Confirm(0, {{0}, NoSlot});
@@ -389,6 +390,7 @@ TEST(준비_중에_끊겼다_돌아오면_지금_상황과_놓친_조작을_받�
     table.match.OnDisconnected(0, table.now);
     OpponentState state;
     CHECK(DecodeOpponentState(table.Last(1, MessageType::OpponentState), state) && state.connected == false);
+    CHECK(state.totalDamage == 0 && state.totalCombatMs == 1100);  // 두 웨이브의 전투 1초 + 0.1초
     size_t received = table.inbox[0].size();
     table.Act(1, ActionType::Move);
     table.Confirm(1);

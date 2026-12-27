@@ -17,6 +17,10 @@ namespace PokerDefense.Game
         public const int TutorialWaves = 6;
         public const int TutorialLife = 99;
 
+        // 대전 판의 웨이브 수와 시작 라이프 (서버의 MatchRules.h와 같은 값이어야 함)
+        public const int MatchWaves = 15;
+        public const int MatchLife = 20;
+
         [SerializeField] StageDefinition definition;
 
         [Tooltip("하우스 룰 카드가 유닛의 족보 계열을 찾을 때 씀")]
@@ -33,10 +37,11 @@ namespace PokerDefense.Game
          * 다른 컴포넌트가 자기 Awake에서 Stage를 읽을 수 있는데,
          * 컴포넌트 간 Awake 호출 순서는 보장되지 않음
          * 그래서 StageController.Awake에서 미리 만들지 않고 처음 접근하는 쪽에서 만들게 함
-         * 튜토리얼 판이면 앞 TutorialWaves웨이브만 라이프 TutorialLife로 진행함
+         * 튜토리얼 판이면 앞 TutorialWaves웨이브만 라이프 TutorialLife로, 대전 판이면 앞 MatchWaves웨이브만 라이프 MatchLife로 진행함
          */
-        public StageContext Stage => stage ?? (stage = new StageContext(GameSession.IsTutorial
-            ? StageDefinition.CreateTutorial(definition, TutorialWaves, TutorialLife) : definition));
+        public StageContext Stage => stage ?? (stage = new StageContext(
+            GameSession.IsTutorial ? StageDefinition.CreateShort(definition, TutorialWaves, TutorialLife)
+            : GameSession.IsMatch ? StageDefinition.CreateShort(definition, MatchWaves, MatchLife) : definition));
 
         HouseRun house;
 

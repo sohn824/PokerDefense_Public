@@ -104,8 +104,8 @@ namespace PokerDefense.Game
 
             reported = true;
 
-            // 튜토리얼 판은 정해진 손패로 하는 연습이라 기록으로 남기지 않음
-            if (GameSession.IsTutorial)
+            // 정해진 손패로 하는 튜토리얼과, 15웨이브만 하는 대전은 기록으로 남기지 않음
+            if (GameSession.IsRecorded == false)
             {
                 SetStatus(RunReportStatus.Skipped);
                 return;

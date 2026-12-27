@@ -108,6 +108,7 @@ namespace match
         void FinishVoid(EndReason reason);
 
         bool IsRevealed() const { return seats[0].confirmed && seats[1].confirmed; }
+        Milliseconds PrepareTime() const { return wave == 1 ? times.prepare + times.firstWave : times.prepare; }
         WaveStart WaveStartFor(int seat) const;
         void SendTo(int seat, const std::vector<uint8_t>& payload);
         void SendStateOf(int seat);     // seat의 상태를 상대에게 보냄

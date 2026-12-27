@@ -44,13 +44,13 @@ namespace PokerDefense.Game
         bool leavingWithSave;
         // 이어하기에서 상태를 바꾸기 시작했는지 (이 뒤에 실패하면 반쯤 복원된 Run이 남음)
         bool restoreStarted;
-        // 튜토리얼 판인지 (씬이 열릴 때 읽어 둠, 튜토리얼에서 타이틀로 갈 때 GameSession 값이 먼저 바뀌므로)
-        bool tutorial;
+        // 저장하는 판인지 (씬이 열릴 때 읽어 둠, 튜토리얼이나 대전에서 타이틀로 갈 때 GameSession 값이 먼저 바뀌므로)
+        bool recorded;
 
         void Awake()
         {
             store = new RunSaveStore(SaveDirectory);
-            tutorial = GameSession.IsTutorial;
+            recorded = GameSession.IsRecorded;
 
             round.HandChanged += OnHandChanged;
             round.PhaseChanged += OnPhaseChanged;
@@ -78,7 +78,7 @@ namespace PokerDefense.Game
             flow.FlowChanged -= MarkDirty;
 
             // 메뉴에서 포기해 타이틀로 가면 이 Run은 다시 이을 수 없음
-            if (quitting == false && leavingWithSave == false && IsSimulated == false && tutorial == false)
+            if (quitting == false && leavingWithSave == false && IsSimulated == false && recorded)
             {
                 store.Delete();
             }
@@ -94,7 +94,7 @@ namespace PokerDefense.Game
 
         // 언어를 바꿀 때 저장하고 이어하기로 다시 열 수 있는지
         // 전투 중이면 이어하기가 남은 전투를 즉시 계산하므로 막음
-        public bool CanSaveAndReload => IsSimulated == false && tutorial == false && flow.IsFinished == false
+        public bool CanSaveAndReload => IsSimulated == false && recorded && flow.IsFinished == false
             && combat.IsFighting == false && CanSave();
 
         // 지금 상태를 저장하고 이어하기로 Game 씬을 다시 엶 (언어를 바꾼 뒤 모든 문구를 다시 그림)
@@ -155,8 +155,8 @@ namespace PokerDefense.Game
         {
             dirty = false;
 
-            // 시뮬레이션·튜토리얼 판은 사람이 저장해 둔 Run을 덮어쓰거나 지우지 않음
-            if (IsSimulated || tutorial)
+            // 시뮬레이션, 튜토리얼, 대전 판은 사람이 저장해 둔 Run을 덮어쓰거나 지우지 않음
+            if (IsSimulated || recorded == false)
             {
                 return;
             }

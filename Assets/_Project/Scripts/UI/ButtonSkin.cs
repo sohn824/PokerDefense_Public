@@ -197,9 +197,10 @@ namespace PokerDefense.UI
         }
 
         // 비활성과 샴페인 버튼 사이를 오갈 때 원래 글자색을 덮어쓰지 않는다.
+        // 편집 화면에서는 바꾸지 않음 (씬에 저장되면 실행할 때 그 색을 원래 색으로 알게 됨)
         void SetLabelTone(LabelTone tone)
         {
-            if (tone == labelTone)
+            if (tone == labelTone || Application.isPlaying == false)
             {
                 return;
             }

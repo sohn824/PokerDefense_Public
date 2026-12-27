@@ -351,7 +351,7 @@ namespace PokerDefense.Tests
         public void 튜토리얼_정의는_앞_웨이브만_쓰고_라이프를_바꾸며_원본은_그대로다()
         {
             var source = MakeStage(15, 3, MakeWave(1, 0), MakeWave(2, 0), MakeWave(3, 1));
-            var tutorial = StageDefinition.CreateTutorial(source, 2, 99);
+            var tutorial = StageDefinition.CreateShort(source, 2, 99);
             try
             {
                 Assert.AreEqual(99, tutorial.StartingLife);

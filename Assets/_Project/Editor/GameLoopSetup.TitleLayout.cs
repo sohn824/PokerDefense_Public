@@ -79,17 +79,19 @@ namespace PokerDefense.Editor
             }
             Button tutorial = Button("Tutorial", home, "튜토리얼", 0f, UiStyle.ButtonSecondary);
             Set(menu, "tutorialButton", tutorial);
-            MenuScreen.PlaceTitleItem(tutorial.transform, 185f, -90f, 350f, 104f);
+            InstallMatchMenu(menu, home);
 
-            // 아래 두 줄 버튼은 탭 모양으로 맞추고 글이 길면 줄여 넣음
+            // 셋째 줄 버튼은 탭 모양으로 맞추고, 글이 길면(일본어 등) 한 줄에 들어가게 줄임
             foreach (string name in new[] { "Tutorial", "OptionsButton", "HelpButton", "Quit" })
             {
                 Transform button = home.Find(name);
                 button.GetComponent<ButtonSkin>().StyleTab(false);
                 TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
                 label.enableAutoSizing = true;
-                label.fontSizeMin = 26f;
+                label.fontSizeMin = 20f;
                 label.fontSizeMax = 39f;
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                label.margin = new Vector4(10f, 0f, 10f, 0f);
             }
             menu.ArrangeTitle(false, true);
             EditorUtility.SetDirty(menu);

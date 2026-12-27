@@ -327,6 +327,8 @@ namespace match
         rank::WriteByte(out, state.confirmed ? 1 : 0);
         rank::WriteByte(out, state.ready ? 1 : 0);
         rank::WriteByte(out, state.connected ? 1 : 0);
+        rank::WriteUInt32(out, state.totalDamage);
+        rank::WriteUInt32(out, state.totalCombatMs);
         return out;
     }
 
@@ -337,6 +339,8 @@ namespace match
         state.confirmed = reader.ReadByte() != 0;
         state.ready = reader.ReadByte() != 0;
         state.connected = reader.ReadByte() != 0;
+        state.totalDamage = reader.ReadUInt32();
+        state.totalCombatMs = reader.ReadUInt32();
         return Complete(reader);
     }
 

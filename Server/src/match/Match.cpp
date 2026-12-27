@@ -194,7 +194,7 @@ namespace match
             for (int seat = 0; seat < 2; seat++)
             {
                 Seat& self = seats[seat];
-                if (self.ready || now - phaseStart < times.prepare + self.bank + times.prepareSlack)
+                if (self.ready || now - phaseStart < PrepareTime() + self.bank + times.prepareSlack)
                 {
                     continue;
                 }
@@ -288,7 +288,7 @@ namespace match
     void Match::MarkReady(int seat, Clock::time_point now)
     {
         Seat& self = seats[seat];
-        Milliseconds over = Since(phaseStart, now) - times.prepare;
+        Milliseconds over = Since(phaseStart, now) - PrepareTime();
         self.bank -= std::clamp(over, Milliseconds{0}, self.bank);
         self.ready = true;
         SendStateOf(seat);
@@ -442,7 +442,7 @@ namespace match
     {
         WaveStart start;
         start.wave = static_cast<uint8_t>(wave);
-        start.prepareMs = static_cast<uint32_t>(times.prepare.count());
+        start.prepareMs = static_cast<uint32_t>(PrepareTime().count());
         start.bankMs = static_cast<uint32_t>(seats[seat].bank.count());
         start.deal = record.deals.back();
         return start;
@@ -459,7 +459,8 @@ namespace match
     void Match::SendStateOf(int seat)
     {
         const Seat& self = seats[seat];
-        SendTo(1 - seat, EncodeOpponentState({static_cast<uint8_t>(self.life), self.confirmed, self.ready, self.connected}));
+        SendTo(1 - seat, EncodeOpponentState({static_cast<uint8_t>(self.life), self.confirmed, self.ready, self.connected,
+            static_cast<uint32_t>(self.totalDamage), static_cast<uint32_t>(self.totalCombatMs)}));
     }
 
     void Match::SendActionsOf(int seat)

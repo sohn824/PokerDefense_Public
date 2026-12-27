@@ -310,7 +310,7 @@ TEST(대전_메시지는_고정_바이트열과_같다)
     CHECK(Hex(EncodeReady(3)) == "0111" "03");
     CHECK(Hex(EncodeCombatStart(3)) == "0112" "03");
     CHECK(Hex(EncodeWaveResult({3, 7, 30000})) == "0113" "03" "0007" "00007530");
-    CHECK(Hex(EncodeOpponentState({20, true, false, true})) == "0114" "14" "01" "00" "01");
+    CHECK(Hex(EncodeOpponentState({20, true, false, true, 7, 30000})) == "0114" "14" "01" "00" "01" "00000007" "00007530");
     CHECK(Hex(EncodeMatchResume({1, 9})) == "0115" "0000000000000001" "0009");
 
     MatchState state;

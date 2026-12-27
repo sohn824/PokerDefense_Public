@@ -197,6 +197,8 @@ namespace PokerDefense.Game
                 Confirmed = reader.ReadByte() != 0,
                 Ready = reader.ReadByte() != 0,
                 Connected = reader.ReadByte() != 0,
+                TotalDamage = reader.ReadUInt32(),
+                TotalCombatMs = reader.ReadUInt32(),
             };
             return Complete(reader);
         }

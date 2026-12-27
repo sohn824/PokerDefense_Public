@@ -118,6 +118,8 @@ namespace PokerDefense.Game
         public bool Confirmed;
         public bool Ready;
         public bool Connected;
+        public uint TotalDamage;    // 끝난 웨이브의 라이프 피해 합계
+        public uint TotalCombatMs;  // 끝난 웨이브의 전투 시간 합계
     }
 
     public enum MatchOutcome : byte

@@ -73,7 +73,7 @@ namespace PokerDefense.UI
             if (flow.UsedDevSkip)
                 return Loc.T("result.practice");
 #endif
-            if (GameSession.IsTutorial)
+            if (GameSession.IsRecorded == false)
                 return Loc.T("result.practice");
             // 하우스 룰 판은 규칙이 달라 클래식 기록과 따로 셈
             string key = "wave.best." + RunResult.CurrentRuleset + (GameSession.IsHouseRules ? ".house" : "");

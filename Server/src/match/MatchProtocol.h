@@ -156,6 +156,8 @@ namespace match
         bool confirmed = false;
         bool ready = false;
         bool connected = false;
+        uint32_t totalDamage = 0;    // 끝난 웨이브의 라이프 피해 합계
+        uint32_t totalCombatMs = 0;  // 끝난 웨이브의 전투 시간 합계
     };
 
     enum class Outcome : uint8_t
