@@ -6,7 +6,7 @@
 
 ```
 Server/
-├── RankServer.sln           솔루션 (Visual Studio 2022)
+├── PokerDefenseServer.sln   솔루션 (Visual Studio 2022)
 ├── RankServer.vcxproj       서버 실행 파일 (시작 프로젝트)
 ├── RankCore.vcxproj         랭킹 처리 정적 라이브러리 (프로토콜, 저장소, select 서버)
 ├── NetCore.vcxproj          통신 정적 라이브러리 (프레임 조립, IOCP 서버)
@@ -27,9 +27,10 @@ Server/
 
 ## Visual Studio에서
 
-1. `RankServer.sln`을 엽니다.
+1. `PokerDefenseServer.sln`을 엽니다.
 2. F5를 누르면 `RankServer`가 `--port 7777 --data runs.txt`로 실행됩니다. 기록 파일 `runs.txt`는 `Server/` 폴더에 생깁니다.
-3. 테스트를 디버깅하려면 `RankTests`를 시작 프로젝트로 바꾸고 F5를 누릅니다.
+3. 매칭 서버를 켜려면 `MatchServer`를 시작 프로젝트로 바꾸고 F5를 누릅니다. `--port 7778 --data match.db`로 실행됩니다.
+4. 테스트를 디버깅하려면 `RankTests`를 시작 프로젝트로 바꾸고 F5를 누릅니다.
 
 ## 명령줄에서
 

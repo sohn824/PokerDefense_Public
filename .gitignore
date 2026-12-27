@@ -16,7 +16,7 @@
 *.user
 
 # Rank server (C++)
-!/Server/RankServer.sln
+!/Server/PokerDefenseServer.sln
 /Server/bin/
 /Server/obj/
 /Server/runs.txt
