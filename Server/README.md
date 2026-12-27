@@ -45,7 +45,7 @@ Server\bin\Release\RankServer.exe --port 7777 --data runs.txt
 
 ## 매칭 서버
 
-게스트 로그인, RP가 비슷한 사람끼리 짝 찾기, 15웨이브 대전 진행과 재접속까지 구현했습니다. 게임에서는 매칭부터 15웨이브 진행까지 연결했고, 대전 결과 화면은 아직 없습니다.
+게스트 로그인, RP가 비슷한 사람끼리 짝 찾기, 15웨이브 대전 진행과 재접속까지 구현했습니다. 게임에서는 매칭부터 15웨이브 진행, 결과 화면까지 연결했습니다.
 
 ```
 Server\bin\Release\MatchServer.exe --port 7778 --data match.db

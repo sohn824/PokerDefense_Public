@@ -71,11 +71,6 @@ namespace PokerDefense.UI
 
         string OpponentText()
         {
-            if (client.State == MatchClientState.Reconnecting)
-            {
-                return Loc.T("match.reconnecting");
-            }
-
             MatchOpponentState state = client.OpponentState;
             string name = client.Opponent.OpponentName;
             return state == null ? name : Loc.F("match.opponent", name, state.Life, StatusText(state));

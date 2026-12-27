@@ -15,6 +15,7 @@ namespace PokerDefense.UI
      * 타이틀 - 이어하기 저장이 없으면 이어하기 버튼을 비활성화하고, 저장이 있으면 새 게임은 저장이 사라진다고 확인받은 뒤 시작함
      * 타이틀 - 이어하기 아래에 튜토리얼 버튼을 코드로 만듦 (옵션 버튼을 복제하고 아래 버튼들을 한 칸씩 내린 뒤 판을 반 칸 키움)
      * 타이틀 - 대전 버튼을 누르면 대전 창을 띄움 (창 안의 일은 MatchLobbyScreen이 맡음)
+     * 대전 판 - 타이틀로 대신 항복을 두고, 항복과 게임 종료는 확인 창에서 한 번 더 물음
      * 옵션 판을 한 줄 키워 언어·음성 버튼을 코드로 만듦 (누르면 아래로 목록을 펼침, 언어는 고르면 확인 창을 띄운 뒤 씬을 다시 불러오고 음성은 바로 바뀜)
      * 게임 씬은 지금 판을 저장하고 이어하기로 다시 엶 (전투 중·튜토리얼에서는 막음)
      */
@@ -217,7 +218,7 @@ namespace PokerDefense.UI
             // 종료 버튼은 PC·에디터에서만 보이도록 함
             // (모바일은 OS가 앱 종료를 맡으므로)
             quitButton.gameObject.SetActive(CanQuit);
-            quitButton.onClick.AddListener(Application.Quit);
+            quitButton.onClick.AddListener(RequestQuit);
             backButton.onClick.AddListener(Back);
             BuildEffectOptions();
             resetButton.onClick.AddListener(() =>
@@ -227,7 +228,7 @@ namespace PokerDefense.UI
                 DisplayPreferences.SetOpacity(100);
                 RefreshOptions();
             });
-            abandonButton.onClick.AddListener(() => GameSession.Load(GameSession.TitleScene));
+            abandonButton.onClick.AddListener(OnAbandon);
             if (saveTitleButton != null)
             {
                 // 튜토리얼과 대전 판은 저장하지 않으므로 숨김
@@ -246,6 +247,81 @@ namespace PokerDefense.UI
             fullscreen.onValueChanged.AddListener(DisplayPreferences.Set);
             BuildLocaleOptions();
             StyleMenu();
+            if (GameSession.IsMatch)
+            {
+                ArrangeMatchMenu();
+            }
+        }
+
+        // 다시 대전하기로 타이틀에 왔으면 대전 창을 바로 엶
+        void Start()
+        {
+            if (matchLobby != null && MatchSession.IsRematchRequested)
+            {
+                Show(matchLobby.gameObject);
+            }
+        }
+
+        // 확인 창이 게임 종료를 묻는 중인지 (아니면 항복)
+        bool quitting;
+
+        // 대전 판의 메뉴 - 멈추지 않는다는 안내를 넣고, 저장 버튼이 빠진 확인 창을 줄임
+        void ArrangeMatchMenu()
+        {
+            StylePage(pausePage, 1080f);
+            pausePage.transform.Find("Title").GetComponent<TMP_Text>().text = Loc.T("scene.menu");
+            TMP_Text note = Instantiate(abandonPage.transform.Find("Body").GetComponent<TMP_Text>(), pausePage.transform);
+            note.name = "MatchNote";
+            note.text = Loc.T("match.menu_note");
+            note.fontSize = UiStyle.CaptionSize;
+            note.color = UiStyle.TextMuted;
+            note.rectTransform.anchoredPosition = new Vector2(0f, 350f);
+            note.rectTransform.sizeDelta = new Vector2(800f, 60f);
+            titleButton.GetComponentInChildren<TMP_Text>().text = Loc.T("match.surrender");
+
+            StylePage(abandonPage, 860f);
+            ((RectTransform)abandonButton.transform).anchoredPosition = new Vector2(0f, -110f);
+            ((RectTransform)cancelButton.transform).anchoredPosition = new Vector2(0f, -260f);
+        }
+
+        void ConfirmLeaveMatch(bool quit)
+        {
+            quitting = quit;
+            Transform page = abandonPage.transform;
+            page.Find("Title").GetComponent<TMP_Text>().text = Loc.T(quit ? "match.quit_title" : "match.surrender_title");
+            page.Find("Body").GetComponent<TMP_Text>().text = Loc.T(quit ? "match.quit_body" : "match.surrender_body");
+            abandonButton.GetComponentInChildren<TMP_Text>().text = Loc.T(quit ? "scene.quit_game" : "match.surrender");
+            Show(abandonPage);
+        }
+
+        void RequestQuit()
+        {
+            if (GameSession.IsMatch)
+            {
+                ConfirmLeaveMatch(true);
+                return;
+            }
+
+            Application.Quit();
+        }
+
+        // 항복하면 서버가 결과를 보내 결과 화면이 뜸
+        // 끊겨 있으면 보낼 수 없으므로 타이틀로 나가고, 다시 이어졌을 때 MatchSession이 항복함
+        void OnAbandon()
+        {
+            if (GameSession.IsMatch && quitting)
+            {
+                Application.Quit();
+            }
+            else if (GameSession.IsMatch && MatchSession.Client.State == MatchClientState.Playing)
+            {
+                MatchSession.Client.Surrender();
+                Close();
+            }
+            else
+            {
+                GameSession.Load(GameSession.TitleScene);
+            }
         }
 
         static bool CanQuit => Application.platform == RuntimePlatform.WindowsPlayer
@@ -499,6 +575,12 @@ namespace PokerDefense.UI
 
         void Update()
         {
+            // 대전 결과 화면이 메뉴까지 덮음
+            if (MatchSession.IsEnded)
+            {
+                return;
+            }
+
             // 결과 화면에는 타이틀로 가는 버튼이 따로 있어서 메뉴 버튼을 숨김
             if (menuButton != null && flow != null)
             {
@@ -621,6 +703,12 @@ namespace PokerDefense.UI
             if (flow != null && flow.IsFinished)
             {
                 GameSession.Load(GameSession.TitleScene);
+                return;
+            }
+
+            if (GameSession.IsMatch)
+            {
+                ConfirmLeaveMatch(false);
                 return;
             }
 
@@ -763,7 +851,8 @@ namespace PokerDefense.UI
             }
             else
             {
-                string reason = GameSession.IsTutorial ? Loc.T("menu.language_locked_tutorial") : Loc.T("menu.language_locked");
+                string reason = Loc.T(GameSession.IsTutorial ? "menu.language_locked_tutorial"
+                    : GameSession.IsMatch ? "match.language_locked" : "menu.language_locked");
                 text += $"\n<size=24>{reason}</size>";
             }
             languageButton.GetComponentInChildren<TMP_Text>().text = text;

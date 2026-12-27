@@ -108,6 +108,9 @@ namespace PokerDefense.Game
         public double PrepareEndsAt => WaveStartedAt + Wave.PrepareMs / 1000.0;
         public double BankEndsAt => PrepareEndsAt + Wave.BankMs / 1000.0;  // 추가 시간까지 다 쓰는 시각
 
+        // 다시 접속하기를 포기하는 시각 (Reconnecting일 때만 의미 있음)
+        public double ReconnectEndsAt => lostAt + ReconnectLimit;
+
         // 이번 웨이브에 준비 완료를 보냈는지, 서버가 전투를 시작했는지 (둘 다 다음 웨이브까지 true)
         public bool IsReady => ready;
         public bool IsCombatStarted => combatStarted;

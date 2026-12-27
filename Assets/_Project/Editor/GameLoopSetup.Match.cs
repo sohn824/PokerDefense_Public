@@ -28,6 +28,7 @@ namespace PokerDefense.Editor
 
             RectTransform page = Page("MatchLobby", overlay);
             TMP_Text title = Label("Title", page, "대전", new Vector2(0f, 260f), new Vector2(800f, 130f), 58f);
+            title.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TitleFontPath);
             MenuScreen.StyleWindow(page.gameObject, MatchLobbyScreen.Height);
 
             TMP_Text headline = Label("Headline", page, "서버에 연결하는 중", new Vector2(0f, 215f), new Vector2(800f, 90f), 48f);
@@ -49,7 +50,7 @@ namespace PokerDefense.Editor
             Set(menu, "matchLobby", lobby);
         }
 
-        // Game 씬의 대전 진행 컴포넌트와 상대 줄, 준비 시간만 다시 설치하는 메뉴
+        // Game 씬의 대전 진행 컴포넌트와 상대 줄, 준비 시간, 결과 화면만 다시 설치하는 메뉴
         [MenuItem("Tools/Poker Defense/Install Match HUD")]
         public static void InstallMatchHudMenu()
         {
@@ -61,6 +62,7 @@ namespace PokerDefense.Editor
             UnityEngine.SceneManagement.Scene game = EditorSceneManager.OpenScene(Scenes + "Game.unity");
             font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BodyFontPath);
             InstallMatchHud();
+            InstallMatchResult();
             EditorSceneManager.SaveScene(game);
         }
 
@@ -116,6 +118,89 @@ namespace PokerDefense.Editor
             Set(hud, "opponentLabel", opponent);
             Set(hud, "timerLabel", timer);
             Set(hud, "speedButton", speed.gameObject);
+        }
+
+        // 결과 화면과 끊김 안내 캔버스 (메뉴 200보다 위라서 열려 있던 창을 모두 덮음)
+        static void InstallMatchResult()
+        {
+            GameObject old = GameObject.Find("MatchResultCanvas");
+            if (old != null)
+            {
+                UnityEngine.Object.DestroyImmediate(old);
+            }
+
+            RectTransform root = Rect("MatchResultCanvas", null, Vector2.zero, Vector2.zero);
+            Canvas canvas = root.gameObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 210;
+            CanvasScaler scaler = root.gameObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            scaler.matchWidthOrHeight = 0f;
+            root.gameObject.AddComponent<GraphicRaycaster>();
+
+            RectTransform overlay = Rect("Overlay", root, Vector2.zero, Vector2.zero);
+            Stretch(overlay);
+            overlay.gameObject.AddComponent<Image>().color = UiStyle.WindowShade;
+            RectTransform safe = Rect("SafeArea", root, Vector2.zero, Vector2.zero);
+            Stretch(safe);
+            safe.gameObject.AddComponent<SafeAreaFitter>();
+
+            // 적 정보 줄 바로 아래, 양옆 버튼 사이
+            RectTransform banner = Rect("Reconnecting", safe, new Vector2(0f, -262f), new Vector2(640f, 84f));
+            banner.anchorMin = banner.anchorMax = new Vector2(0.5f, 1f);
+            banner.gameObject.AddComponent<CanvasRenderer>();
+            ArenaPanelGraphic plate = banner.gameObject.AddComponent<ArenaPanelGraphic>();
+            plate.Configure(UiStyle.Plate, UiStyle.BorderPrimary, false);
+            plate.raycastTarget = false;
+            TMP_Text bannerLabel = Label("Label", banner, "", Vector2.zero, new Vector2(600f, 70f), UiStyle.BodySize);
+            FitOneLine(bannerLabel);
+
+            RectTransform page = Page("Page", overlay);
+            TMP_Text title = Label("Title", page, "승리", Vector2.zero, new Vector2(800f, 130f), UiStyle.TitleSize);
+            title.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TitleFontPath);
+            MenuScreen.StyleWindow(page.gameObject, MatchResultScreen.Height);
+            TMP_Text reason = Label("Reason", page, "", new Vector2(0f, 460f), new Vector2(820f, 100f), UiStyle.BodySize);
+            reason.color = UiStyle.TextBody;
+            FitOneLine(reason);
+
+            TMP_Text mine = Label("Mine", page, "", new Vector2(-280f, 260f), new Vector2(290f, 290f), 38f);
+            TMP_Text rows = Label("Rows", page, "", new Vector2(0f, 260f), new Vector2(270f, 290f), 32f);
+            rows.color = UiStyle.TextMuted;
+            TMP_Text opponent = Label("Opponent", page, "", new Vector2(280f, 260f), new Vector2(290f, 290f), 38f);
+
+            TMP_Text barsTitle = Label("BarsTitle", page, "", new Vector2(0f, 55f), new Vector2(800f, 60f), UiStyle.CaptionSize);
+            barsTitle.color = UiStyle.TextMuted;
+            TMP_Text myBars = Label("MyBars", page, "", new Vector2(-365f, -40f), new Vector2(150f, 90f), UiStyle.CaptionSize);
+            TMP_Text opponentBars = Label("OpponentBars", page, "", new Vector2(-365f, -160f), new Vector2(150f, 90f), UiStyle.CaptionSize);
+            FitOneLine(myBars);
+            FitOneLine(opponentBars);
+
+            MatchResultScreen result = root.gameObject.AddComponent<MatchResultScreen>();
+            Set(result, "director", UnityEngine.Object.FindAnyObjectByType<MatchDirector>());
+            Set(result, "reconnectBanner", banner.gameObject);
+            Set(result, "reconnectLabel", bannerLabel);
+            Set(result, "overlay", overlay.gameObject);
+            Set(result, "title", title);
+            Set(result, "reason", reason);
+            Set(result, "mine", mine);
+            Set(result, "rows", rows);
+            Set(result, "opponent", opponent);
+            Set(result, "barsTitle", barsTitle);
+            Set(result, "myBars", myBars);
+            Set(result, "opponentBars", opponentBars);
+            Set(result, "rematchButton", Button("Rematch", page, "다시 대전", -350f, UiStyle.ButtonPrimary));
+            Set(result, "titleButton", Button("MatchTitle", page, "타이틀로", -500f, UiStyle.ButtonSecondary));
+            overlay.gameObject.SetActive(false);
+            banner.gameObject.SetActive(false);
+        }
+
+        static void FitOneLine(TMP_Text label)
+        {
+            label.fontSizeMax = label.fontSize;
+            label.fontSizeMin = 20f;
+            label.enableAutoSizing = true;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
         }
     }
 }

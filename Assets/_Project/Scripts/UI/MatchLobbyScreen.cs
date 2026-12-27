@@ -10,6 +10,7 @@ namespace PokerDefense.UI
      *
      * 창을 열면 서버에 접속하고, 닫으면 끊음 (상대를 찾은 뒤에는 닫을 수 없음)
      * 접속, 상대 찾기, 오류를 창 하나에서 글과 버튼만 바꿔 보여 줌
+     * 다시 대전하기로 왔으면 창이 열리자마자 상대를 찾음
      * 상대를 찾은 뒤 게임을 여는 일은 MatchSession이 함
      */
     public sealed class MatchLobbyScreen : MonoBehaviour
@@ -30,6 +31,7 @@ namespace PokerDefense.UI
 
         MatchClient client;
         double queuedAt;
+        bool findNow;  // 로그인되는 대로 상대를 찾을지
 
         // 닫기 버튼 (창을 닫는 일은 MenuScreen이 함)
         public Button CloseButton => closeButton;
@@ -57,7 +59,8 @@ namespace PokerDefense.UI
         {
             client = MatchSession.Open();
             client.StateChanged += OnStateChanged;
-            Refresh();
+            findNow = MatchSession.ConsumeRematch();
+            OnStateChanged();
         }
 
         // 상대를 찾아 Game 씬으로 넘어갈 때는 접속을 끊지 않음
@@ -97,6 +100,13 @@ namespace PokerDefense.UI
 
         void OnStateChanged()
         {
+            if (findNow && client.State == MatchClientState.Idle)
+            {
+                findNow = false;
+                client.JoinQueue();
+                return;
+            }
+
             if (client.State == MatchClientState.Queued)
             {
                 queuedAt = MatchSession.Now;
