@@ -1,16 +1,17 @@
 using System;
 using System.Collections.Generic;
-using PokerDefense.Poker;
+using System.Linq;
 
 namespace PokerDefense.Game
 {
     /**
-     * OpponentReplay - 서버가 전해 준 상대의 손패와 조작으로 상대의 보드와 전투를 이 기기에서 한 벌 더 계산함
+     * OpponentReplay - 서버가 전해 준 상대의 카드, 손패, 조작으로 상대의 보드와 전투를 이 기기에서 한 벌 더 계산함
      *
      * 전투에 무작위가 없고 계산 간격도 같으므로, 같은 조작을 같은 시점(Tick)에 넣으면 상대가 본 것과 똑같이 진행됨
+     * 하우스 룰 효과는 라이프, 조커, 연속 클리어에도 달려 있어 상대의 진행(StageContext)도 따로 셈
      * 조작이 도착하는 데 걸리는 시간이 있어 상대보다 1초 늦게 재생함
      *
-     * 이미 지나간 시점의 조작이 늦게 오면, 웨이브 시작 때의 보드로 돌아가 처음부터 다시 계산해 따라잡음
+     * 이미 지나간 시점의 조작이 늦게 오면, 그 웨이브를 시작할 때로 돌아가 처음부터 다시 계산해 따라잡음
      * (늦은 조작이 오고 있는지는 미리 알 수 없어 기다리지 못함)
      */
     public sealed class OpponentReplay
@@ -22,26 +23,49 @@ namespace PokerDefense.Game
         // 한 번에 계산하는 횟수 (따라잡느라 내 화면이 멈추지 않도록 10초 분량씩 나눔)
         const int MaxTicksPerAdvance = 600;
 
+        // 웨이브 하나를 다시 계산하는 데 필요한 것 (받은 것과 시작할 때의 상태)
+        sealed class WaveLog
+        {
+            public int Number;
+            public MatchHouseTurn Turn;         // 이 웨이브 앞에서 고른 카드 (없으면 null)
+            public MatchHand Hand;              // 공개되기 전이면 null
+            public WaveDefinition Definition;   // 전투를 시작하기 전이면 null
+            public readonly List<MatchAction> Actions = new List<MatchAction>();
+
+            public UnitInstance[] StartBoard;
+            public StageContext StartStage;
+            public int StartPicks;
+        }
+
         readonly HandUnitTable table;
+        readonly List<WaveLog> waves = new List<WaveLog>();
+        StageContext stage;
+        double opponentSeconds;   // 상대의 마지막 웨이브 전투가 지금 몇 초째인지 어림한 값
 
-        // 이번 웨이브 (다시 계산할 때 처음부터 쓰므로 웨이브가 끝날 때까지 보관함)
-        readonly UnitInstance[] startBoard = new UnitInstance[GridBoard.SlotCount];
-        readonly List<(int tick, MatchAction action)> actions = new List<(int, MatchAction)>();
-        HandCategory? hand;
-        WaveDefinition wave;      // 전투를 시작하기 전이면 null
-        double opponentSeconds;   // 상대의 전투가 지금 몇 초째인지 어림한 값
-
-        int applied;              // actions에서 보드에 넣은 개수
+        // 계산하는 중인 웨이브 (앞 웨이브를 아직 못 끝냈으면 마지막 웨이브보다 뒤처짐)
+        int position = -1;
+        int applied;              // Actions에서 보드에 넣은 개수
         UnitInstance pending;     // 상대의 배치 대기 유닛
+        int pendingCopies;        // pending 뒤에 이어서 나올 같은 유닛 수
+        bool triedPending;        // 이번 웨이브에 대기 유닛을 놓거나 버리려 했는지
 
-        public OpponentReplay(HandUnitTable table)
+        // stage - 상대가 판을 시작할 때의 상태
+        public OpponentReplay(HandUnitTable table, StageContext stage)
         {
             this.table = table;
+            this.stage = stage;
+            House = new HouseRun(1, table);
         }
 
         public GridBoard Board { get; private set; } = new GridBoard();
 
-        // 첫 계산 전이면 null
+        // 상대가 고른 하우스 룰 카드 (후보는 서버가 정하므로 시드는 쓰지 않음)
+        public HouseRun House { get; private set; }
+
+        // 상대의 라이프, 조커, 연속 클리어
+        public StageContext Stage => stage;
+
+        // 이번 웨이브의 첫 계산 전이면 null
         public CombatContext Combat { get; private set; }
 
         // 따라잡는 중인지 (보드와 적이 옛 상태이므로 화면은 마지막 그림을 그대로 둠)
@@ -52,52 +76,55 @@ namespace PokerDefense.Game
             : (float)Math.Min(Math.Max(opponentSeconds - Delay - Combat.Ticks / TicksPerSecond, 0), CombatClock.Step);
 
         int Ticks => Combat == null ? 0 : Combat.Ticks;
+        bool IsLast => position == waves.Count - 1;
+        bool IsFinished => Combat != null && Combat.Outcome != CombatOutcome.InProgress;
+        double Target => IsLast ? (opponentSeconds - Delay) * TicksPerSecond : double.MaxValue;
 
-        // BeginWave - 남은 조작을 모두 넣어 앞 웨이브의 보드를 마무리하고 새 웨이브를 준비함
-        public void BeginWave()
+        // BeginWave - 새 웨이브를 준비함 (앞 웨이브를 끝까지 계산한 뒤에 넘어감)
+        // turn - 이 웨이브 앞에서 고른 하우스 룰 카드 (없으면 null)
+        public void BeginWave(int number, MatchHouseTurn turn = null)
         {
-            Apply(int.MaxValue);
-            for (int i = 0; i < startBoard.Length; i++)
+            waves.Add(new WaveLog { Number = number, Turn = turn });
+            if (position < 0)
             {
-                startBoard[i] = Board[i];
+                Enter(0);
             }
-
-            actions.Clear();
-            applied = 0;
-            hand = null;
-            pending = null;
-            wave = null;
-            Combat = null;
-            IsCatchingUp = false;
         }
 
-        // Reveal - 상대가 확정한 족보의 유닛을 배치 대기로 둠
-        public void Reveal(HandCategory category)
+        // Reveal - 상대가 확정한 손패를 받음 (족보의 유닛이 배치 대기가 됨)
+        public void Reveal(MatchHand hand)
         {
-            hand = category;
-            pending = new UnitInstance(table.GetDefinition(category));
+            waves[waves.Count - 1].Hand = hand;
+            if (IsLast)
+            {
+                Summon();
+            }
         }
 
         public void StartCombat(WaveDefinition definition)
         {
-            wave = definition;
+            waves[waves.Count - 1].Definition = definition;
             opponentSeconds = 0;
         }
 
         // Act - 상대의 조작을 받음 (서버가 순서대로 전함)
-        // currentWave - 지금 웨이브, 끊겼다 이어진 상대의 앞 웨이브 조작은 새 웨이브 시작 때 한 것으로 침
-        public void Act(MatchAction action, int currentWave)
+        // 끊겼다 이어지면 앞 웨이브의 조작이 새 웨이브를 시작한 뒤에 올 수 있음
+        public void Act(MatchAction action)
         {
-            int tick = action.Wave < currentWave ? 0 : action.Tick;
-            actions.Add((tick, action));
-            if (tick < Ticks)
+            int index = waves.FindIndex(wave => wave.Number == action.Wave);
+            waves[index].Actions.Add(action);
+            bool current = index == waves.Count - 1;
+            if (index < position || index == position && action.Tick < Ticks)
             {
-                opponentSeconds -= LateStep;
-                Restart();
+                opponentSeconds -= current ? LateStep : 0;
+                Enter(index, true);
             }
 
             // 상대가 어림한 것보다 앞서 있음
-            opponentSeconds = Math.Max(opponentSeconds, tick / TicksPerSecond);
+            if (current)
+            {
+                opponentSeconds = Math.Max(opponentSeconds, action.Tick / TicksPerSecond);
+            }
         }
 
         // Advance - seconds만큼 시간을 흘려 재생함
@@ -110,51 +137,137 @@ namespace PokerDefense.Game
                 return;
             }
 
-            Apply(Ticks);
-            if (wave == null)
+            int left = MaxTicksPerAdvance;
+            while (Run(ref left) && IsLast == false)
             {
-                return;
+                Enter(position + 1);
             }
 
-            double target = (opponentSeconds - Delay) * TicksPerSecond;
-            for (int i = 0; i < MaxTicksPerAdvance && Ticks + 1 <= target; i++)
-            {
-                Combat ??= new CombatContext(Board, wave);
-                if (Combat.Outcome != CombatOutcome.InProgress)
-                {
-                    break;
-                }
-
-                Combat.Tick(CombatClock.Step);
-                Apply(Combat.Outcome == CombatOutcome.InProgress ? Ticks : int.MaxValue);
-            }
-
-            IsCatchingUp = Ticks + 1 <= target && (Combat == null || Combat.Outcome == CombatOutcome.InProgress);
+            IsCatchingUp = IsLast == false || waves[position].Definition != null && IsFinished == false && Ticks + 1 <= Target;
         }
 
-        void Restart()
+        // Run - 지금 웨이브를 left번까지 계산함 (전투를 끝냈거나 할 전투가 없으면 true)
+        bool Run(ref int left)
+        {
+            WaveDefinition definition = waves[position].Definition;
+            Apply(Ticks);
+            for (; definition != null && IsFinished == false && Ticks + 1 <= Target; left--)
+            {
+                if (left == 0)
+                {
+                    return false;
+                }
+
+                Combat ??= NewCombat(definition);
+                Combat.Tick(CombatClock.Step);
+                if (IsFinished)
+                {
+                    FinishCombat();
+                }
+
+                Apply(Ticks);
+            }
+
+            return definition == null || IsFinished;
+        }
+
+        // Enter - index번째 웨이브의 처음으로 감
+        // again - 이미 계산한 웨이브를 다시 할 때, 그 웨이브를 시작할 때의 상태로 되돌림
+        void Enter(int index, bool again = false)
+        {
+            WaveLog wave = waves[index];
+            if (again)
+            {
+                Restore(wave);
+            }
+            else
+            {
+                wave.StartBoard = Board.Slots.ToArray();
+                wave.StartStage = stage.Copy();
+                wave.StartPicks = House.Picks.Count;
+            }
+
+            position = index;
+            applied = 0;
+            pending = null;
+            pendingCopies = 0;
+            triedPending = false;
+            Combat = null;
+
+            if (wave.Turn != null && wave.Turn.OpponentCard != MatchHouseTurn.NoCard)
+            {
+                TakeCard(HouseCard.All[wave.Turn.OpponentCard], unchecked((int)wave.Turn.Random));
+            }
+
+            Board.ClearSummoned();
+            if (wave.Hand != null)
+            {
+                Summon();
+            }
+        }
+
+        void Restore(WaveLog wave)
         {
             Board = new GridBoard();
-            for (int i = 0; i < startBoard.Length; i++)
+            for (int i = 0; i < wave.StartBoard.Length; i++)
             {
-                if (startBoard[i] != null)
+                if (wave.StartBoard[i] != null)
                 {
-                    Board.TryPlace(i, startBoard[i]);
+                    Board.TryPlace(i, wave.StartBoard[i]);
                 }
             }
 
-            pending = hand.HasValue ? new UnitInstance(table.GetDefinition(hand.Value)) : null;
-            applied = 0;
-            Combat = null;
-            IsCatchingUp = true;
+            stage = wave.StartStage.Copy();
+            House = new HouseRun(1, table, House.Picks.Take(wave.StartPicks));
         }
 
-        // tick까지의 조작을 순서대로 넣음
+        void TakeCard(HouseCard card, int seed)
+        {
+            House.Add(card);
+            var random = new Random(seed);
+            for (int left = stage.ApplyHouseCard(House.Rule, card); left > 0 && Board.PromoteRandom(random) >= 0; left--)
+            {
+            }
+        }
+
+        void Summon()
+        {
+            WaveLog wave = waves[position];
+            pending = HouseRule.SummonOf(table.GetDefinition(wave.Hand.Category), House.Rule, wave.Number);
+            pendingCopies = House.Rule?.IsSummonTwice(wave.Number) == true ? 1 : 0;
+        }
+
+        // 준비를 마친 상대의 상태로 전투를 만듦 (손패에 쓴 조커와 손패 기록도 이때 반영함)
+        CombatContext NewCombat(WaveDefinition definition)
+        {
+            MatchHand hand = waves[position].Hand;
+            bool usedJoker = hand.JokerSlot != MatchHand.NoJoker;
+            if (usedJoker)
+            {
+                stage.TryUseJoker();
+            }
+
+            stage.RecordHand(hand.Category);
+            return new CombatContext(Board, definition, null, House.Rule, HouseMoment.Of(stage, hand.Category, hand.Exchanged.Count, usedJoker));
+        }
+
+        // 라이프가 0이면 상대는 이미 진 것이라 진행을 더 세지 않음
+        void FinishCombat()
+        {
+            if (stage.IsGameOver == false)
+            {
+                stage.ApplyResult(Combat.Outcome, Combat.LifeDamage, Combat.UnresolvedBosses, Combat.BonusJokers);
+                stage.ApplyHouseResult(House.Rule, Combat.Outcome, Combat.BonusJokers);
+            }
+        }
+
+        // tick까지의 조작을 순서대로 넣음 (전투가 끝났으면 남은 조작을 모두 넣음)
         void Apply(int tick)
         {
-            while (applied < actions.Count && actions[applied].tick <= tick)
+            List<MatchAction> actions = waves[position].Actions;
+            while (applied < actions.Count && (IsFinished || actions[applied].Tick <= tick))
             {
-                Apply(actions[applied].action);
+                Apply(actions[applied]);
                 applied++;
             }
         }
@@ -167,22 +280,38 @@ namespace PokerDefense.Game
             switch (action.Type)
             {
                 case MatchActionType.Place:
+                    triedPending = true;
                     if (pending != null && Board.TryPlace(from, pending) != PlacementResult.Rejected)
                     {
-                        pending = null;
+                        NextPending();
+                        Board.MarkSummoned(from);
                     }
 
                     break;
 
                 case MatchActionType.Replace:
-                    if (Board.TryReplace(from, Board[from], pending))
+                    triedPending = true;
+                    UnitInstance replaced = Board[from];
+                    if (Board.TryReplace(from, replaced, pending))
                     {
-                        pending = null;
+                        NextPending();
+                        Board.MarkSummoned(from);
+                        RewardRetire(replaced);
                     }
 
                     break;
 
-                case MatchActionType.Discard: pending = null; break;
+                case MatchActionType.Discard:
+                    triedPending = true;
+                    if (pending != null)
+                    {
+                        UnitInstance discarded = pending;
+                        NextPending();
+                        RewardRetire(discarded);
+                    }
+
+                    break;
+
                 case MatchActionType.Move: Board.TryMoveSlot(from, to); break;
                 case MatchActionType.Swap: Board.TrySwapSlots(from, to); break;
                 case MatchActionType.Merge: Board.TryMergeSlots(from, to); break;
@@ -190,8 +319,29 @@ namespace PokerDefense.Game
                     Board.TryCombine(from, to, Board[from], Board[to], table.FindCombination(Board[from], Board[to]));
                     break;
 
-                case MatchActionType.Retire: Board.ClearAt(from); break;
+                case MatchActionType.Retire:
+                    // 대기 유닛이 있으면 퇴장시킬 수 없음 (놓으려 한 적이 없으면 손패를 확정하기 전에 한 퇴장임)
+                    UnitInstance retired = Board[from];
+                    if (retired != null && (pending == null || triedPending == false))
+                    {
+                        Board.ClearAt(from);
+                        RewardRetire(retired);
+                    }
+
+                    break;
             }
+        }
+
+        void NextPending()
+        {
+            pending = pendingCopies > 0 ? UnitInstance.Restore(pending.Definition, pending.Star) : null;
+            pendingCopies = 0;
+        }
+
+        void RewardRetire(UnitInstance unit)
+        {
+            stage.MarkRetired();
+            stage.AddRetirePoints(House.Rule?.RetirePointsOf(unit.RetirePoints) ?? unit.RetirePoints);
         }
     }
 }

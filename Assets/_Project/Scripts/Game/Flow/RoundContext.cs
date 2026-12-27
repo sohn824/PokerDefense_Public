@@ -168,10 +168,12 @@ namespace PokerDefense.Game
             deck = new Deck(seed);
         }
 
-        // 덱 맨 위에 top 카드를 순서대로 둔 라운드 (튜토리얼 전용, 행동 기록으로 재현할 수 없음)
-        public RoundContext(int seed, IReadOnlyList<Card> top)
+        // 덱 맨 위에 top 카드를 순서대로 둔 라운드 (튜토리얼과 대전용, 행동 기록으로 재현할 수 없음)
+        public RoundContext(int seed, IReadOnlyList<Card> top, int exchangeLimit = HandSize, int exchangeTurns = int.MaxValue)
         {
             Seed = seed;
+            this.exchangeTurns = exchangeTurns;
+            this.exchangeLimit = exchangeLimit;
             deck = new Deck(seed, top);
             IsReplayable = false;
         }

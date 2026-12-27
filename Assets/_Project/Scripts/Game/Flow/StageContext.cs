@@ -24,6 +24,9 @@ namespace PokerDefense.Game
             Life = MaxLife = definition.StartingLife;
         }
 
+        // 지금 상태를 그대로 가진 새 객체 (상대 화면이 웨이브 시작 때로 되돌릴 때 씀)
+        public StageContext Copy() => (StageContext)MemberwiseClone();
+
         public int Life { get; private set; }
         public int Jokers { get; private set; }
 
@@ -107,6 +110,48 @@ namespace PokerDefense.Game
             WaveIndex++;
         }
 
+        // 하우스 룰 - 웨이브 결과에 따라 빌드 더 팟을 쌓고, 졌으면 리엔트리로 이어 감 (ApplyResult 바로 뒤에 부름, 이어 갔으면 true)
+        // rule - 고른 카드의 합산 값 (없으면 null)
+        public bool ApplyHouseResult(HouseRule rule, CombatOutcome outcome, int bonusJokers)
+        {
+            if (outcome == CombatOutcome.Cleared)
+            {
+                PotPower += rule?.Sum(HouseStat.PotPower) ?? 0f;
+            }
+
+            return TryReEnter(rule?.ReEntryLife ?? 0, bonusJokers);
+        }
+
+        // 하우스 룰 - 방금 고른 card로 즉시 바뀌는 조커, 라이프, 퇴장 점수를 반영함
+        // rule - card까지 더한 합산 값
+        // 랭크를 올릴 유닛 수를 반환 (올리는 일은 보드를 가진 쪽이 함)
+        public int ApplyHouseCard(HouseRule rule, HouseCard card)
+        {
+            int amount = (int)Math.Round(HouseRule.ValueOf(rule, card));
+            if (card.Stat == HouseStat.InstantJokers)
+            {
+                AddJokers(amount);
+            }
+            else if (card.Stat == HouseStat.InstantLife)
+            {
+                AddLife(amount);
+            }
+            else if (card.Stat == HouseStat.InstantRetire)
+            {
+                AddRetirePoints(amount);
+            }
+
+            if (card.PenaltyStat == HouseStat.MaxLife)
+            {
+                AddLife((int)Math.Round(HouseRule.PenaltyOf(rule, card)));
+            }
+
+            // 인슈어런스를 고르면 이미 줄어든 최대 라이프도 일부 돌아옴
+            SetMaxLifeBonus(rule.MaxLifeBonus);
+            SetRetireGoalBonus(rule.RetireGoalBonus);
+            return card.Stat == HouseStat.InstantPromote ? amount : 0;
+        }
+
         // 확정한 손패를 기록하고 직전 손패와 계열이 같으면 연속 횟수를 늘림
         public void RecordHand(HandCategory hand)
         {
@@ -117,12 +162,6 @@ namespace PokerDefense.Game
         public void MarkRetired()
         {
             HasRetired = true;
-        }
-
-        // 웨이브를 클리어할 때 빌드 더 팟의 공격력을 쌓음
-        public void AddPotPower(float power)
-        {
-            PotPower += power;
         }
 
         // 하우스 룰 카드를 고르는 즉시 받는 조커를 더함

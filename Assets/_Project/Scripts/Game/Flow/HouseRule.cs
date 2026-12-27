@@ -53,6 +53,13 @@ namespace PokerDefense.Game
             PotPower = potPower;
         }
 
+        // stage의 진행과 이번 웨이브의 손패로 정한 조건
+        public static HouseMoment Of(StageContext stage, HandCategory? hand, int usedExchanges, bool usedJoker)
+        {
+            return new HouseMoment(hand, usedExchanges, stage.Life, stage.IsLifeFull, stage.Jokers, stage.ClearStreak, stage.LostLastWave,
+                usedJoker, stage.HasRetired, stage.CurrentWave != null && stage.CurrentWave.HasBoss, stage.HandStreak, stage.PotPower);
+        }
+
         public HandCategory? Hand { get; }
         public bool IsStandPat { get; }
         public bool IsShortStack { get; }
@@ -333,6 +340,9 @@ namespace PokerDefense.Game
         // waveNumber 웨이브를 클리어할 때 더 받는 조커 (보스 웨이브 보상은 BossJokers)
         public int WaveJokersOf(int waveNumber) => waveNumber % JokerWaves == 0 ? Mathf.RoundToInt(Sum(HouseStat.WaveJokers)) : 0;
 
+        // wave를 클리어할 때 웨이브 보상에 더 받는 조커
+        public int ClearJokersOf(WaveDefinition wave) => WaveJokersOf(wave.WaveNumber) + (wave.HasBoss ? BossJokers : 0);
+
         // 남은 체력이 적어 바로 처치되는 적인지
         public bool IsFolded(EnemyInstance enemy)
         {
@@ -347,6 +357,13 @@ namespace PokerDefense.Game
 
         // waveNumber 웨이브의 소환 유닛이 ★2로 나오는지
         public bool IsDoubleUp(int waveNumber) => waveNumber % DoubleUpWaves == 0 && Sum(HouseStat.DoubleUp) > 0f;
+
+        // waveNumber 웨이브의 손패로 소환하는 유닛 (rule이 없으면 ★1)
+        public static UnitInstance SummonOf(UnitDefinition unit, HouseRule rule, int waveNumber)
+        {
+            var summon = new UnitInstance(unit);
+            return summon.HasStars && rule != null && rule.IsDoubleUp(waveNumber) ? summon.Promoted() : summon;
+        }
 
         // 패배할 때 한 번 이어 가는 라이프 (없으면 0)
         public int ReEntryLife => Mathf.RoundToInt(Sum(HouseStat.ReEntry));

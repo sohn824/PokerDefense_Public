@@ -46,8 +46,7 @@ namespace PokerDefense.Game
 
         // 이번 웨이브의 하우스 룰 조건 (전투 중에는 시작할 때 정한 값)
         public HouseMoment CurrentMoment => IsFighting ? LatestCombatContext.Moment
-            : new HouseMoment(round.ConfirmedHand, round.UsedExchanges, Stage.Life, Stage.IsLifeFull, Stage.Jokers, Stage.ClearStreak,
-                Stage.LostLastWave, round.HasJoker, Stage.HasRetired, Stage.CurrentWave != null && Stage.CurrentWave.HasBoss, Stage.HandStreak, Stage.PotPower);
+            : HouseMoment.Of(Stage, round.ConfirmedHand, round.UsedExchanges, round.HasJoker);
 
         // unit이 slot에 있을 때 조건과 보드 배치로 더 받는 공격력 배율 (아직 놓지 않은 유닛이면 slot은 -1)
         // 이번 손패로 소환한 유닛이면 히어로 콜의 배율만큼 커지도록 모자란 값을 더해 돌려줌
@@ -135,8 +134,7 @@ namespace PokerDefense.Game
         {
             int unresolved = LatestCombatContext.UnresolvedEnemies;
             CombatContext c = LatestCombatContext;
-            int bonusJokers = c.Outcome == CombatOutcome.TimedOut ? c.LossJokers : c.JokerReward - c.Wave.JokerReward;
-            stageController.ApplyCombatResult(c.Outcome, c.LifeDamage, c.UnresolvedBosses, bonusJokers);
+            stageController.ApplyCombatResult(c.Outcome, c.LifeDamage, c.UnresolvedBosses, c.BonusJokers);
             CombatFinished?.Invoke(LatestCombatContext.Outcome, unresolved);
         }
     }

@@ -257,10 +257,13 @@ namespace PokerDefense.Game
         public HouseMoment Moment { get; }
 
         // 클리어했을 때 받는 조커 (웨이브 보상 + 하우스 룰 효과)
-        public int JokerReward => Wave.JokerReward + (Rule == null ? 0 : Rule.WaveJokersOf(Wave.WaveNumber) + (Wave.HasBoss ? Rule.BossJokers : 0));
+        public int JokerReward => Wave.JokerReward + (Rule == null ? 0 : Rule.ClearJokersOf(Wave));
 
         // 시간 초과로 끝났을 때 받는 조커 (하우스 룰 효과)
         public int LossJokers => Rule == null ? 0 : Rule.LossJokers;
+
+        // 결과에 따라 하우스 룰로 더 받는 조커 (전투가 끝난 뒤에만 의미 있음)
+        public int BonusJokers => Outcome == CombatOutcome.TimedOut ? LossJokers : JokerReward - Wave.JokerReward;
 
         // 하우스 룰을 적용한 제한 시간
         public float TimeLimit => HouseRule.TimeLimitOf(Wave, Rule);

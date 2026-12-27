@@ -45,9 +45,12 @@ namespace PokerDefense.Game
          * 그래서 StageController.Awake에서 미리 만들지 않고 처음 접근하는 쪽에서 만들게 함
          * 튜토리얼 판이면 앞 TutorialWaves웨이브만 라이프 TutorialLife로, 대전 판이면 앞 MatchWaves웨이브만 라이프 MatchLife로 진행함
          */
-        public StageContext Stage => stage ?? (stage = new StageContext(
+        public StageContext Stage => stage ?? (stage = NewStage());
+
+        // 이 판을 처음 시작하는 상태의 StageContext (상대 화면도 이것으로 상대의 진행을 따로 셈)
+        public StageContext NewStage() => new StageContext(
             GameSession.IsTutorial ? StageDefinition.CreateShort(definition, TutorialWaves, TutorialLife)
-            : GameSession.IsMatch ? StageDefinition.CreateShort(definition, MatchWaves, MatchLife, MatchHpScales) : definition));
+            : GameSession.IsMatch ? StageDefinition.CreateShort(definition, MatchWaves, MatchLife, MatchHpScales) : definition);
 
         HouseRun house;
 
@@ -88,33 +91,11 @@ namespace PokerDefense.Game
 
         void ApplyHouseCard(HouseCard card, int seed)
         {
-            int amount = Mathf.RoundToInt(HouseRule.ValueOf(House.Rule, card));
-
-            if (card.Stat == HouseStat.InstantJokers)
+            int promotions = Stage.ApplyHouseCard(House.Rule, card);
+            if (promotions > 0)
             {
-                Stage.AddJokers(amount);
+                PromotionPicked?.Invoke(promotions, seed);
             }
-            else if (card.Stat == HouseStat.InstantLife)
-            {
-                Stage.AddLife(amount);
-            }
-            else if (card.Stat == HouseStat.InstantRetire)
-            {
-                Stage.AddRetirePoints(amount);
-            }
-            else if (card.Stat == HouseStat.InstantPromote)
-            {
-                PromotionPicked?.Invoke(amount, seed);
-            }
-
-            if (card.PenaltyStat == HouseStat.MaxLife)
-            {
-                Stage.AddLife(Mathf.RoundToInt(HouseRule.PenaltyOf(House.Rule, card)));
-            }
-
-            // 인슈어런스를 고르면 이미 줄어든 최대 라이프도 일부 돌아옴
-            Stage.SetMaxLifeBonus(House.Rule.MaxLifeBonus);
-            Stage.SetRetireGoalBonus(House.Rule.RetireGoalBonus);
 
             Changed?.Invoke();
         }
@@ -196,13 +177,7 @@ namespace PokerDefense.Game
         public void ApplyCombatResult(CombatOutcome outcome, int lifeDamage, int unresolvedBosses, int bonusJokers = 0)
         {
             Stage.ApplyResult(outcome, lifeDamage, unresolvedBosses, bonusJokers);
-
-            if (outcome == CombatOutcome.Cleared)
-            {
-                Stage.AddPotPower(House?.Rule?.Sum(HouseStat.PotPower) ?? 0f);
-            }
-
-            HasJustReEntered = Stage.TryReEnter(House?.Rule?.ReEntryLife ?? 0, bonusJokers);
+            HasJustReEntered = Stage.ApplyHouseResult(House?.Rule, outcome, bonusJokers);
             Changed?.Invoke();
         }
     }

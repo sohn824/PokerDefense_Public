@@ -156,7 +156,7 @@ namespace PokerDefense.Game
         {
             InvalidateOdds();
             LastSeed = seedSource.Next();
-            round = nextTop == null ? new RoundContext(LastSeed, ExchangeLimit, ExchangeTurns) : new RoundContext(LastSeed, nextTop);
+            round = nextTop == null ? new RoundContext(LastSeed, ExchangeLimit, ExchangeTurns) : new RoundContext(LastSeed, nextTop, ExchangeLimit, ExchangeTurns);
             nextTop = null;
             round.Draw();
 

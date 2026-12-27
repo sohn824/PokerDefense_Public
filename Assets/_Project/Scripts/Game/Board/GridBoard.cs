@@ -335,6 +335,20 @@ namespace PokerDefense.Game
         // index 유닛의 랭크를 1 올림 (올릴 수 없으면 예외, 하우스 룰용)
         public void PromoteAt(int index) => slots[index] = slots[index].Promoted();
 
+        // random으로 고른 유닛 하나의 랭크를 1 올림 (올린 슬롯 번호를 반환, 올릴 유닛이 없으면 -1)
+        public int PromoteRandom(System.Random random)
+        {
+            List<int> promotable = PromotableSlots();
+            if (promotable.Count == 0)
+            {
+                return -1;
+            }
+
+            int index = promotable[random.Next(promotable.Count)];
+            PromoteAt(index);
+            return index;
+        }
+
         // 랭크를 올릴 수 있는 유닛이 있는 슬롯 번호
         public List<int> PromotableSlots()
         {

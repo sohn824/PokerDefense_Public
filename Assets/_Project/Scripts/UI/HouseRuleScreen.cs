@@ -14,6 +14,7 @@ namespace PokerDefense.UI
      *           대전에서는 서버가 보낸 후보를 띄우고, 두 사람이 다 골라 다음 웨이브가 시작되면 닫힘
      * 목록 창 - 효과 탭과 고른 카드 탭으로 나뉨
      *           고른 카드가 있으면 보이는 "룰 N" 버튼으로 열고, 열려 있는 동안 게임을 멈춤 (전투 중에도 열 수 있음)
+     *           대전에서 크게 본 상대 화면의 "룰 N" 버튼으로 열면 상대의 룰을 보여 줌
      */
     public sealed class HouseRuleScreen : MonoBehaviour
     {
@@ -55,6 +56,9 @@ namespace PokerDefense.UI
         [Tooltip("목록 창이 열려 있는 동안 막을 입력")]
         [SerializeField] CanvasGroup[] inputGroups;
 
+        // 목록 창에 보여 주는 상대 (내 룰이면 null)
+        OpponentReplay shownOpponent;
+
         TMP_Text openLabel;
         bool[] previousInput;
         float pickOpenedAt;
@@ -75,7 +79,7 @@ namespace PokerDefense.UI
                 cards[i].onClick.AddListener(() => Pick(index));
             }
 
-            openButton.onClick.AddListener(OpenList);
+            openButton.onClick.AddListener(() => OpenList(null, Loc.T("house.list_title"), false));
             closeButton.onClick.AddListener(CloseList);
             effectTab.onClick.AddListener(() => ShowTab(false));
             cardTab.onClick.AddListener(() => ShowTab(true));
@@ -222,8 +226,11 @@ namespace PokerDefense.UI
             flow.PickHouseCard(index);
         }
 
+        // 상대가 고른 카드부터 보여 줌
+        public void OpenOpponentList(OpponentReplay opponent, string name) => OpenList(opponent, Loc.F("house.list_opponent", name), true);
+
         // 다른 창이 게임을 멈춘 동안에는 열지 않음
-        void OpenList()
+        void OpenList(OpponentReplay opponent, string title, bool showCards)
         {
             if (listPanel.activeSelf || GameSession.IsPaused || GameSession.IsLoading)
             {
@@ -237,21 +244,24 @@ namespace PokerDefense.UI
                 inputGroups[i].interactable = false;
             }
 
-            listTitle.text = Loc.T("house.list_title");
+            shownOpponent = opponent;
+            listTitle.text = title;
             listPanel.SetActive(true);
-            ShowTab(false);
+            ShowTab(showCards);
             GameSession.SetPaused(true);
         }
 
         // showCards - 고른 카드 탭이면 true, 효과 탭이면 false
         void ShowTab(bool showCards)
         {
+            HouseRun house = shownOpponent == null ? stage.House : shownOpponent.House;
             effectTab.GetComponent<ButtonSkin>().StyleTab(showCards == false);
             cardTab.GetComponent<ButtonSkin>().StyleTab(showCards);
             effectTab.GetComponentInChildren<TMP_Text>(true).text = Loc.T("house.list_total");
-            cardTab.GetComponentInChildren<TMP_Text>(true).text = Loc.F("house.list_picks", stage.House.Picks.Count);
-            listBody.text = showCards ? HouseListText.Cards(stage.House)
-                : HouseListText.Effects(stage.House, stage.Stage, placement.Board, combat.CurrentMoment);
+            cardTab.GetComponentInChildren<TMP_Text>(true).text = Loc.F("house.list_picks", house.Picks.Count);
+            listBody.text = showCards ? HouseListText.Cards(house)
+                : shownOpponent == null ? HouseListText.Effects(house, stage.Stage, placement.Board, combat.CurrentMoment)
+                : HouseListText.Effects(house, shownOpponent.Stage, shownOpponent.Board, shownOpponent.Combat?.Moment ?? default);
 
             // 탭을 바꿀 때마다 맨 위부터 보여줌
             listScroll.StopMovement();

@@ -8,7 +8,6 @@ namespace PokerDefense.UI
 {
     /**
      * OpponentScreen - 대전 판에서 상대의 보드와 전투를 작은 창으로 보여 줌 (대전 판이 아니면 꺼짐)
-     * 하우스 룰 대전에서도 꺼짐 (OpponentReplay가 아직 카드 효과를 계산하지 않아 상대의 실제 전투와 달라짐)
      *
      * 영상을 받는 것이 아니라 OpponentReplay가 이 기기에서 계산한 상대의 전투를 그림
      * 유닛, 적, 체력 바만 그리고 이펙트, 피해 숫자, 소리는 뺌
@@ -16,6 +15,7 @@ namespace PokerDefense.UI
      * 두 사람이 모두 손패를 확정한 뒤부터 상황 카드 아래 오른쪽에 보이고, 정보판(PhaseInfoPanel)은 왼쪽 반으로 좁아짐
      * 전투 중에 누르면 아래 펠트를 채우도록 커지고, 다시 누르거나 다음 웨이브가 되면 작아짐
      * (배치 단계에는 아래에 버튼이 있어 커질 자리가 없음)
+     * 하우스 룰 대전이면 크게 본 화면의 "룰 N" 버튼으로 상대가 고른 카드 목록을 엶
      */
     public sealed class OpponentScreen : MonoBehaviour
     {
@@ -42,6 +42,7 @@ namespace PokerDefense.UI
         [SerializeField] RoundController round;
         [SerializeField] PlacementController placement;
         [SerializeField] StageController stage;
+        [SerializeField] HouseRuleScreen houseScreen;
 
         [Tooltip("이 아래부터 창을 그림")]
         [SerializeField] RectTransform situationCard;
@@ -59,6 +60,7 @@ namespace PokerDefense.UI
         [SerializeField] RectTransform board;
         [SerializeField] TMP_Text nameLabel;
         [SerializeField] TMP_Text sizeLabel;
+        [SerializeField] Button houseButton;
 
         sealed class EnemyView
         {
@@ -70,6 +72,7 @@ namespace PokerDefense.UI
 
         MatchClient client;
         OpponentReplay replay;
+        TMP_Text houseLabel;
         double lastNow;
         bool expanded;   // 크게 보기로 했는지
         bool canExpand;  // 아래에 버튼이 없어 커질 자리가 있는지
@@ -89,20 +92,22 @@ namespace PokerDefense.UI
         void Awake()
         {
             window.gameObject.SetActive(false);
-            if (GameSession.IsMatch == false || GameSession.IsHouseRules)
+            if (GameSession.IsMatch == false)
             {
                 enabled = false;
                 return;
             }
 
             client = MatchSession.Client;
-            replay = new OpponentReplay(placement.UnitTable);
-            replay.BeginWave();
+            replay = new OpponentReplay(placement.UnitTable, stage.NewStage());
+            replay.BeginWave(client.Wave.Wave);
             client.WaveStarted += OnWaveStarted;
             client.HandRevealed += OnHandRevealed;
             client.OpponentActed += OnOpponentActed;
             client.CombatStarted += OnCombatStarted;
             window.GetComponent<Button>().onClick.AddListener(() => expanded = canExpand && expanded == false);
+            houseButton.onClick.AddListener(() => houseScreen.OpenOpponentList(replay, client.Opponent.OpponentName));
+            houseLabel = houseButton.GetComponentInChildren<TMP_Text>(true);
             Build();
         }
 
@@ -121,12 +126,12 @@ namespace PokerDefense.UI
 
         void OnWaveStarted()
         {
-            replay.BeginWave();
+            replay.BeginWave(client.Wave.Wave, client.LastHouseTurn);
             expanded = false;
         }
 
-        void OnHandRevealed(MatchHand hand) => replay.Reveal(hand.Category);
-        void OnOpponentActed(MatchAction action) => replay.Act(action, client.Wave.Wave);
+        void OnHandRevealed(MatchHand hand) => replay.Reveal(hand);
+        void OnOpponentActed(MatchAction action) => replay.Act(action);
 
         // 두 사람은 같은 웨이브를 막고, 내 웨이브는 내 전투가 끝나야 넘어감
         void OnCombatStarted() => replay.StartCombat(stage.Stage.CurrentWave);
@@ -186,6 +191,10 @@ namespace PokerDefense.UI
             string rank = large || tier == MatchTier.Royal ? MatchTierNames.Of(tier) : MatchTierNames.Division(tier);
             nameLabel.text = $"{MatchTierNames.Badge(nameLabel, tier)}<color={UiStyle.GoldHex}>{rank}</color>  {client.Opponent.OpponentName}";
             sizeLabel.text = canExpand == false ? string.Empty : Loc.T(large ? "match.view_shrink" : "match.view_expand");
+
+            int picks = replay.House.Picks.Count;
+            houseButton.gameObject.SetActive(large && picks > 0);
+            houseLabel.text = Loc.F("house.button", picks);
             return true;
         }
 

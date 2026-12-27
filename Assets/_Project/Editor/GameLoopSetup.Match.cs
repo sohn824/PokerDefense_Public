@@ -162,10 +162,19 @@ namespace PokerDefense.Editor
             TMP_Text size = ViewLabel("Size", window, 0.6f, 1f, TextAlignmentOptions.Right);
             size.color = UiStyle.TextMuted;
 
+            Button house = Button("OpponentHouseButton", window, "룰 0", 0f, UiStyle.ButtonSecondary);
+            RectTransform houseRect = (RectTransform)house.transform;
+            houseRect.anchorMin = houseRect.anchorMax = houseRect.pivot = Vector2.one;
+            // 적이 걷는 길을 가리지 않게 구석에 붙임
+            houseRect.anchoredPosition = new Vector2(-6f, -6f);
+            houseRect.sizeDelta = new Vector2(130f, 64f);
+            house.GetComponentInChildren<TMP_Text>(true).fontSize = 30f;
+
             OpponentScreen screen = root.gameObject.AddComponent<OpponentScreen>();
             Set(screen, "round", UnityEngine.Object.FindAnyObjectByType<RoundController>());
             Set(screen, "placement", UnityEngine.Object.FindAnyObjectByType<PlacementController>());
             Set(screen, "stage", UnityEngine.Object.FindAnyObjectByType<StageController>());
+            Set(screen, "houseScreen", UnityEngine.Object.FindAnyObjectByType<HouseRuleScreen>());
             Set(screen, "situationCard", canvas.Find("SituationCard"));
             Set(screen, "bottomArea", canvas.Find("BottomActionArea"));
             Set(screen, "background", AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/Stage/RoyalCasino.png"));
@@ -175,6 +184,7 @@ namespace PokerDefense.Editor
             Set(screen, "board", board);
             Set(screen, "nameLabel", opponent);
             Set(screen, "sizeLabel", size);
+            Set(screen, "houseButton", house);
             window.gameObject.SetActive(false);
             Set(canvas.Find("PhaseInfo").GetComponent<PhaseInfoPanel>(), "opponent", screen);
         }

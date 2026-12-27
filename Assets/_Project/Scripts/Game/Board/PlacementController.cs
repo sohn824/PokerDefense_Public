@@ -156,14 +156,12 @@ namespace PokerDefense.Game
 
             for (int i = 0; i < count; i++)
             {
-                List<int> slots = board.PromotableSlots();
-                if (slots.Count == 0)
+                int index = board.PromoteRandom(random);
+                if (index < 0)
                 {
                     return;
                 }
 
-                int index = slots[random.Next(slots.Count)];
-                board.PromoteAt(index);
                 stage.Stats.RecordUnit(board[index], unitTable);
                 Placed?.Invoke(index, PlacementResult.Merged);
             }
@@ -173,11 +171,7 @@ namespace PokerDefense.Game
         // 소환 수(RunStats)는 여기가 아니라 Pending을 실제로 놓을 때 셈, 소환을 포기한 유닛은 세지 않기 위함
         void OnEvaluated(HandResult result)
         {
-            Pending = new UnitInstance(unitTable.GetDefinition(result.Category));
-            if (Pending.HasStars && stage.House?.Rule?.IsDoubleUp(stage.Stage.WaveIndex + 1) == true)
-            {
-                Pending = Pending.Promoted();
-            }
+            Pending = HouseRule.SummonOf(unitTable.GetDefinition(result.Category), stage.House?.Rule, stage.Stage.WaveIndex + 1);
             PendingCopies = stage.House?.Rule?.IsSummonTwice(stage.Stage.WaveIndex + 1) == true ? 1 : 0;
             PendingChanged?.Invoke(Pending);
         }
