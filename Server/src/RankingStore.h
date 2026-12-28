@@ -29,7 +29,7 @@ namespace rank
         // path - 기록을 저장할 파일 경로
         // (서버는 실행 인자 --data 값을 넘김, 생략하면 runs.txt - 실행한 폴더 기준 상대 경로)
         // 빈 문자열이면 파일을 전혀 안 씀 -> 메모리에만 보관, 객체가 사라지면 기록도 사라짐
-        // (파일 없이 순위·중복 로직만 확인하는 테스트용, 이때는 Submit이 true여도 디스크에 없음)
+        // (파일 없이 순위와 중복 로직만 확인하는 테스트용, 이때는 Submit이 true여도 디스크에 없음)
         explicit RankingStore(std::string path);
 
         // Load - 메모리의 기록을 비우고 파일에서 다시 읽음, 읽은 개수를 돌려줌 (파일이 없으면 0)
@@ -46,7 +46,7 @@ namespace rank
         uint32_t RankOf(const RunRecord& record) const;  // 이 기록의 순위 (1부터, 동점은 같은 순위)
 
         // 파일 끝에 한 줄 덧붙이고 디스크까지 내림 (끝이 잘린 줄이면 줄바꿈부터 넣음)
-        // 쓰기·디스크 기록·닫기 중 하나라도 실패하면 false, path가 비면 쓰지 않고 true
+        // 쓰기, 디스크 기록, 닫기 중 하나라도 실패하면 false, path가 비면 쓰지 않고 true
         bool Append(const RunRecord& record);
 
         std::string path;

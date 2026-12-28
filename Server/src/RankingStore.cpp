@@ -77,7 +77,7 @@ namespace rank
 
             // 같은 runId 줄이 또 나오면 첫 줄만 쓰고 나머지는 건너뜀 (두 줄은 같은 기록이라 내용도 같음)
             // 참고 : 같은 줄이 두 번 생기는 경우
-            //   RankingStore::Append 안에서 줄을 OS까지 넘긴 뒤(fwrite·fflush),
+            //   RankingStore::Append 안에서 줄을 OS까지 넘긴 뒤(fwrite, fflush),
             //   디스크에 확실히 기록(_commit)하거나 파일을 닫다가(fclose) 실패
             //   -> Submit이 false라 메모리에 안 넣고 ACK 없이 끊음 (줄은 이미 OS에 넘어가 파일에 남아 있을 수 있음)
             //   -> 클라이언트가 다시 보냄 -> 메모리에 없으니 같은 줄을 한 번 더 붙임
@@ -204,7 +204,7 @@ namespace rank
     //   끝에 줄바꿈은 안 붙임 (파일에 쓸 때 Append가 붙이기 때문)
     std::string ToLine(const RunRecord& record)
     {
-        // runId는 ToHex로 (이진 바이트를 그대로 쓰면 줄바꿈·공백 바이트가 섞여 줄·필드가 깨짐)
+        // runId는 ToHex로 (이진 바이트를 그대로 쓰면 줄바꿈이나 공백 바이트가 섞여 줄과 필드가 깨짐)
         // bestHand는 uint8_t(= unsigned char)라 그대로 쓰면 숫자가 아니라 글자로 찍힘 -> unsigned int로 바꿔 숫자로 씀
         std::ostringstream line;
         line << ToHex(record.runId) << ' ' << record.ruleset << ' ' << record.wave << ' ' << record.totalWaves
@@ -214,7 +214,7 @@ namespace rank
     }
 
     // FromLine - 파일에서 읽은 텍스트 한 줄(ToLine이 만든 형식)을 다시 기록 하나로 되돌림
-    //   필드 수·범위·값 검사 중 하나라도 어긋나면 false (이때 record는 그대로)
+    //   필드 수, 범위, 값 검사 중 하나라도 어긋나면 false (이때 record는 그대로)
     bool FromLine(const std::string& line, RunRecord& record)
     {
         std::istringstream in(line);
@@ -238,7 +238,7 @@ namespace rank
         }
 
         // 9개 뒤에 더 읽히는 게 있으면 실패 (두 줄이 한 줄로 합쳐졌거나 다른 형식의 줄)
-        // 그다음 runId 형식(ParseHex), 각 값이 들어갈 타입 범위(uint16_t·uint8_t·uint32_t 최대값), cleared는 0·1만
+        // 그다음 runId 형식(ParseHex), 각 값이 들어갈 타입 범위(uint16_t, uint8_t, uint32_t 최대값), cleared는 0과 1만
         // (아래에서 작은 타입으로 줄이기 전에 확인해야 함 - 예: wave 65636을 uint16_t로 줄이면 100이 되어 Validate를 통과해 버림)
         std::string rest;
         if ((in >> rest) || ParseHex(id, parsed.runId) == false

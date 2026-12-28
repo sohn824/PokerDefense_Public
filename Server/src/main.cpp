@@ -18,7 +18,7 @@ namespace
     std::atomic<bool> stopRequested{false};
 
     // Ctrl+C를 누르면 stopRequested만 true로 바꿈 (실제 종료는 main 루프가 처리)
-    // TRUE를 돌려주면 OS가 프로그램을 바로 끄지 않아, main의 Stop·WSACleanup까지 실행됨
+    // TRUE를 돌려주면 OS가 프로그램을 바로 끄지 않아, main의 Stop과 WSACleanup까지 실행됨
     BOOL WINAPI OnConsoleSignal(DWORD)
     {
         stopRequested = true;

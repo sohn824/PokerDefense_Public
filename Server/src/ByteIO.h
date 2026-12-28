@@ -7,7 +7,7 @@
 namespace rank
 {
     // 쓰기 - 정수를 큰 자리 바이트부터 out 끝에 덧붙임 (빅엔디언, CPU와 상관없이 같은 바이트)
-    // WriteByte는 1바이트라 순서가 없고, 순서가 의미 있는 건 WriteUInt16·WriteUInt32
+    // WriteByte는 1바이트라 순서가 없고, 순서가 의미 있는 건 WriteUInt16과 WriteUInt32
 
     // 1바이트
     inline void WriteByte(std::vector<uint8_t>& out, uint8_t value)
@@ -82,7 +82,7 @@ namespace rank
             return value;
         }
 
-        // count바이트를 그대로 destination에 복사 (runId·문자열용)
+        // count바이트를 그대로 destination에 복사 (runId와 문자열용)
         bool ReadBytes(uint8_t* destination, size_t count)
         {
             if (Require(count) == false)

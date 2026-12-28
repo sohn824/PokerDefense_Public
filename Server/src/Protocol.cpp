@@ -9,9 +9,9 @@ namespace rank
         // hand-loop-v7 규칙에서 나올 수 있는 값의 범위
         // 게임 데이터(Stage_1.asset, HandCategory)가 바뀌면 같이 고침
         // v2 - 클리어는 라이프가 남아야 함 (v1 기록은 받지 않고, 파일에 남은 v1 줄도 Load에서 건너뜀)
-        // v3 - 키커 조합 추가 (v1·v2 제출과 저장된 랭킹 줄은 받지 않음)
+        // v3 - 키커 조합 추가 (v1, v2 제출과 저장된 랭킹 줄은 받지 않음)
         // v4 - 선택 교체 삭제, 승급권 대신 조커 카드 (v3 이하 제출과 저장된 랭킹 줄은 받지 않음)
-        // v5 - 계속 도전 구간 추가, 특수·조합 변경 (v4 이하 제출과 저장된 랭킹 줄은 받지 않음)
+        // v5 - 계속 도전 구간 추가, 특수와 조합 변경 (v4 이하 제출과 저장된 랭킹 줄은 받지 않음)
         // v6 - 시간 초과 때 라이프를 남은 적 수 대신 남은 체력 비율 합으로 깎음 (v5 이하 제출과 저장된 랭킹 줄은 받지 않음)
         // v7 - 본편 구분 없이 100웨이브 한 판, 기록도 도달 웨이브 그대로 (v6 이하 제출과 저장된 랭킹 줄은 받지 않음)
         constexpr const char* HandLoopRuleset = "hand-loop-v7";
@@ -105,7 +105,7 @@ namespace rank
 
     // DecodeAck - 서버에서 받은 바이트 -> SubmitAck (길이 4바이트 제외)
     // 테스트 전용 함수 - 실제 클라이언트는 C#의 RunProtocol.TryDecodeAck를 사용
-    // 형식이 어긋나거나 모르는 상태·이유 값이면 실패
+    // 형식이 어긋나거나, 상태 또는 이유가 모르는 값이면 실패
     bool DecodeAck(const uint8_t* data, size_t size, SubmitAck& ack)
     {
         ByteReader reader(data, size);

@@ -71,7 +71,7 @@ namespace
         return bytes;
     }
 
-    // 순위 테스트용 기록 - id·웨이브·라이프·시간만 바꿈 (라이프가 남으면 클리어한 판으로 보고 wave·summons를 100으로 맞춤)
+    // 순위 테스트용 기록 - id, 웨이브, 라이프, 시간만 바꿈 (라이프가 남으면 클리어한 판으로 보고 wave와 summons를 100으로 맞춤)
     RunRecord Record(uint8_t id, uint16_t wave, uint16_t life, uint32_t elapsedMs)
     {
         RunRecord record = SampleRecord();

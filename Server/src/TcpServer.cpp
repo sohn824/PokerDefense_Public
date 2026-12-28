@@ -93,7 +93,7 @@ namespace rank
     //   1. 지켜볼 소켓 등록 (리스너, 모든 연결)
     //   2. select로 할 일이 생길 때까지 대기 (최대 timeoutMs)
     //   3. 새 연결 수락
-    //   4. 연결마다 수신·송신, 오래 조용한 연결은 closing 설정
+    //   4. 연결마다 수신과 송신, 오래 조용한 연결은 closing 설정
     //   5. closing이 설정된 연결 닫기
     void TcpServer::Poll(int timeoutMs)
     {
