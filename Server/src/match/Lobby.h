@@ -21,7 +21,7 @@ namespace match
      * 소켓과 DB를 모름 - 할 일은 Output으로 내보내고, 저장소의 답은 OnLoginResult와 OnMatchSaved로 돌려받음
      *
      * 상태 이동
-     *   Connected --Login--> LoggingIn --저장소 응답--> Idle --QueueJoin--> Queued --짝을 찾음--> Playing
+     *   Connected --Login--> LoggingIn --저장소 응답--> Idle --QueueJoin--> Queued --매치 상대를 찾음--> Playing
      *   Queued --QueueLeave--> Idle, Playing --대전이 끝나 저장됨--> Idle
      *
      * 방은 연결이 아니라 계정에 묶임
@@ -50,7 +50,7 @@ namespace match
         // 저장이 끝난 뒤에 결과를 알리고 방을 없앰, 저장에 실패했으면 RP가 그대로인 무효로 알림
         void OnMatchSaved(uint64_t matchId, bool saved, const std::array<RpChange, 2>& changes);
 
-        // 대기열에서 짝을 찾고, 대전마다 시간이 지나 바뀌는 일을 처리함, 로직 스레드가 계속 부름
+        // 대기열에서 매치 상대를 찾고, 대전마다 시간이 지나 바뀌는 일을 처리함, 로직 스레드가 계속 부름
         void Update(Clock::time_point now);
 
         size_t PlayerCount() const { return players.size(); }

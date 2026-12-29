@@ -1,4 +1,4 @@
-// 매칭 서버 테스트 - 메시지 형식, 짝 찾기, 상태 이동, 저장, 실제 소켓으로 여러 명 동시 접속과 대전
+// 매칭 서버 테스트 - 메시지 형식, 매치 상대 찾기, 상태 이동, 저장, 실제 소켓으로 여러 명 동시 접속과 대전
 
 #include <atomic>
 #include <cstdio>
@@ -140,7 +140,7 @@ namespace
         }
     };
 
-    // 로그인한 두 사람을 짝지음
+    // 로그인한 두 사람을 매칭함
     void EnterMatch(FakeLobby& fake)
     {
         for (SessionId session : {1, 2})
@@ -365,7 +365,7 @@ TEST(로그인_메시지는_길이가_어긋나면_읽지_않는다)
     CHECK(DecodeLogin(EncodeLogin({std::string(MaxRulesetLength + 1, 'a'), false, {}}), decoded) == false);
 }
 
-// ---------- 짝 찾기 ----------
+// ---------- 매치 상대 찾기 ----------
 
 TEST(RP_허용_범위는_5초마다_100씩_넓어진다)
 {
@@ -455,7 +455,7 @@ TEST(대전이_끝나면_저장한_뒤에_결과를_알리고_방을_없앤다)
     CHECK(fake.closed.empty());
     CHECK(fake.lobby.QueueCount() == 1);
 
-    // 다음 상대에게는 바뀐 RP를 보여 주고, 바뀐 RP로 짝을 찾음 (차이 220은 바로 매칭되지 않음)
+    // 다음 상대에게는 바뀐 RP를 보여 주고, 바뀐 RP로 매치 상대를 찾음 (차이 220은 바로 매칭되지 않음)
     fake.Queue(2);
     fake.lobby.Update(fake.now);
     CHECK(fake.lobby.RoomCount() == 0);
@@ -777,7 +777,7 @@ TEST(서버에_없는_토큰은_알리고_끊는다)
     CHECK(closed);
 }
 
-TEST(동시에_1000명이_대기하면_모두_한_번씩_짝지어진다)
+TEST(동시에_1000명이_대기하면_모두_한_번씩_매칭된다)
 {
     constexpr int Threads = 8;
     constexpr int PerThread = 125;
