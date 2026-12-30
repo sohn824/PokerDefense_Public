@@ -5,7 +5,7 @@
 > **이 저장소는 포트폴리오 열람용이며 코드만 공개합니다.** 그림, 음성, 음악, 글꼴, 씬, 밸런스 데이터는 포함하지 않아 게임을 바로 실행할 수는 없습니다. 이용 조건은 [LICENSE](LICENSE)를 확인해 주세요.
 
 - 클라이언트: Unity 6000.4.0f1 · URP 2D · Input System · C#
-- 랭킹 · 매칭 서버: C++17 · Winsock TCP · SQLite (`Server/`)
+- 랭킹 · 매칭 서버: C++17 · Winsock TCP(select, IOCP) · SQLite → [한눈에 보기](#서버-한눈에-보기)
 
 | 타이틀 | 손패 교체와 확률 | 전투 |
 |---|---|---|
@@ -27,6 +27,22 @@
 | [프로파일링](#프로파일링) | 사운드 관리 코드의 프레임당 실행 시간 0.98ms → 0.16ms, 할당 2.6KB → 288B |
 | [밸런스 시뮬레이터](#밸런스-시뮬레이터) | 100웨이브 게임을 자동으로 플레이하며 웨이브별 결과를 기록해 난이도 조정에 활용 |
 | [테스트](#테스트) | 게임 규칙과 스레드 코드를 확인하는 EditMode 테스트 155개 |
+
+## 서버 한눈에 보기
+
+C++로 만든 서버 두 개가 따로 실행됩니다. 서버가 꺼져 있어도 혼자 하는 게임은 그대로 동작합니다.
+
+![서버 전체 구성](Server/images/server-overview.svg)
+
+| | 랭킹 서버 | 매칭 서버 |
+|---|---|---|
+| 하는 일 | 게임 결과를 저장하고 순위를 돌려줌 | 실력이 비슷한 두 사람을 매칭해 1:1 대전을 진행 |
+| 통신 | `select`, 스레드 1개 | IOCP, 스레드 6개 (Worker 4, 로직 1, 저장 1) |
+| 핵심 | 연결이 끊기거나 다시 보내도 기록을 한 번만 저장 | 서버가 손패를 다시 판정하고, 끊겨도 30초 안에 이어서 대전 |
+| 요약 | [랭킹 서버](#랭킹-서버) | [매칭 서버와 실시간 1:1 대전](#매칭-서버와-실시간-11-대전) |
+| 자세한 구현 | [select 모델과 처리 순서](Server/README.md#select-모델과-랭킹-서버) | [IOCP 모델과 스레드 구조](Server/README.md#iocp-모델과-매칭-서버) |
+
+통신 방식을 나눈 근거는 직접 측정했습니다. 같은 처리를 연결 5000개로 실행하면 CPU를 `select`는 98%, IOCP는 19% 썼습니다(코어 1개 기준). 자세한 조건은 [select와 IOCP를 나눠 쓴 이유](#select와-iocp를-나눠-쓴-이유)에 있습니다.
 
 ## 게임 규칙
 
@@ -74,8 +90,6 @@ PokerDefense.UI      화면, 입력, 사운드
 ```
 
 화살표는 참조 방향입니다. 게임 규칙은 MonoBehaviour가 아닌 일반 C# 클래스에 두고, 컴포넌트는 화면과 입력 연결만 맡습니다. 그래서 전투 한 판을 씬 없이 테스트 코드에서 실행할 수 있습니다.
-
-`Server/`에는 게임 결과를 받아 순위를 돌려주는 랭킹 서버와 1:1 대전을 진행하는 매칭 서버가 있습니다. 서버가 꺼져 있어도 혼자 하는 게임은 그대로 동작합니다.
 
 ## 확률 계산 최적화와 스레드 분리
 
@@ -141,6 +155,8 @@ Windows 에디터에서 워밍업 2회 후 9회 측정한 중앙값입니다. �
 코드: [IocpServer.cpp](Server/src/net/IocpServer.cpp) · [Lobby.cpp](Server/src/match/Lobby.cpp) · [Match.cpp](Server/src/match/Match.cpp) · [Matchmaker.cpp](Server/src/match/Matchmaker.cpp) · [MatchClient.cs](Assets/_Project/Scripts/Game/Net/MatchClient.cs) · [OpponentReplay.cs](Assets/_Project/Scripts/Game/Net/OpponentReplay.cs)
 
 RP(대전 점수)가 비슷한 두 사람이 각자 15웨이브를 막으며 겨루는 모드입니다. 한쪽만 라이프가 0이 되면 그쪽이 지고, 클래식 규칙에서 둘 다 끝까지 버티면 라이프 피해가 적은 쪽이 이깁니다.
+
+![매칭 서버의 스레드 구조](Server/images/match-server-threads.svg)
 
 - **스레드 구조**: 통신은 IOCP Worker 스레드가, 저장은 SQLite 전용 스레드가 맡습니다. 대기와 대전 상태는 로직 스레드 하나만 다루므로 락이 필요 없습니다.
 - **매치 상대 찾기**: RP 차이 100 이내에서 찾기 시작해, 5초 기다릴 때마다 범위를 100씩 넓힙니다.
