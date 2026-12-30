@@ -6,8 +6,8 @@ namespace match
 {
     namespace
     {
-        constexpr int64_t RangeStep = 100;
-        constexpr std::chrono::seconds RangeInterval{5};
+        constexpr int64_t RangeStep = 100;                // 처음 허용하는 RP 차이이자, 한 번에 넓히는 폭
+        constexpr std::chrono::seconds RangeInterval{5};  // 범위를 넓히는 간격
     }
 
     void Matchmaker::Join(SessionId session, const std::string& ruleset, MatchMode mode, uint32_t rp, Clock::time_point now)
@@ -42,6 +42,8 @@ namespace match
             // i가 j보다 먼저 들어왔으므로 i의 범위가 항상 더 넓거나 같음
             const Entry& first = waiting[i];
             int64_t range = RangeStep * (1 + (now - first.joinedAt) / RangeInterval);
+
+            // 조건에 맞는 사람 중 가장 먼저 들어온 사람을 고름 (RP가 가장 가까운 사람이 아님)
             for (size_t j = i + 1; j < waiting.size(); j++)
             {
                 const Entry& second = waiting[j];
@@ -57,6 +59,7 @@ namespace match
             }
         }
 
+        // 매칭된 사람을 빼고, 남은 사람은 들어온 순서대로 둠
         if (pairs.empty() == false)
         {
             std::vector<Entry> rest;

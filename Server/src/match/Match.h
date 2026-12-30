@@ -75,7 +75,7 @@ namespace match
         void Update(Clock::time_point now);
 
         bool IsFinished() const { return finished; }
-        const MatchRecord& Record() const { return record; } 
+        const MatchRecord& Record() const { return record; }
 
         // 하우스 룰 카드 후보를 뽑는 함수 (평소에는 HouseCards의 DrawOffer, 테스트에서만 바꿔 끼움)
         std::function<bool(const std::vector<HouseOffer>& previous, HouseOffer& offer)> drawOffer = DrawOffer;
