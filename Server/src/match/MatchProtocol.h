@@ -13,20 +13,14 @@ namespace match
     /**
      * 대전 프로토콜 v3
      *
-     * 프레임([길이 4바이트][본문])과 빅엔디언은 결과 제출 프로토콜(Protocol.h)과 같고, 버전은 따로 셈
-     * 본문은 [버전][종류] 뒤에 아래 값을 순서대로 이어 붙임 (문자열은 [길이 1바이트][UTF-8])
-     * 각 메시지의 값은 아래 같은 이름의 구조체에 적힌 순서와 같음
-     * 구조체가 없는 메시지는 [버전][종류]뿐, 예외로 Ready와 CombatStart는 뒤에 웨이브 번호 1바이트가 붙음
+     * 프레임과 빅엔디언은 결과 제출 프로토콜(Protocol.h)과 같고, 버전은 따로 셈
+     * 본문 = [버전][종류] 뒤에 같은 이름의 구조체 값을 적힌 순서대로 붙임
+     * 길이가 변하는 값(문자열, 토큰, vector)은 앞에 길이 1바이트가 붙음
      *
-     * 대전 한 판의 흐름
-     *   MatchFound -> 웨이브 15번 반복 -> MatchResult
-     *   웨이브 = WaveStart -> (HandConfirm -> HandConfirmed) -> 둘 다 확정하면 HandReveal -> Ready -> 둘 다 Ready면 CombatStart -> WaveResult
-     *   하우스 룰은 2웨이브부터 WaveStart 앞에 카드를 고름
-     *     HouseOffer -> HousePick -> 둘 다 고르면 HouseReveal -> WaveStart
-     *   보드 조작(BoardAction)은 웨이브 내내 보냄, 상대에게는 OpponentAction으로 전달됨
-     * 다시 접속하면
-     *   Login -> LoginResult(matchId) -> MatchResume -> MatchState -> 놓친 메시지들
-     *   대전을 기억하지 못하면(게임을 껐다 켬) MatchResume 대신 Surrender를 보냄
+     * 대전: MatchFound -> 웨이브 반복 (최대 15번) -> MatchResult
+     * 웨이브: WaveStart -> HandConfirm -> HandReveal -> Ready -> CombatStart -> WaveResult
+     * 하우스 룰: 2웨이브부터 WaveStart 앞에 HouseOffer -> HousePick -> HouseReveal
+     * 재접속: Login -> LoginResult -> MatchResume -> MatchState -> 놓친 메시지들
      */
 
     // 프로토콜 형식이 바뀌면 이 값을 올림
@@ -38,33 +32,34 @@ namespace match
     constexpr size_t MaxRulesetLength = 32;
     constexpr size_t TokenSize = 32;
 
+    // 메시지 종류 (C->S = 클라이언트가 보냄, S->C = 서버가 보냄)
     enum class MessageType : uint8_t
     {
-        Login = 1,        // 접속하고 처음 보냄, 토큰이 없으면 새 게스트 계정을 만듦
-        LoginResult = 2,
-        QueueJoin = 3,
-        QueueLeave = 4,   // 답은 QueueLeft나 MatchFound 중 하나 (먼저 매칭됐으면 취소되지 않음)
-        QueueLeft = 5,
-        MatchFound = 6,
-        Surrender = 7,
-        MatchResult = 8,
-        Ping = 9,         // 로그인한 뒤 5초마다 보냄, 15초 동안 아무것도 안 오면 서버가 끊음
-        Pong = 10,
-        WaveStart = 11,
-        HandConfirm = 12,    // 손패 확정
-        HandConfirmed = 13,  // 서버가 받아들인 내 손패 (시간이 지나 서버가 대신 확정했을 때도 옴)
-        HandReveal = 14,     // 상대의 손패, 둘 다 확정한 뒤에만 보냄
-        BoardAction = 15,
-        OpponentAction = 16, // 상대의 BoardAction, 이번 웨이브 것은 HandReveal 뒤에만 보냄
-        Ready = 17,          // 배치까지 마침
-        CombatStart = 18,
-        WaveResult = 19,
-        OpponentState = 20,
-        MatchResume = 21,
-        MatchState = 22,
-        HouseOffer = 23,
-        HousePick = 24,
-        HouseReveal = 25,    // 두 사람이 고른 카드, 둘 다 고른 뒤에만 보냄
+        Login = 1,            // 접속하고 처음 보냄, 토큰이 없으면 새 게스트 계정을 만듦 (C->S)
+        LoginResult = 2,      // 로그인 결과와 내 계정 정보 (S->C)
+        QueueJoin = 3,        // 매칭 시작 (값은 MatchMode 1바이트) (C->S)
+        QueueLeave = 4,       // 매칭 취소, 답은 QueueLeft나 MatchFound 중 하나 (먼저 매칭됐으면 취소되지 않음) (C->S)
+        QueueLeft = 5,        // 매칭이 취소됨 (S->C)
+        MatchFound = 6,       // 매칭됨, 대전 번호와 상대 정보 (S->C)
+        Surrender = 7,        // 항복, 게임을 껐다 켜서 이어 할 수 없는 대전을 포기할 때도 보냄 (C->S)
+        MatchResult = 8,      // 대전 결과와 RP 변화 (S->C)
+        Ping = 9,             // 로그인한 뒤 5초마다 보냄, 15초 동안 아무것도 안 오면 서버가 끊음 (C->S)
+        Pong = 10,            // Ping의 답 (S->C)
+        WaveStart = 11,       // 웨이브 시작, 이번에 쓸 카드와 준비 시간 (S->C)
+        HandConfirm = 12,     // 손패 확정 (HandMessage) (C->S)
+        HandConfirmed = 13,   // 서버가 받아들인 내 손패 (시간이 지나 서버가 대신 확정했을 때도 옴) (S->C)
+        HandReveal = 14,      // 상대의 손패, 둘 다 확정한 뒤에만 보냄 (HandMessage) (S->C)
+        BoardAction = 15,     // 보드 조작 하나, 웨이브 내내 보냄 (C->S)
+        OpponentAction = 16,  // 상대의 BoardAction, 이번 웨이브 것은 HandReveal 뒤에만 보냄 (S->C)
+        Ready = 17,           // 배치까지 마침 (값은 웨이브 번호 1바이트) (C->S)
+        CombatStart = 18,     // 둘 다 Ready라 전투 시작 (값은 웨이브 번호 1바이트) (S->C)
+        WaveResult = 19,      // 내 전투 결과 (C->S)
+        OpponentState = 20,   // 상대의 라이프와 진행 상태 (S->C)
+        MatchResume = 21,     // 대전에 들어감 (매칭 직후와 재접속했을 때) (C->S)
+        MatchState = 22,      // 재접속한 사람에게 알리는 지금 상황 (S->C)
+        HouseOffer = 23,      // 고를 수 있는 하우스 룰 카드 후보 (HouseOfferMessage) (S->C)
+        HousePick = 24,       // 고른 하우스 룰 카드 (C->S)
+        HouseReveal = 25,     // 두 사람이 고른 카드, 둘 다 고른 뒤에만 보냄 (S->C)
     };
 
     // 대전 규칙, 규칙이 다르면 만나지 않고 RP도 따로 셈
@@ -80,10 +75,10 @@ namespace match
     enum class LoginStatus : uint8_t
     {
         Ok = 0,
-        UnknownToken = 1,     // 서버에 없는 토큰
-        ServerError = 2,      // 저장 실패, 잠시 뒤 다시 접속하면 됨
-        LoggedInElsewhere = 3, // 같은 계정이 다른 연결로 로그인함 (이때는 로그인한 뒤에도 옴)
-        UnsupportedRuleset = 4 // 서버와 규칙 버전이 다름, 게임을 업데이트해야 함
+        UnknownToken = 1,       // 서버에 없는 토큰
+        ServerError = 2,        // 저장 실패, 잠시 뒤 다시 접속하면 됨
+        LoggedInElsewhere = 3,  // 같은 계정이 다른 연결로 로그인함 (이때는 로그인한 뒤에도 옴)
+        UnsupportedRuleset = 4  // 서버와 규칙 버전이 다름, 게임을 업데이트해야 함
     };
 
     // RP로 정하는 계급, 구간은 서버만 앎 (Rating.h)
@@ -235,13 +230,13 @@ namespace match
     enum class EndReason : uint8_t
     {
         Life = 0,         // 한쪽만 라이프가 0이 됨
-        Damage = 1,       // 라이프 피해 합계로 가림
-        CombatTime = 2,   // 피해까지 같아 전투 시간 합계로 가림 (이것도 같으면 무승부)
+        Damage = 1,       // 라이프 피해 합계가 적은 쪽이 이김
+        CombatTime = 2,   // 피해까지 같아 전투 시간 합계가 짧은 쪽이 이김 (이것도 같으면 무승부)
         Surrender = 3,
-        Disconnected = 4,
+        Disconnected = 4, // 끊긴 뒤 돌아오지 않음 (연결은 있는데 WaveResult를 보내지 않아도 같음)
         InvalidPlay = 5,  // 규칙에 어긋난 행동을 보냄
-        ServerError = 6,  // 결과를 저장하지 못함
-        LifeLeft = 7,     // 끝까지 버티고 남은 라이프로 가림 (하우스 룰만)
+        ServerError = 6,  // 결과를 저장하지 못했거나, 난수를 얻지 못해 카드를 못 뽑음
+        LifeLeft = 7,     // 둘 다 끝까지 버텨 남은 라이프가 많은 쪽이 이김 (하우스 룰만)
     };
 
     struct MatchResult
@@ -266,9 +261,9 @@ namespace match
 
     enum class MatchPhase : uint8_t
     {
-        Preparing = 0,
+        Preparing = 0,  // 손패를 맞추고 배치하는 중
         Fighting = 1,
-        Settling = 2,
+        Settling = 2,   // 두 사람의 결과를 반영하고 다음 웨이브를 기다리는 중
         Picking = 3,    // 다음 웨이브의 하우스 룰 카드를 고르는 중
     };
 
@@ -277,7 +272,7 @@ namespace match
     {
         uint8_t card = NoCard;
         uint8_t opponentCard = NoCard;
-        uint32_t random = 0;
+        uint32_t random = 0;  // 그 웨이브 HouseOffer의 무작위 값
     };
 
     // 다시 접속했을 때 지금 상황, 아래에서 false인 것은 서버가 받지 못한 것이므로 다시 보내야 함
@@ -291,16 +286,18 @@ namespace match
         bool confirmed = false;
         bool ready = false;
         bool hasResult = false;
-        WaveStart wave;             // 이번 웨이브의 WaveStart와 같은 값, Picking이면 끝난 웨이브의 것
+        WaveStart wave;             // 이번 웨이브의 WaveStart, bankMs만 지금 남은 값 (Picking이면 끝난 웨이브의 것)
         bool picked = false;        // Picking일 때 내 HousePick을 받았는지 (후보는 뒤이어 HouseOffer로 다시 보냄)
         std::vector<HouseTurn> turns;  // 지금까지 공개한 카드, 2웨이브부터 순서대로
     };
 
-    // 종류를 읽음, 버전이 다르거나 너무 짧으면 false
+    // 종류를 읽음, 버전이 다르거나 너무 짧으면 false (모르는 종류인지는 확인하지 않음)
     bool ReadType(const std::vector<uint8_t>& payload, MessageType& type);
 
     // [버전][종류]뿐인 메시지
     std::vector<uint8_t> Encode(MessageType type);
+
+    // Decode 함수는 종류가 다르거나 길이가 맞지 않으면 false (대전 규칙에 맞는지는 Match가 검사함)
 
     // [서버가 쓰는 함수]
     bool DecodeLogin(const std::vector<uint8_t>& payload, Login& login);

@@ -50,7 +50,8 @@ namespace match
         // 저장이 끝난 뒤에 결과를 알리고 방을 없앰, 저장에 실패했으면 RP가 그대로인 무효로 알림
         void OnMatchSaved(uint64_t matchId, bool saved, const std::array<RpChange, 2>& changes);
 
-        // 대기열에서 매치 상대를 찾고, 대전마다 시간이 지나 바뀌는 일을 처리함, 로직 스레드가 계속 부름
+        // 매치 상대를 찾아 방을 열고, 대전마다 제한 시간을 확인하고, 끝난 대전의 저장을 맡김
+        // 로직 스레드가 10ms마다 부름
         void Update(Clock::time_point now);
 
         size_t PlayerCount() const { return players.size(); }

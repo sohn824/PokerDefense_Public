@@ -82,14 +82,22 @@ namespace match
         {
             switch (event.type)
             {
-            case net::NetEvent::Type::Connected:
-                lobby->OnConnected(event.session);
+                case net::NetEvent::Type::Connected:
+                {
+                    lobby->OnConnected(event.session);
+                }
                 break;
-            case net::NetEvent::Type::Frame:
-                lobby->OnMessage(event.session, event.payload, now);
+
+                case net::NetEvent::Type::Frame:
+                {
+                    lobby->OnMessage(event.session, event.payload, now);
+                }
                 break;
-            case net::NetEvent::Type::Closed:
-                lobby->OnClosed(event.session, now);
+
+                case net::NetEvent::Type::Closed:
+                {
+                    lobby->OnClosed(event.session, now);
+                }
                 break;
             }
         }

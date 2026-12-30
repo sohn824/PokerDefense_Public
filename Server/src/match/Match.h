@@ -40,29 +40,24 @@ namespace match
     };
 
     /**
-     * Match - 1:1 대전 한 판의 진행 (서버가 시간과 순서를 정하고, 받은 행동을 검사함)
+     * Match - 1:1 대전 한 판을 진행하는 심판 객체
      *
-     * 준비 --둘 다 Ready--> 전투 --둘 다 WaveResult--> 정산 --settle 뒤--> 다음 웨이브의 준비
-     * 하우스 룰은 정산과 다음 준비 사이에 고르기가 있음, 손패는 둘 다 고른 뒤에 나눠 줌
-     *   손패를 먼저 보내면 화면에서 가려도 통신을 보는 사람은 손패에 맞춰 카드를 고를 수 있음
+     * 준비 -> 전투 -> 정산 -> (하우스 룰이면 카드 고르기) -> 다음 웨이브의 준비
      *
-     * 멈추지 않는 이유 - 단계마다 끝나는 시각이 정해져 있음
-     *   고르기: 시간이 지나면 고를 수 있는 첫 카드로 대신 고름
-     *   준비: 시간이 지나면 처음 받은 손패로 대신 확정하고 Ready로 봄 (연결이 끊긴 사람도 같음)
-     *   전투: 제한 시간 뒤에도 결과가 없으면 끊긴 사람처럼 reconnect만큼 기다렸다가 짐
-     * 숨기는 것 - 둘 다 손패를 확정하기 전에는 상대의 손패와 이번 웨이브의 보드 조작을 보내지 않음
-     *   상대의 결과를 보고 내 손패를 정하면, 늦게 고르는 쪽이 유리함
-     *   하우스 룰 카드도 같음 (라이프가 바뀌는 것도 공개할 때 반영함)
+     * 단계마다 제한 시간이 있어 대전은 반드시 끝남
+     *   준비와 고르기: 시간이 지나면 서버가 대신 정함
+     *   전투 결과가 오지 않거나 연결이 끊김: reconnect만큼 기다린 뒤 패배 처리
+     *   상대의 손패와 고른 카드는 둘 다 정한 뒤에 공개함 (늦게 정하는 쪽이 유리하지 않도록)
      *
      * seat - 두 사람을 0과 1로 가리킴
-     * 로직 스레드에서만 쓰고, 소켓과 DB를 모름
      */
     class Match
     {
     public:
         using Send = std::function<void(int seat, const std::vector<uint8_t>& payload)>;
 
-        // send - 연결이 끊긴 seat로는 부르지 않음
+        // send - seat 자리의 클라이언트에게 메시지를 보내는 함수 (Lobby가 만들어 넘겨줌)
+        // 연결이 끊긴 자리에는 부르지 않음
         Match(uint64_t id, MatchMode mode, const std::array<int64_t, 2>& accounts, const MatchTimes& times, Send send);
 
         void Start(Clock::time_point now);
@@ -71,18 +66,18 @@ namespace match
         void OnMessage(int seat, MessageType type, const std::vector<uint8_t>& payload, Clock::time_point now);
 
         // seat의 클라이언트가 MatchFound를 받았다고 알림
-        // 매칭되는 순간 끊겨 이것이 오지 않은 채 끝난 대전은 무효 (시작한 줄도 모르는 대전으로 RP를 잃지 않게 함)
+        // 매칭되는 순간 끊겨 이것이 오지 않은 채 끝난 대전은 무효 (시작한 줄도 모르는 대전으로 취급해 RP를 잃지 않게 함)
         void OnEntered(int seat) { seats[seat].entered = true; }
         void OnDisconnected(int seat, Clock::time_point now);
         void OnResumed(int seat, uint16_t receivedActions, Clock::time_point now);
 
-        // 시간이 지나 바뀌는 일을 처리함, 로직 스레드가 계속 부름
+        // 시간이 지나 바뀌는 일을 처리함, 로직 스레드가 10ms마다 부름
         void Update(Clock::time_point now);
 
         bool IsFinished() const { return finished; }
-        const MatchRecord& Record() const { return record; }  // 끝난 뒤에만 완전함
+        const MatchRecord& Record() const { return record; } 
 
-        // 하우스 룰 후보를 뽑는 함수, 테스트가 정해진 카드를 내려고 바꿈
+        // 하우스 룰 카드 후보를 뽑는 함수 (평소에는 HouseCards의 DrawOffer, 테스트에서만 바꿔 끼움)
         std::function<bool(const std::vector<HouseOffer>& previous, HouseOffer& offer)> drawOffer = DrawOffer;
 
     private:

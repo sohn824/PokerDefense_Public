@@ -4,34 +4,34 @@ using PokerDefense.Poker;
 namespace PokerDefense.Game
 {
     // 대전 메시지 종류 - 값은 C++ 서버의 MatchProtocol.h와 같아야 함
-    // (C→S = 클라이언트가 보냄, S→C = 서버가 보냄)
+    // (C->S = 클라이언트가 보냄, S->C = 서버가 보냄)
     public enum MatchMessageType : byte
     {
-        Login = 1,           // C→S 접속하고 처음 보냄, 토큰이 없으면 새 게스트 계정을 만듦
-        LoginResult = 2,     // S→C
-        QueueJoin = 3,       // C→S
-        QueueLeave = 4,      // C→S 답은 QueueLeft나 MatchFound 중 하나 (먼저 매칭됐으면 취소되지 않음)
-        QueueLeft = 5,       // S→C
-        MatchFound = 6,      // S→C
-        Surrender = 7,       // C→S
-        MatchResult = 8,     // S→C
-        Ping = 9,            // C→S
-        Pong = 10,           // S→C
-        WaveStart = 11,      // S→C
-        HandConfirm = 12,    // C→S
-        HandConfirmed = 13,  // S→C 서버가 받아들인 내 손패
-        HandReveal = 14,     // S→C 상대의 손패, 둘 다 확정한 뒤에만 옴
-        BoardAction = 15,    // C→S
-        OpponentAction = 16, // S→C 상대의 BoardAction
-        Ready = 17,          // C→S 배치까지 마침
-        CombatStart = 18,    // S→C
-        WaveResult = 19,     // C→S
-        OpponentState = 20,  // S→C
-        MatchResume = 21,    // C→S MatchFound를 받자마자, 그리고 다시 접속했을 때 보냄
-        MatchState = 22,     // S→C
-        HouseOffer = 23,     // S→C 다음 웨이브 앞에 고를 하우스 룰 후보, 두 사람이 같음
-        HousePick = 24,      // C→S
-        HouseReveal = 25,    // S→C 두 사람이 고른 카드, 둘 다 고른 뒤에만 옴
+        Login = 1,            // 접속하고 처음 보냄, 토큰이 없으면 새 게스트 계정을 만듦 (C->S)
+        LoginResult = 2,      // 로그인 결과와 내 계정 정보 (S->C)
+        QueueJoin = 3,        // 매칭 시작 (값은 MatchMode 1바이트) (C->S)
+        QueueLeave = 4,       // 매칭 취소, 답은 QueueLeft나 MatchFound 중 하나 (먼저 매칭됐으면 취소되지 않음) (C->S)
+        QueueLeft = 5,        // 매칭이 취소됨 (S->C)
+        MatchFound = 6,       // 매칭됨, 대전 번호와 상대 정보 (S->C)
+        Surrender = 7,        // 항복, 게임을 껐다 켜서 이어 할 수 없는 대전을 포기할 때도 보냄 (C->S)
+        MatchResult = 8,      // 대전 결과와 RP 변화 (S->C)
+        Ping = 9,             // 로그인한 뒤 5초마다 보냄, 15초 동안 아무것도 안 오면 서버가 끊음 (C->S)
+        Pong = 10,            // Ping의 답 (S->C)
+        WaveStart = 11,       // 웨이브 시작, 이번에 쓸 카드와 준비 시간 (S->C)
+        HandConfirm = 12,     // 손패 확정 (MatchHand) (C->S)
+        HandConfirmed = 13,   // 서버가 받아들인 내 손패 (시간이 지나 서버가 대신 확정했을 때도 옴) (S->C)
+        HandReveal = 14,      // 상대의 손패, 둘 다 확정한 뒤에만 옴 (MatchHand) (S->C)
+        BoardAction = 15,     // 보드 조작 하나, 웨이브 내내 보냄 (C->S)
+        OpponentAction = 16,  // 상대의 BoardAction, 이번 웨이브 것은 HandReveal 뒤에만 옴 (S->C)
+        Ready = 17,           // 배치까지 마침 (값은 웨이브 번호 1바이트) (C->S)
+        CombatStart = 18,     // 둘 다 Ready라 전투 시작 (값은 웨이브 번호 1바이트) (S->C)
+        WaveResult = 19,      // 내 전투 결과 (C->S)
+        OpponentState = 20,   // 상대의 라이프와 진행 상태 (S->C)
+        MatchResume = 21,     // 대전에 들어감 (매칭 직후와 재접속했을 때) (C->S)
+        MatchState = 22,      // 재접속한 사람에게 알리는 지금 상황 (S->C)
+        HouseOffer = 23,      // 고를 수 있는 하우스 룰 카드 후보 (S->C)
+        HousePick = 24,       // 고른 하우스 룰 카드 (C->S)
+        HouseReveal = 25,     // 두 사람이 고른 카드, 둘 다 고른 뒤에만 옴 (S->C)
     }
 
     // 대전 규칙, 규칙이 다르면 만나지 않고 RP도 따로 셈

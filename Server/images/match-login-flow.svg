@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="620" viewBox="0 0 920 620" role="img" aria-labelledby="ti de"><title id="ti">로그인 요청이 스레드를 거치는 순서</title><desc id="de">Worker 스레드가 Login 메시지를 조립해 이벤트 큐에 넣으면 로직 스레드가 꺼내 저장 스레드에 계정 확인을 맡깁니다. 로직 스레드는 그동안 다른 메시지를 처리하고, 결과가 나오면 LoginResult를 보냅니다.</desc><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker></defs><rect width="920" height="620" rx="12" fill="#ffffff"/>
+<line x1="110" y1="88" x2="110" y2="596" stroke="#d0d7de" stroke-width="1.5" stroke-dasharray="4 4"/>
+<rect x="20" y="24" width="180" height="64" rx="8" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="110.0" y="50.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#24292f" text-anchor="middle">클라이언트</text>
+<text x="110.0" y="72.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">게임</text>
+<line x1="345" y1="88" x2="345" y2="596" stroke="#d0d7de" stroke-width="1.5" stroke-dasharray="4 4"/>
+<rect x="255" y="24" width="180" height="64" rx="8" fill="#eefaf5" stroke="#5dcaa5"/>
+<text x="345.0" y="50.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#085041" text-anchor="middle">Worker 스레드</text>
+<text x="345.0" y="72.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">통신</text>
+<line x1="580" y1="88" x2="580" y2="596" stroke="#d0d7de" stroke-width="1.5" stroke-dasharray="4 4"/>
+<rect x="490" y="24" width="180" height="64" rx="8" fill="#eefaf5" stroke="#5dcaa5"/>
+<text x="580.0" y="50.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#085041" text-anchor="middle">로직 스레드</text>
+<text x="580.0" y="72.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">게임 진행 (main)</text>
+<line x1="810" y1="88" x2="810" y2="596" stroke="#d0d7de" stroke-width="1.5" stroke-dasharray="4 4"/>
+<rect x="720" y="24" width="180" height="64" rx="8" fill="#eefaf5" stroke="#5dcaa5"/>
+<text x="810.0" y="50.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#085041" text-anchor="middle">저장 스레드</text>
+<text x="810.0" y="72.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">DB</text>
+<line x1="110" y1="134" x2="344" y2="134" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="142.5" y="108" width="170" height="20" fill="#ffffff"/>
+<text x="227.5" y="123" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">1. Login</text>
+<rect x="250" y="146" width="190" height="56" rx="8" fill="#eefaf5" stroke="#5dcaa5"/>
+<text x="345.0" y="168.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#085041" text-anchor="middle">메시지 조립</text>
+<text x="345.0" y="190.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">받은 바이트를 모음</text>
+<line x1="345" y1="236" x2="579" y2="236" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="377.5" y="210" width="170" height="20" fill="#ffffff"/>
+<text x="462.5" y="225" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">2. 이벤트 큐</text>
+<rect x="485" y="248" width="190" height="56" rx="8" fill="#eefaf5" stroke="#5dcaa5"/>
+<text x="580.0" y="270.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#085041" text-anchor="middle">Lobby::OnMessage</text>
+<text x="580.0" y="292.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">상태 확인</text>
+<line x1="580" y1="338" x2="809" y2="338" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="610.0" y="312" width="170" height="20" fill="#ffffff"/>
+<text x="695.0" y="327" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">3. 계정 확인 요청</text>
+<rect x="715" y="350" width="190" height="56" rx="8" fill="#eefaf5" stroke="#5dcaa5"/>
+<text x="810.0" y="372.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#085041" text-anchor="middle">Storage</text>
+<text x="810.0" y="394.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">계정을 찾거나 만듦</text>
+<rect x="485" y="350" width="190" height="56" rx="8" fill="#eefaf5" stroke="#5dcaa5"/>
+<text x="580.0" y="372.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#085041" text-anchor="middle">다른 메시지 처리</text>
+<text x="580.0" y="394.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">DB를 기다리지 않음</text>
+<line x1="810" y1="446" x2="581" y2="446" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="610.0" y="420" width="170" height="20" fill="#ffffff"/>
+<text x="695.0" y="435" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">4. 결과</text>
+<rect x="485" y="458" width="190" height="56" rx="8" fill="#eefaf5" stroke="#5dcaa5"/>
+<text x="580.0" y="480.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#085041" text-anchor="middle">Lobby::OnLoginResult</text>
+<text x="580.0" y="502.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">로그인 상태로 바꿈</text>
+<line x1="580" y1="554" x2="111" y2="554" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="142.5" y="528" width="170" height="20" fill="#ffffff"/>
+<text x="227.5" y="543" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">5. LoginResult</text>
+</svg>

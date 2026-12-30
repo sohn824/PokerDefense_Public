@@ -12,7 +12,7 @@
 <text x="300.0" y="353" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#24292f" text-anchor="middle">이벤트 큐</text>
 <text x="300.0" y="375" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">접속, 메시지, 끊김</text>
 <rect x="150" y="424" width="300" height="64" rx="8" fill="#eefaf5" stroke="#5dcaa5" />
-<text x="300.0" y="451" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#085041" text-anchor="middle">로직 스레드 1개</text>
+<text x="300.0" y="451" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#085041" text-anchor="middle">로직 스레드 1개 (= main 스레드)</text>
 <text x="300.0" y="473" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="400" fill="#24292f" text-anchor="middle">로그인 상태, 매치 상대 찾기, 대전 진행</text>
 <line x1="300" y1="99" x2="300" y2="129" stroke="#6e7781" stroke-width="1.5" marker-start="url(#a)" marker-end="url(#a)"/>
 <line x1="300" y1="194" x2="300" y2="227" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>

@@ -1025,83 +1025,112 @@ namespace
             HouseReveal reveal;
             switch (static_cast<MessageType>(payload[1]))
             {
-            case MessageType::MatchFound:
-                DecodeMatchFound(payload, found);
-                matchId = found.matchId;
-                error = found.mode == mode ? "" : "다른 규칙으로 매칭됨";
-                break;
-            case MessageType::HouseOffer:
-                DecodeHouseOffer(payload, offer);
-                if (picking == false)
+                case MessageType::MatchFound:
                 {
-                    PickCard();
+                    DecodeMatchFound(payload, found);
+                    matchId = found.matchId;
+                    error = found.mode == mode ? "" : "다른 규칙으로 매칭됨";
                 }
+                break;
 
-                picking = false;
-                break;
-            case MessageType::HouseReveal:
-                DecodeHouseReveal(payload, reveal);
-                AddCard(reveal.slot == NoCard ? NoCard : offer.offer.cards[reveal.slot]);
-                break;
-            case MessageType::WaveStart:
-                DecodeWaveStart(payload, wave);
-                Confirm();
-                break;
-            case MessageType::HandConfirmed:
-                client.Send(EncodeReady(wave.wave));
-                break;
-            case MessageType::HandReveal:
-                DecodeHandReveal(payload, hand);
-                revealedWave = hand.wave;
-                break;
-            case MessageType::OpponentAction:
-                DecodeOpponentAction(payload, action);
-                if (action.sequence != received.size() || (action.wave == wave.wave && revealedWave != wave.wave))
+                case MessageType::HouseOffer:
                 {
-                    error = "상대 조작의 순서가 어긋나거나 공개 전에 옴";
+                    DecodeHouseOffer(payload, offer);
+                    if (picking == false)
+                    {
+                        PickCard();
+                    }
+
+                    picking = false;
                 }
-
-                received.push_back(action);
                 break;
-            case MessageType::CombatStart:
-                Fight();
+
+                case MessageType::HouseReveal:
+                {
+                    DecodeHouseReveal(payload, reveal);
+                    AddCard(reveal.slot == NoCard ? NoCard : offer.offer.cards[reveal.slot]);
+                }
                 break;
-            case MessageType::MatchState:
-                // 서버가 받지 못한 것만 다시 보냄
-                DecodeMatchState(payload, state);
-                wave = state.wave;
-                picking = state.picked;
-                for (size_t i = turns; i < state.turns.size(); i++)
-                {
-                    AddCard(state.turns[i].card);
-                }
 
-                if (life != state.life)
+                case MessageType::WaveStart:
                 {
-                    error = "라이프가 서버와 다름";
-                }
-
-                for (size_t i = state.nextSequence; i < sent.size(); i++)
-                {
-                    client.Send(EncodeBoardAction(sent[i]));
-                }
-
-                if (state.phase == MatchPhase::Preparing && state.confirmed == false)
-                {
+                    DecodeWaveStart(payload, wave);
                     Confirm();
                 }
-                else if (state.phase == MatchPhase::Fighting && state.hasResult == false)
+                break;
+
+                case MessageType::HandConfirmed:
+                {
+                    client.Send(EncodeReady(wave.wave));
+                }
+                break;
+
+                case MessageType::HandReveal:
+                {
+                    DecodeHandReveal(payload, hand);
+                    revealedWave = hand.wave;
+                }
+                break;
+
+                case MessageType::OpponentAction:
+                {
+                    DecodeOpponentAction(payload, action);
+                    if (action.sequence != received.size() || (action.wave == wave.wave && revealedWave != wave.wave))
+                    {
+                        error = "상대 조작의 순서가 어긋나거나 공개 전에 옴";
+                    }
+
+                    received.push_back(action);
+                }
+                break;
+
+                case MessageType::CombatStart:
                 {
                     Fight();
                 }
+                break;
 
+                case MessageType::MatchState:
+                {
+                    // 서버가 받지 못한 것만 다시 보냄
+                    DecodeMatchState(payload, state);
+                    wave = state.wave;
+                    picking = state.picked;
+                    for (size_t i = turns; i < state.turns.size(); i++)
+                    {
+                        AddCard(state.turns[i].card);
+                    }
+
+                    if (life != state.life)
+                    {
+                        error = "라이프가 서버와 다름";
+                    }
+
+                    for (size_t i = state.nextSequence; i < sent.size(); i++)
+                    {
+                        client.Send(EncodeBoardAction(sent[i]));
+                    }
+
+                    if (state.phase == MatchPhase::Preparing && state.confirmed == false)
+                    {
+                        Confirm();
+                    }
+                    else if (state.phase == MatchPhase::Fighting && state.hasResult == false)
+                    {
+                        Fight();
+                    }
+                }
                 break;
-            case MessageType::MatchResult:
-                DecodeMatchResult(payload, result);
-                finished = true;
+
+                case MessageType::MatchResult:
+                {
+                    DecodeMatchResult(payload, result);
+                    finished = true;
+                }
                 break;
-            default:
-                break;
+
+                default:
+                    break;
             }
         }
 

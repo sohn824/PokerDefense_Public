@@ -294,14 +294,22 @@ namespace net
             switch (operation->type)
             {
                 case Operation::Type::Accept:
+                {
                     OnAccept(static_cast<AcceptOperation&>(*operation), succeeded);
-                    break;
+                }
+                break;
+
                 case Operation::Type::Receive:
+                {
                     OnReceive(session, bytes, succeeded);
-                    break;
+                }
+                break;
+
                 case Operation::Type::Send:
+                {
                     OnSent(session, bytes, succeeded);
-                    break;
+                }
+                break;
             }
 
             // 작업 하나의 처리가 끝났으므로 pendingOperations를 1 줄임 (Stop()은 이 값이 0이 되기를 기다림)
