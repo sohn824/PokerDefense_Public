@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="610" viewBox="0 0 920 610" role="img" aria-labelledby="ti de"><title id="ti">클라이언트 전체 구조</title><desc id="de">UI는 컨트롤러의 메서드를 부르고, 컨트롤러는 이벤트로 결과를 알립니다. 게임 규칙은 순수 C# 클래스에 있고, 카드와 족보 판정은 Poker 층이 맡습니다.</desc><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker></defs><rect width="920" height="610" rx="12" fill="#ffffff"/>
+<rect x="20" y="20" width="880" height="112" rx="10" fill="#eef4fd" stroke="#85b7eb"/>
+<text x="36" y="43" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#0c447c" text-anchor="start">PokerDefense.UI</text>
+<text x="884" y="43" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="end">화면, 입력, 사운드</text>
+<rect x="36" y="56" width="200" height="60" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="136" y="81" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">RoundScreen</text>
+<text x="136" y="101" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">손패와 교체 확률</text>
+<rect x="252" y="56" width="200" height="60" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="352" y="81" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">BoardScreen</text>
+<text x="352" y="101" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">보드 조작</text>
+<rect x="468" y="56" width="200" height="60" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="568" y="81" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">CombatScreen</text>
+<text x="568" y="101" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">전투 화면과 효과음</text>
+<rect x="684" y="56" width="200" height="60" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="784" y="81" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">RoundBreakScreen</text>
+<text x="784" y="101" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">라운드 결과</text>
+<polyline points="340,132 340,176" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="580,176 580,132" fill="none" stroke="#6e7781" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text x="330" y="159" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="end">메서드 호출</text>
+<text x="590" y="159" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">이벤트로 알림</text>
+<rect x="20" y="178" width="880" height="300" rx="10" fill="#eefaf5" stroke="#5dcaa5"/>
+<text x="36" y="201" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#085041" text-anchor="start">PokerDefense.Game</text>
+<text x="884" y="201" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="end">라운드 진행, 보드, 전투, 스테이지</text>
+<rect x="252" y="214" width="416" height="44" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="460" y="241" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">GameFlowController: 라운드 순서를 이어 줌</text>
+<text x="36" y="241" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">컨트롤러 (MonoBehaviour)</text>
+<polyline points="460,258 460,272 136,272 136,286" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="460,258 460,272 568,272 568,286" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="460,258 460,272 784,272 784,286" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="236,318 251,318" fill="none" stroke="#6e7781" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<rect x="36" y="288" width="200" height="60" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="136" y="313" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">RoundController</text>
+<text x="136" y="333" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">손패 교체와 확정</text>
+<rect x="252" y="288" width="200" height="60" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="352" y="313" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">PlacementController</text>
+<text x="352" y="333" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">소환, 배치, 조합</text>
+<rect x="468" y="288" width="200" height="60" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="568" y="313" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">CombatController</text>
+<text x="568" y="333" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">전투를 프레임마다 진행</text>
+<rect x="684" y="288" width="200" height="60" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="784" y="313" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">StageController</text>
+<text x="784" y="333" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">라이프와 조커 반영</text>
+<polyline points="136,348 136,398" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="352,348 352,398" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="568,348 568,398" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="784,348 784,398" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="148" y="379" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">게임 규칙 (순수 C#)</text>
+<rect x="36" y="400" width="200" height="60" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="136" y="425" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">RoundContext</text>
+<text x="136" y="445" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">손패, 덱, 교체 규칙</text>
+<rect x="252" y="400" width="200" height="60" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="352" y="425" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">GridBoard</text>
+<text x="352" y="445" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">15칸 보드와 합치기 규칙</text>
+<rect x="468" y="400" width="200" height="60" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="568" y="425" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">CombatContext</text>
+<text x="568" y="445" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">적 이동, 공격, 승패</text>
+<rect x="684" y="400" width="200" height="60" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="784" y="425" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">StageContext</text>
+<text x="784" y="445" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">웨이브, 라이프, 조커 수</text>
+<polyline points="136,460 136,500" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="20" y="502" width="880" height="92" rx="10" fill="#fdf5e8" stroke="#e5b869"/>
+<text x="36" y="525" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#6b4400" text-anchor="start">PokerDefense.Poker</text>
+<text x="884" y="525" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="end">Unity 없이 동작하는 순수 C#</text>
+<rect x="36" y="538" width="272" height="42" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="172.0" y="564" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">Deck: 시드로 섞는 덱</text>
+<rect x="324" y="538" width="272" height="42" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="460.0" y="564" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">HandEvaluator: 족보 판정</text>
+<rect x="612" y="538" width="272" height="42" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="748.0" y="564" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">HandOdds: 교체 확률 계산</text>
+</svg>

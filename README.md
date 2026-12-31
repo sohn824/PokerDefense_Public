@@ -4,7 +4,7 @@
 
 > **이 저장소는 포트폴리오 열람용이며 코드만 공개합니다.** 그림, 음성, 음악, 글꼴, 씬, 밸런스 데이터는 포함하지 않아 게임을 바로 실행할 수는 없습니다. 이용 조건은 [LICENSE](LICENSE)를 확인해 주세요.
 
-- 클라이언트: Unity 6000.4.0f1 · URP 2D · Input System · C#
+- 클라이언트: Unity 6000.4.0f1 · URP 2D · Input System · C# → [한눈에 보기](#클라이언트-한눈에-보기)
 - 랭킹 · 매칭 서버: C++17 · Winsock TCP(select, IOCP) · SQLite → [한눈에 보기](#서버-한눈에-보기)
 
 | 타이틀 | 손패 교체와 확률 | 전투 |
@@ -28,6 +28,32 @@
 | [밸런스 시뮬레이터](#밸런스-시뮬레이터) | 100웨이브 게임을 자동으로 플레이하며 웨이브별 결과를 기록해 난이도 조정에 활용 |
 | [테스트](#테스트) | 게임 규칙과 스레드 코드를 확인하는 EditMode 테스트 155개 |
 
+## 클라이언트 한눈에 보기
+
+### 전체 구조
+
+![클라이언트 전체 구조](Images/client-overview.svg)
+
+실선은 직접 참조, 점선은 이벤트입니다.
+
+- **참조 방향**: UI, Game, Poker 순서로 한쪽으로만 참조합니다. 게임 로직은 화면을 모르고 이벤트로 결과만 알립니다. 적 위치처럼 계속 바뀌는 값은 `CombatScreen`이 매 프레임 읽어 그립니다.
+- **컨트롤러와 게임 규칙 분리**: 게임 규칙은 MonoBehaviour가 아닌 일반 C# 클래스에 두고, 컨트롤러는 씬 연결과 프레임 진행을 맡습니다. 그래서 전투 한 판을 씬 없이 테스트 코드에서 실행할 수 있습니다.
+
+### 한 라운드의 진행 순서
+
+![한 라운드의 진행 순서](Images/round-flow.svg)
+
+라운드 안의 단계는 `RoundPhase`가, 라운드 사이의 연결은 `GameFlowController`가 관리합니다. 전투는 무작위 없이 1/60초 간격으로 계산하므로, 같은 보드라면 프레임 속도나 배속이 달라도 결과가 같습니다. 이어하기와 1:1 대전의 상대 화면도 이 성질을 이용합니다.
+
+### 손패 확정 버튼을 눌렀을 때
+
+1. `RoundScreen`이 `RoundController.ConfirmHand()`를 호출합니다.
+2. `RoundContext`가 `HandEvaluator`로 족보를 판정하고 Place 단계로 넘어갑니다.
+3. `RoundController`가 `Evaluated` 이벤트로 족보를 알립니다.
+4. `PlacementController`는 족보에 맞는 유닛을 소환하고, `RoundScreen`은 결과를 화면에 표시합니다.
+
+코드: [GameFlowController.cs](Assets/_Project/Scripts/Game/Flow/GameFlowController.cs) · [RoundController.cs](Assets/_Project/Scripts/Game/Flow/RoundController.cs) · [RoundContext.cs](Assets/_Project/Scripts/Game/Flow/RoundContext.cs) · [CombatContext.cs](Assets/_Project/Scripts/Game/Flow/CombatContext.cs) · [CombatClock.cs](Assets/_Project/Scripts/Game/Flow/CombatClock.cs)
+
 ## 서버 한눈에 보기
 
 C++로 만든 서버 두 개가 따로 실행됩니다. 서버가 꺼져 있어도 혼자 하는 게임은 그대로 동작합니다.
@@ -42,7 +68,7 @@ C++로 만든 서버 두 개가 따로 실행됩니다. 서버가 꺼져 있어�
 | 요약 | [랭킹 서버](#랭킹-서버) | [매칭 서버와 실시간 1:1 대전](#매칭-서버와-실시간-11-대전) |
 | 자세한 구현 | [select 모델과 처리 순서](Server/README.md#select-모델과-랭킹-서버) | [IOCP 모델과 스레드 구조](Server/README.md#iocp-모델과-매칭-서버) |
 
-통신 방식을 나눈 근거는 직접 측정했습니다. 같은 처리를 연결 5000개로 실행하면 CPU를 `select`는 98%, IOCP는 19% 썼습니다(코어 1개 기준). 자세한 조건은 [select와 IOCP를 나눠 쓴 이유](#select와-iocp를-나눠-쓴-이유)에 있습니다.
+통신 방식을 나눈 근거는 직접 측정했습니다. 같은 처리를 연결 5000개로 실행하면 CPU를 `select`는 98%, IOCP는 19% 썼습니다(코어 1개 기준). 자세한 조건은 [부하 측정 결과](Server/README.md#select와-iocp-부하-측정)에 있습니다.
 
 ## 게임 규칙
 
@@ -78,18 +104,6 @@ C++로 만든 서버 두 개가 따로 실행됩니다. 서버가 꺼져 있어�
 ### 하우스 룰 모드 (프로토타입)
 
 웨이브가 끝날 때마다 룰 카드 3장 중 1장을 골라 효과를 쌓는 모드입니다. 효과가 쌓이는 만큼 적 체력도 함께 오릅니다.
-
-## 구조
-
-```
-PokerDefense.Poker   카드, 덱, 족보 판정, 확률 계산 (Unity 없이 동작하는 순수 C#)
-        ↑
-PokerDefense.Game    라운드 진행, 보드, 전투, 스테이지
-        ↑
-PokerDefense.UI      화면, 입력, 사운드
-```
-
-화살표는 참조 방향입니다. 게임 규칙은 MonoBehaviour가 아닌 일반 C# 클래스에 두고, 컴포넌트는 화면과 입력 연결만 맡습니다. 그래서 전투 한 판을 씬 없이 테스트 코드에서 실행할 수 있습니다.
 
 ## 확률 계산 최적화와 스레드 분리
 
@@ -171,16 +185,7 @@ RP(대전 점수)가 비슷한 두 사람이 각자 15웨이브를 막으며 겨
 
 ### select와 IOCP를 나눠 쓴 이유
 
-랭킹 서버는 판이 끝날 때 잠깐 접속하므로 구조가 단순한 `select`를, 매칭 서버는 대전 내내 연결을 유지하므로 IOCP를 썼습니다. 랭킹 서버의 기록 제출 처리를 두 방식에서 똑같이 실행하고, 연결마다 1초에 한 번씩 보내며 비교했습니다.
-
-| 연결 수 | select 응답 | IOCP 응답 | select CPU | IOCP CPU |
-|---|---|---|---|---|
-| 50 | 0.09ms | 0.10ms | 0.4% | 0.4% |
-| 1000 | 0.06ms | 0.06ms | 22% | 4.6% |
-| 2000 | 0.40ms | 0.06ms | 100% | 8.8% |
-| 5000 | 2.1ms | 0.05ms | 98% | 19% |
-
-응답은 중앙값이고, CPU는 코어 1개가 100%입니다. 서버와 부하 도구를 한 PC에서 실행했고, `select`는 연결 한도를 늘린 측정용 빌드를 썼습니다. 연결이 적으면 차이가 없어 랭킹 서버는 `select`를 그대로 두었습니다.
+랭킹 서버는 판이 끝날 때 잠깐 접속하므로 구조가 단순한 `select`를, 매칭 서버는 대전 내내 연결을 유지하므로 IOCP를 썼습니다. 같은 처리를 두 방식으로 실행해 비교해 보니 연결이 적을 때는 차이가 없고, 연결이 많아질수록 IOCP가 CPU를 적게 썼습니다. 그래서 랭킹 서버는 `select`를 그대로 두었습니다. 연결 수별 측정 결과와 조건은 [Server/README.md](Server/README.md#select와-iocp-부하-측정)에 있습니다.
 
 매칭 서버의 [스레드 구조](Server/README.md#매칭-서버-전체-구조)와 [IOCP 구현](Server/README.md#iocp-모델과-매칭-서버)은 Server/README.md에 정리했습니다.
 

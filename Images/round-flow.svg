@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="580" viewBox="0 0 920 580" role="img" aria-labelledby="ti de"><title id="ti">한 라운드의 진행 순서</title><desc id="de">카드 뽑기, 손패 교체, 족보 판정, 유닛 배치, 전투, 결과 반영, 라운드 결과 화면 순서로 진행하고 다음 라운드로 돌아갑니다. 라이프가 0이 되거나 100웨이브를 마치면 게임이 끝납니다.</desc><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker></defs><rect width="920" height="580" rx="12" fill="#ffffff"/>
+<rect x="20" y="20" width="880" height="196" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="36" y="43" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#24292f" text-anchor="start">RoundPhase</text>
+<text x="884" y="43" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="end">파란색은 플레이어의 입력을 기다리는 단계</text>
+<rect x="36" y="58" width="200" height="100" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="136.0" y="93.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#24292f" text-anchor="middle">1. Draw</text>
+<text x="136.0" y="114.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">새 시드로 덱을 섞고</text>
+<text x="136.0" y="133.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">카드 5장을 뽑음</text>
+<rect x="252" y="58" width="200" height="100" rx="8" fill="#eef4fd" stroke="#85b7eb"/>
+<text x="352.0" y="93.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#0c447c" text-anchor="middle">2. Exchange</text>
+<text x="352.0" y="114.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">카드 교체, 조커 넣기</text>
+<text x="352.0" y="133.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">교체 확률 표시</text>
+<rect x="468" y="58" width="200" height="100" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="568.0" y="93.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#24292f" text-anchor="middle">3. Evaluate</text>
+<text x="568.0" y="114.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">족보를 확정하고</text>
+<text x="568.0" y="133.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">유닛 1기를 소환</text>
+<rect x="684" y="58" width="200" height="100" rx="8" fill="#eef4fd" stroke="#85b7eb"/>
+<text x="784.0" y="93.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#0c447c" text-anchor="middle">4. Place</text>
+<text x="784.0" y="114.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">배치, 합치기, 조합</text>
+<text x="784.0" y="133.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">전투 시작 버튼</text>
+<polyline points="236,108 251,108" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="452,108 467,108" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="668,108 683,108" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="136" y="180" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="middle">RoundController</text>
+<text x="352" y="180" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="middle">RoundController</text>
+<text x="568" y="180" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="middle">RoundController</text>
+<text x="784" y="180" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="middle">PlacementController</text>
+<text x="460" y="204" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="middle">Draw와 Evaluate는 바로 다음 단계로 넘어감. 전투 중에도 Place로 남아 합치기와 조합이 가능</text>
+<polyline points="784,216 784,262" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="684" y="264" width="200" height="100" rx="8" fill="#eefaf5" stroke="#5dcaa5"/>
+<text x="784.0" y="299.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#085041" text-anchor="middle">5. 전투</text>
+<text x="784.0" y="320.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">제한 시간 안에</text>
+<text x="784.0" y="339.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">적을 모두 처치</text>
+<text x="784" y="384" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="middle">CombatController</text>
+<rect x="468" y="264" width="200" height="100" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="568.0" y="299.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#24292f" text-anchor="middle">6. 결과 반영</text>
+<text x="568.0" y="320.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">클리어: 조커 보상</text>
+<text x="568.0" y="339.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">시간 초과: 라이프 감소</text>
+<text x="568" y="384" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="middle">StageController</text>
+<rect x="252" y="264" width="200" height="100" rx="8" fill="#eef4fd" stroke="#85b7eb"/>
+<text x="352.0" y="299.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#0c447c" text-anchor="middle">7. 라운드 결과 화면</text>
+<text x="352.0" y="320.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">유닛별 피해량 표시</text>
+<text x="352.0" y="339.0" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">탭하거나 시간이 지나면 닫힘</text>
+<text x="352" y="384" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="middle">RoundBreakScreen</text>
+<polyline points="684,314 669,314" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="468,314 453,314" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="252,314 136,314 136,218" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="126" y="262" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="end">다음</text>
+<text x="126" y="280" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="end">라운드</text>
+<text x="146" y="336" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="12" font-weight="400" fill="#57606a" text-anchor="middle">하우스 룰은 여기서</text>
+<text x="146" y="352" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="12" font-weight="400" fill="#57606a" text-anchor="middle">룰 카드를 고름</text>
+<text x="568" y="405" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="700" fill="#cf222e" text-anchor="middle">라이프 0 또는 마지막 웨이브면 게임 종료</text>
+<rect x="20" y="440" width="880" height="120" rx="10" fill="#eefaf5" stroke="#5dcaa5"/>
+<text x="36" y="463" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="15" font-weight="700" fill="#085041" text-anchor="start">전투 한 번의 계산 (CombatContext.Tick)</text>
+<text x="884" y="463" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="end">프레임 속도와 관계없이 1/60초마다 실행</text>
+<rect x="36" y="478" width="160" height="64" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="116" y="504" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">스폰</text>
+<text x="116" y="526" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">시각표대로 등장</text>
+<polyline points="196,510 207,510" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="208" y="478" width="160" height="64" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="288" y="504" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">적 이동</text>
+<text x="288" y="526" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">트랙을 따라 이동</text>
+<polyline points="368,510 379,510" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="380" y="478" width="160" height="64" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="460" y="504" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">유닛 공격</text>
+<text x="460" y="526" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">사거리 안의 적</text>
+<polyline points="540,510 551,510" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="552" y="478" width="160" height="64" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="632" y="504" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">처치한 적 제거</text>
+<text x="632" y="526" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">체력이 0인 적</text>
+<polyline points="712,510 723,510" fill="none" stroke="#6e7781" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="724" y="478" width="160" height="64" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="804" y="504" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">승패 판정</text>
+<text x="804" y="526" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">전멸 또는 시간 초과</text>
+</svg>
