@@ -31,6 +31,7 @@ namespace PokerDefense.Game
             // combat:start, combat:전투 결과(Cleared·TimedOut)
             // board:배치 결과(PlacementResult), board:보드 조작(BoardAction)
             // round:joker(조커를 넣음, 손패에 Jk로 보임)
+            // rule:고른 하우스 룰 카드 id
             // round:start, run:finished, run:resumed(이어하기로 시작한 기록의 첫 줄)
             public string action;
 
@@ -146,6 +147,29 @@ namespace PokerDefense.Game
             public int enemies;
         }
 
+        // 하우스 룰 카드를 한 번 고른 기록
+        [Serializable]
+        public sealed class HousePickRecord
+        {
+            // 고른 뒤 시작하는 웨이브
+            public int wave;
+
+            // 함께 나온 후보 3장과 그중 고른 카드의 id
+            public string[] offer;
+            public string pick;
+
+            // 창이 뜬 뒤 고를 때까지 걸린 시간(초), 배속과 상관없는 실제 시간이고 일시정지 시간은 빠짐
+            public float seconds;
+
+            public HousePickRecord(int wave, HouseCard[] offer, HouseCard pick, float seconds)
+            {
+                this.wave = wave;
+                this.offer = Array.ConvertAll(offer, card => card.Id);
+                this.pick = pick.Id;
+                this.seconds = seconds;
+            }
+        }
+
         // 파일 하나에 저장되는 한 Run의 기록
         [Serializable]
         sealed class Journal
@@ -155,10 +179,16 @@ namespace PokerDefense.Game
             // 규칙 식별자 (다른 규칙의 로그와 섞지 않기 위함)
             public string ruleset = RunResult.CurrentRuleset;
 
+            // 판 모드 (classic, house), 규칙 식별자가 같아서 따로 남김 (2027-01-02 전 기록에는 없음)
+            public string mode;
+
+            // 에디터에서 웨이브 스킵을 쓴 판인지 (사람 기록으로 셀 때 뺌)
+            public bool usedDevSkip;
+
             // 트랙 길이 (트랙이 바뀐 버전의 로그를 구분하기 위함)
             public float trackLength;
 
-            // 단계별 누적 시간(초), 일시정지 시간은 빠짐
+            // 단계별 누적 시간(초), 일시정지 시간은 빠짐 (하우스 룰 카드를 고른 시간은 housePicks에 따로 남김)
             public float exchangeSeconds;
             public float placementSeconds;
             public float combatSeconds;
@@ -174,6 +204,12 @@ namespace PokerDefense.Game
 
             public List<Entry> entries = new List<Entry>();
             public List<WaveRecord> waves = new List<WaveRecord>();
+
+            // 이어하기로 시작한 기록이면 그 전에 고른 하우스 룰 카드 id (고른 순서대로)
+            public List<string> resumedHouseCards = new List<string>();
+
+            // 이 기록에서 고른 하우스 룰 카드
+            public List<HousePickRecord> housePicks = new List<HousePickRecord>();
         }
 
         // 이보다 긴 프레임은 앱이 백그라운드에 갔다 온 것으로 보고 성능 집계에서 뺌
@@ -199,6 +235,10 @@ namespace PokerDefense.Game
         // 폴더에 남길 기록 수
         const int KeptJournals = 100;
 
+        // 지금 고르는 하우스 룰 후보와 창이 뜬 뒤 지난 실제 시간(초)
+        HouseCard[] houseOffer;
+        float housePickSeconds;
+
         // run:resumed를 이미 남겼는지
         bool resumeRecorded;
 
@@ -216,6 +256,7 @@ namespace PokerDefense.Game
             journal = new Journal
             {
                 startedUtc = DateTime.UtcNow.ToString("O"),
+                mode = ModeName(),
                 trackLength = GridBoard.TrackLength,
                 device = SystemInfo.deviceModel,
                 os = SystemInfo.operatingSystem,
@@ -228,6 +269,8 @@ namespace PokerDefense.Game
             round.Evaluated += OnEvaluated;
             round.JokerPlaced += OnJokerPlaced;
             flow.FlowChanged += OnFlow;
+            flow.HousePickRequested += OnHousePickRequested;
+            flow.HouseCardPicked += OnHouseCardPicked;
             combat.CombatStarted += OnCombat;
             combat.CombatFinished += OnFinished;
             placement.Placed += OnPlaced;
@@ -236,7 +279,7 @@ namespace PokerDefense.Game
         }
 
         // 일시정지 중이나 Run 종료 뒤가 아니면 프레임 시간을 지금 단계에 더함
-        // 우선순위 - 결과 화면 대기 > 전투 > 교체 > 그 밖(배치)
+        // 우선순위 - 결과 화면 대기 > 하우스 룰 카드 고르기 > 전투 > 교체 > 그 밖(배치)
         void Update()
         {
             if (flow.IsFinished || GameSession.IsPaused)
@@ -248,6 +291,14 @@ namespace PokerDefense.Game
             if (flow.IsWaitingForBreak)
             {
                 journal.breakSeconds += delta;
+            }
+            else if (flow.IsWaitingForHousePick)
+            {
+                // 앱이 백그라운드에 갔다 온 긴 프레임은 고민한 시간이 아니므로 뺌
+                if (Time.unscaledDeltaTime < MaxCountedFrame)
+                {
+                    housePickSeconds += Time.unscaledDeltaTime;
+                }
             }
             else if (combat.IsFighting)
             {
@@ -343,12 +394,41 @@ namespace PokerDefense.Game
         void OnJokerPlaced(int index) => Record("round:joker");
         void OnPlaced(int index, PlacementResult result) => Record("board:" + result);
         void OnBoardActed(BoardAction action) => Record("board:" + action);
+        void OnHousePickRequested()
+        {
+            // 대전 후보는 서버가 정하고 기록도 남기지 않음
+            if (recorded)
+            {
+                houseOffer = stage.HouseOffer();
+                housePickSeconds = 0f;
+            }
+        }
+
+        void OnHouseCardPicked(HouseCard card)
+        {
+            journal.housePicks.Add(new HousePickRecord(flow.RoundNumber + 1, houseOffer, card, housePickSeconds));
+            Record("rule:" + card.Id);
+        }
+
+        static string ModeName() => GameSession.IsHouseRules ? "house" : "classic";
+
         void OnFlow()
         {
             // 이어하기로 복원할 때 오는 첫 FlowChanged는 새 라운드가 아니라 이어서 시작한 것임
             if (flow.IsResumed && resumeRecorded == false)
             {
                 resumeRecorded = true;
+
+                // 이어하기의 모드와 카드는 Awake 뒤에 복원되므로 여기서 다시 읽음
+                journal.mode = ModeName();
+                if (stage.House != null)
+                {
+                    foreach (HouseCard card in stage.House.Picks)
+                    {
+                        journal.resumedHouseCards.Add(card.Id);
+                    }
+                }
+
                 Record("run:resumed");
                 return;
             }
@@ -387,6 +467,8 @@ namespace PokerDefense.Game
             round.Evaluated -= OnEvaluated;
             round.JokerPlaced -= OnJokerPlaced;
             flow.FlowChanged -= OnFlow;
+            flow.HousePickRequested -= OnHousePickRequested;
+            flow.HouseCardPicked -= OnHouseCardPicked;
             combat.CombatStarted -= OnCombat;
             combat.CombatFinished -= OnFinished;
             placement.Placed -= OnPlaced;
@@ -409,6 +491,8 @@ namespace PokerDefense.Game
             {
                 return;
             }
+
+            journal.usedDevSkip = flow.UsedDevSkip;
 #endif // UNITY_EDITOR
             try
             {

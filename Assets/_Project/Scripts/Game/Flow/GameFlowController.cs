@@ -118,6 +118,9 @@ namespace PokerDefense.Game
         // 하우스 룰 카드를 골라야 할 때 발생 (PickHouseCard 전까지 다음 라운드를 시작하지 않음)
         public event Action HousePickRequested;
 
+        // 하우스 룰 카드를 고른 직후, 다음 라운드를 시작하기 전에 발생 (대전 제외, RunJournal이 기록함)
+        public event Action<HouseCard> HouseCardPicked;
+
         // 하우스 룰 카드를 고르길 기다리는 중인지
         public bool IsWaitingForHousePick { get; private set; }
 
@@ -320,6 +323,7 @@ namespace PokerDefense.Game
 
             stage.PickHouseCard(index);
             IsWaitingForHousePick = false;
+            HouseCardPicked?.Invoke(stage.House.Picks[stage.House.Picks.Count - 1]);
             AdvanceRound();
         }
 

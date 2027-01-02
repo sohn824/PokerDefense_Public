@@ -730,5 +730,18 @@ namespace PokerDefense.Tests
             Assert.IsFalse(Offered("vip_comp", RuleOf(Card("vip_comp"))), "한 번만 고름");
             Assert.IsFalse(Offered("rake", RuleOf(Card("rake"))));
         }
+
+        [Test]
+        public void 플레이_기록은_후보와_고른_카드와_걸린_시간을_남긴다()
+        {
+            HouseCard[] offer = { HouseCard.All[3], HouseCard.All[0], HouseCard.All[7] };
+            string json = UnityEngine.JsonUtility.ToJson(new RunJournal.HousePickRecord(12, offer, offer[1], 2.5f));
+            var record = UnityEngine.JsonUtility.FromJson<RunJournal.HousePickRecord>(json);
+
+            Assert.AreEqual(12, record.wave);
+            CollectionAssert.AreEqual(offer.Select(card => card.Id), record.offer);
+            Assert.AreEqual(offer[1].Id, record.pick);
+            Assert.AreEqual(2.5f, record.seconds);
+        }
     }
 }

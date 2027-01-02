@@ -48,7 +48,7 @@ namespace PokerDefense.EditorTools
         }
 
         // 사람 기록에서 읽는 부분
-        [Serializable] sealed class Journal { public string ruleset; public List<JournalWave> waves; }
+        [Serializable] sealed class Journal { public string ruleset; public string mode; public bool usedDevSkip; public List<JournalWave> waves; }
         [Serializable] sealed class JournalWave { public int wave; public float elapsedSeconds; public List<JournalUnit> board; }
         [Serializable] sealed class JournalUnit { public int slot; public string id; public int star; }
 
@@ -389,7 +389,7 @@ namespace PokerDefense.EditorTools
             }
         }
 
-        // 대전 길이만큼 진행한 판의 보드만 읽음
+        // 대전 길이만큼 진행한 판의 보드만 읽음 (모드를 적지 않던 예전 기록은 그대로 포함)
         static IEnumerable<Sample> ReadHumanBoards()
         {
             string folder = Path.Combine(Application.persistentDataPath, "RunJournals");
@@ -403,6 +403,13 @@ namespace PokerDefense.EditorTools
             foreach (string path in Directory.GetFiles(folder, "*.json"))
             {
                 Journal journal = JsonUtility.FromJson<Journal>(File.ReadAllText(path));
+
+                // 하우스 룰 보드는 카드 덕에 더 세고, 웨이브 스킵 판은 사람이 끝까지 플레이한 보드가 아님
+                if (journal.mode == "house" || journal.usedDevSkip)
+                {
+                    continue;
+                }
+
                 List<JournalWave> waves = journal.waves.Where(wave => wave.wave <= StageController.MatchWaves && wave.board != null && wave.board.Count > 0).ToList();
                 if (waves.Count < StageController.MatchWaves)
                 {
