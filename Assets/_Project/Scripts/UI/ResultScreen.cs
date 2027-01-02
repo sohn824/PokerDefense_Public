@@ -117,7 +117,7 @@ namespace PokerDefense.UI
                 if (flow.RemainingBossRatio.HasValue)
                     body.Append(Loc.F("result.boss_hp", Mathf.CeilToInt(flow.RemainingBossRatio.Value * 100)));
                 body.AppendLine("</color>");
-                if (!string.IsNullOrEmpty(left)) body.AppendLine($"<size=80%>{left}</size>");
+                if (!string.IsNullOrEmpty(left)) body.AppendLine(left);
             }
             var mvp = stats.Mvp;
             if (mvp.amount > 0) body.AppendLine(Loc.F("result.mvp", mvp.name, mvp.amount));
@@ -126,11 +126,11 @@ namespace PokerDefense.UI
             body.AppendLine(Loc.F("result.best_hand", BestHand(stats)));
             body.AppendLine(Loc.F("result.best_unit", BestUnit(stats)));
             body.AppendLine(Loc.F("result.summons", stats.Summons, stats.Combinations));
-            body.Append(Loc.F("result.life", context.Life));
 
+            // 게임 오버면 위에 패배 이유를 적었으므로 라이프 줄을 뺌
             if (cleared)
             {
-                body.AppendLine();
+                body.AppendLine(Loc.F("result.life", context.Life));
                 body.Append(Loc.F("result.clear_time", Duration(flow.ElapsedSeconds)));
             }
             else
@@ -167,7 +167,7 @@ namespace PokerDefense.UI
             float top = titleY - TitleGap;
             float available = top - bottom - meter.Height;
             bodyLabel.enableAutoSizing = true;
-            bodyLabel.fontSizeMin = 22f;
+            bodyLabel.fontSizeMin = 26f;
             bodyLabel.fontSizeMax = 33f;
             body.sizeDelta = new Vector2(body.sizeDelta.x, available);
             body.anchoredPosition = new Vector2(0f, top - available * 0.5f);

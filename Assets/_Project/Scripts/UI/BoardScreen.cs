@@ -239,6 +239,19 @@ namespace PokerDefense.UI
                     continue;
                 }
 
+                // 느리게 쏘는 유닛은 발사 직전에 쏠 쪽을 먼저 보고 총구에 빛을 모음
+                if (unit.Definition.AttacksPerSecond <= UnitSlotView.ChargeMaxRate)
+                {
+                    float left = combatContext.SecondsToShot(unit, i, out AimDirection next);
+                    float charge = left < 0f ? 0f : Mathf.Clamp01(1f - (left - combat.SecondsSinceTick) / UnitSlotView.ChargeSeconds);
+
+                    if (charge > 0f)
+                    {
+                        slots[i].SetAim(next, combatContext.SecondsSinceShot(unit), RateOf(unit, i), combatContext.ShotCountOf(unit), charge);
+                        continue;
+                    }
+                }
+
                 // 각 슬롯(UnitSlotView)의 SetAim에
                 // CombatContext에서 얻은 조준 방향과 발사 반동 정보를 넘겨줌
                 slots[i].SetAim(combatContext.AimOf(unit), combatContext.SecondsSinceShot(unit),

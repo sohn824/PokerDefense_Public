@@ -61,6 +61,9 @@ namespace PokerDefense.Game
             public Vector2 Position;
             public float Time;
 
+            // 맞은 적 (CombatScreen이 마지막으로 때린 유닛을 찾음)
+            public EnemyInstance Target;
+
             // 때린 유닛 종류 (유닛마다 이펙트가 다를 수 있음)
             public UnitDefinition Source;
 
@@ -668,6 +671,29 @@ namespace PokerDefense.Game
             return aims.TryGetValue(unit, out state) ? state.ShotCount : 0;
         }
 
+        // 다음 발사까지 남은 시간과 그때 겨눌 방향 (발사 전 예열 연출용, 계산에는 영향 없음)
+        // 아직 쏜 적이 없거나 사거리에 적이 없으면 -1
+        public float SecondsToShot(UnitInstance unit, int slot, out AimDirection direction)
+        {
+            direction = AimOf(unit);
+
+            if (cooldowns.TryGetValue(unit, out float cooldown) == false)
+            {
+                return -1f;
+            }
+
+            Vector2 slotPosition = GridBoard.SlotToLocalPosition(slot);
+            EnemyInstance target = FindTarget(slotPosition, unit);
+
+            if (target == null)
+            {
+                return -1f;
+            }
+
+            direction = GetAimDirection(slotPosition, target.Position);
+            return cooldown;
+        }
+
         // 유닛(from)이 타겟(to)을 겨누는 방향을 상하좌우 중 하나로 고름 (유닛 아트·총구 위치 선택용)
         // from과 to의 가로 거리(|to.x - from.x|)가 세로 거리(|to.y - from.y|)보다 크거나 같으면 Left·Right, 작으면 Up·Down
         // to가 from보다 오른쪽이면 Right, 위쪽이면 Up
@@ -798,6 +824,7 @@ namespace PokerDefense.Game
                         Position = enemy.Position,
                         SalvoRound = salvoRound,
                         Time = ElapsedTime,
+                        Target = enemy,
                         Source = unit.Definition,
                         Origin = slotPosition,
                         Direction = aim,

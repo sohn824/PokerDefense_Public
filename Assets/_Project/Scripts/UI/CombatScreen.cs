@@ -56,7 +56,11 @@ namespace PokerDefense.UI
 
             // 죽어서 Dissolve 연출을 시작한 시각 (RemoveView가 기록)
             // SyncDying이 이 시각부터 DissolveSeconds(0.35초) 동안 진행도를 0 -> 1로 올림
+            // 히트스톱이 있으면 그만큼 뒤로 미룬 시각
             public float DyingAt;
+
+            // 죽은 순간의 위치 (히트스톱 동안 이 자리에서 떪)
+            public Vector3 DiedPosition;
         }
 
         internal const float BodyScale = 0.5f;
@@ -67,6 +71,13 @@ namespace PokerDefense.UI
 
         // 처치 연출 - 0.35초 동안 가장자리가 타들어 가며 사라짐
         const float DissolveSeconds = 0.35f;
+
+        // 히트스톱 - 보스와 올인에 죽은 적은 맞은 모습으로 잠깐 멈춰 떨다가 사라짐
+        // 그림만 멈추고 전투 계산과 timeScale은 그대로 둠
+        const float HitStopSeconds = 0.12f;
+        const float HitStopFlash = 0.75f;
+        const float HitStopJitter = 0.035f;
+        const float HitStopJitterSpeed = 110f;
 
         // EnemySprite 셰이더 속성 ID (매번 이름으로 찾지 않도록 미리 ID를 캐시)
         static readonly int FlashAmountId = Shader.PropertyToID("_FlashAmount");
@@ -784,7 +795,7 @@ namespace PokerDefense.UI
                     shotEffects.SpawnBeam(recent[i].Source, recent[i].Origin, recent[i].Direction, recent[i].Target, recent[i].Length);
                     if (recent[i].Source.StraightPierce && Time.time - lastPierceShakeAt >= ShakePierceMinGap)
                     {
-                        shake.Add(ShakePierce, ShakePierceSeconds);
+                        shake.Add(ShakePierce, ShakePierceSeconds, true);
                         lastPierceShakeAt = Time.time;
                     }
                 }
@@ -904,7 +915,7 @@ namespace PokerDefense.UI
 
             if (splash.Radius >= BigSplashRadius && Time.time - lastBigSplashShakeAt >= ShakeBigSplashMinGap)
             {
-                shake.Add(ShakeBigSplash, ShakeBigSplashSeconds);
+                shake.Add(ShakeBigSplash, ShakeBigSplashSeconds, true);
                 lastBigSplashShakeAt = Time.time;
             }
 
@@ -1106,7 +1117,6 @@ namespace PokerDefense.UI
                 if (gone[i].IsAlive == false && gone[i].Definition.Type == EnemyType.Boss)
                 {
                     AudioManager.Instance?.Play(AudioManager.Sfx.EnemyDeathBig);
-                    shake.Add(ShakeBossDeath, ShakeBossDeathSeconds);
                 }
 
                 RemoveView(gone[i]);
@@ -1150,6 +1160,13 @@ namespace PokerDefense.UI
                 return;
             }
 
+            // 보스가 마지막 적이면 전투가 바로 끝나 ClearViews로 들어오므로 흔들림을 여기서 시작함
+            // (그때의 처치음은 AudioManager가 재생)
+            if (view.IsBoss)
+            {
+                shake.Add(ShakeBossDeath, ShakeBossDeathSeconds);
+            }
+
             view.BarBack.enabled = false;
             view.BarFill.enabled = false;
 
@@ -1164,9 +1181,25 @@ namespace PokerDefense.UI
                 view.Aura.enabled = false;
             }
 
-            view.Body.transform.localScale = new Vector3(view.BaseScale, view.BaseScale, 1f);
-            view.DyingAt = Time.time;
+            view.DiedPosition = view.Root.localPosition;
+            view.DyingAt = Time.time + (view.IsBoss || IsKilledByAllIn(enemy) ? HitStopSeconds : 0f);
             dying.Add(view);
+        }
+
+        // 마지막으로 때린 유닛이 올인인지 (피격 기록을 최근 것부터 봄)
+        bool IsKilledByAllIn(EnemyInstance enemy)
+        {
+            IReadOnlyList<CombatContext.HitEvent> hits = controller.LatestCombatContext.RecentHits;
+
+            for (int i = hits.Count - 1; i >= 0; i--)
+            {
+                if (hits[i].Target == enemy)
+                {
+                    return hits[i].Source != null && hits[i].Source.Id == ShotEffects.AllInId;
+                }
+            }
+
+            return false;
         }
 
         // Dissolve 진행도를 0 -> 1로 올리고, 다 사라진 적은 지움
@@ -1177,6 +1210,15 @@ namespace PokerDefense.UI
                 EnemyView view = dying[i];
                 float t = (Time.time - view.DyingAt) / DissolveSeconds;
 
+                if (t < 0f)
+                {
+                    HoldDying(view);
+                    continue;
+                }
+
+                view.Root.localPosition = view.DiedPosition;
+                view.Body.transform.localScale = new Vector3(view.BaseScale, view.BaseScale, 1f);
+
                 if (t >= 1f)
                 {
                     Destroy(view.Root.gameObject);
@@ -1186,6 +1228,17 @@ namespace PokerDefense.UI
 
                 SetEnemyBlock(view.Body, 0f, t);
             }
+        }
+
+        // 히트스톱 동안 맞은 모습(밝게, 조금 크게)을 유지하며 좌우로 작게 떪 (화면 흔들림을 끄면 떨지 않음)
+        void HoldDying(EnemyView view)
+        {
+            float jitter = DisplayPreferences.ShakeEnabled ? Mathf.Sin(Time.time * HitStopJitterSpeed) * HitStopJitter : 0f;
+            view.Root.localPosition = view.DiedPosition + new Vector3(jitter, 0f, 0f);
+
+            float scale = view.BaseScale * FlashPopScale;
+            view.Body.transform.localScale = new Vector3(scale, scale, 1f);
+            SetEnemyBlock(view.Body, HitStopFlash, 0f);
         }
 
         // 적 몸통에 Flash·Dissolve 값을 넣음

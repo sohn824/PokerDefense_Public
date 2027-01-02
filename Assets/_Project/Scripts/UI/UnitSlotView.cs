@@ -74,6 +74,13 @@ namespace PokerDefense.UI
         const float MuzzleSeconds = 0.06f;
         const float MuzzleScale = 0.40f;
 
+        // 발사 전 예열 연출용 상수 - 공격 간격이 2초 이상인 유닛만, 쏘기 0.3초 전부터 총구에 빛이 모임
+        internal const float ChargeMaxRate = 0.5f;
+        internal const float ChargeSeconds = 0.3f;
+        const float ChargeScaleFrom = 0.5f;
+        const float ChargeScaleTo = 0.14f;
+        static readonly Color ChargeColor = new Color(1f, 0.82f, 0.4f);
+
         // 공용 총구 화염을 그리지 않는 소버린의 id
         const string RoyalId = "royal_straight_flush";
 
@@ -157,6 +164,9 @@ namespace PokerDefense.UI
 
         // Appear 연출을 시작한 Time.time (재생 중이 아니면 -1)
         float appearStartedAt = -1f;
+
+        // 발사 전 총구에 모이는 빛 (처음 쓸 때 만듦)
+        SpriteRenderer chargeGlow;
 
         // 승급 연출의 빛 고리와 문구
         SpriteRenderer promoteRing;
@@ -429,6 +439,7 @@ namespace PokerDefense.UI
             {
                 art.enabled = false;
                 HideMuzzles();
+                ApplyCharge(direction, 0f, 1f);
                 starLabel.text = string.Empty;
 
                 // 나타나는 도중에 칸이 비면 재생을 끝내고 다 보이는 값(1)으로 되돌림
@@ -464,7 +475,8 @@ namespace PokerDefense.UI
         }
 
         // 슬롯에 있는 유닛의 조준 방향과 발사 반동 갱신 (BoardScreen.UpdateSlotArt가 매 프레임 호출)
-        public void SetAim(AimDirection direction, float secondsSinceShot, float attacksPerSecond, int shotCount)
+        // charge는 발사 전 예열 진행도 (0이면 예열 없음, 1이면 쏘기 직전)
+        public void SetAim(AimDirection direction, float secondsSinceShot, float attacksPerSecond, int shotCount, float charge = 0f)
         {
             if (current == null)
             {
@@ -497,6 +509,7 @@ namespace PokerDefense.UI
             float artScale = ApplyArtTransform(punch);
             // 반동으로 커진 만큼 muzzle 이펙트도 밀어줌
             ApplyMuzzle(direction, secondsSinceShot, shotCount, artScale / artFitScale);
+            ApplyCharge(direction, charge, artScale / artFitScale);
             ApplySweep();
             ApplyAppear();
             ApplyPromote();
@@ -705,6 +718,40 @@ namespace PokerDefense.UI
 
             DrawMuzzleFlash(MuzzleAt(0), flash, Recoiled(Aimed(muzzles[pick], direction), artGrowth), order, t);
             HideMuzzlesFrom(1);
+        }
+
+        // 발사 전 총구에 모이는 빛 - 넓게 퍼진 고리가 총구로 줄어들며 밝아짐
+        void ApplyCharge(AimDirection direction, float charge, float artGrowth)
+        {
+            Vector2[] muzzles = charge > 0f ? current.Definition.MuzzlesFor(direction) : null;
+
+            if (muzzles == null || muzzles.Length == 0)
+            {
+                if (chargeGlow != null)
+                {
+                    chargeGlow.enabled = false;
+                }
+
+                return;
+            }
+
+            if (chargeGlow == null)
+            {
+                GameObject glow = new GameObject("ChargeGlow", typeof(SpriteRenderer));
+                glow.transform.SetParent(transform, false);
+                chargeGlow = glow.GetComponent<SpriteRenderer>();
+                chargeGlow.sprite = PromoteRingSprite();
+                chargeGlow.sortingLayerID = art.sortingLayerID;
+            }
+
+            Vector2 position = Recoiled(Aimed(muzzles[0], direction), artGrowth);
+            chargeGlow.enabled = true;
+            chargeGlow.sortingOrder = direction == AimDirection.Up ? 2 : 8;
+            chargeGlow.transform.localPosition = new Vector3(position.x, position.y, 0f);
+
+            float scale = Mathf.Lerp(ChargeScaleFrom, ChargeScaleTo, charge);
+            chargeGlow.transform.localScale = new Vector3(scale, scale, 1f);
+            chargeGlow.color = DisplayPreferences.EffectColor(new Color(ChargeColor.r, ChargeColor.g, ChargeColor.b, charge * charge));
         }
 
         // 측면은 좌우를 대칭으로 묶으므로 왼쪽을 볼 때만 x를 뒤집음

@@ -61,7 +61,7 @@ namespace PokerDefense.UI
             AppendTotals(text, rule, false);
 
             // 카드의 페널티가 아니라 웨이브 난이도라 마지막에 흐리게 적음
-            text.Append($"\n\n<size=85%><color={UiStyle.MutedHex}>")
+            text.Append($"\n\n<size=87%><color={UiStyle.MutedHex}>")
                 .Append(Loc.F("house.list_enemy_hp", house.Picks.Count + 1, HouseCardText.Percent(rule.EnemyHpBonus))).Append("</color></size>");
             return text.ToString();
         }
@@ -78,7 +78,7 @@ namespace PokerDefense.UI
                 text.Append(text.Length == 0 ? string.Empty : "\n");
                 text.Append($"<color={UnitRarityNames.HexOf(HouseCardText.RarityOf(card.Grade))}><b>{HouseCardText.Name(card.Id)}</b></color>");
                 text.Append(group.Count() > 1 ? $" x{group.Count()}" : string.Empty);
-                text.Append($"\n<size=82%><color={UiStyle.MutedHex}>{HouseCardText.Effect(card.Stat, card.Value)}");
+                text.Append($"\n<size=87%><color={UiStyle.MutedHex}>{HouseCardText.Effect(card.Stat, card.Value)}");
                 text.Append(card.PenaltyStat.HasValue ? $"\n{Loc.F("house.penalty", HouseCardText.Effect(card.PenaltyStat.Value, card.Penalty))}" : string.Empty);
                 text.Append("</color></size>");
             }
@@ -103,7 +103,7 @@ namespace PokerDefense.UI
                 string color = UnitRarityNames.HexOf(HouseCardText.RarityOf(card.Grade));
                 string used = stat == HouseStat.ReEntry && stage.HasReEntered ? $" ({Loc.T("house.list_used")})" : string.Empty;
                 text.Append($"\n<color={color}>{HouseCardText.Name(card.Id)}</color>{used}");
-                text.Append($"\n<size=82%><color={UiStyle.MutedHex}>{HouseCardText.Effect(stat, value)}</color></size>");
+                text.Append($"\n<size=87%><color={UiStyle.MutedHex}>{HouseCardText.Effect(stat, value)}</color></size>");
             }
         }
 
@@ -125,7 +125,7 @@ namespace PokerDefense.UI
                 bool perCount = stat == HouseStat.RushPower || stat == HouseStat.HandStreakPower || stat == HouseStat.JokerBankPower
                     || stat == HouseStat.KindPower || stat == HouseStat.EmptyPower;
                 string now = count == 0 ? Loc.T("house.list_off") : HouseCardText.Value(stat, stat == HouseStat.PotPower ? moment.PotPower : perCount ? value * count : value);
-                string label = $"{HouseCardText.Name(CardOf(stat).Id)} <size=78%><color={UiStyle.MutedHex}>{Loc.F($"house.when.{stat}", count)}</color></size>";
+                string label = $"{HouseCardText.Name(CardOf(stat).Id)} <size=87%><color={UiStyle.MutedHex}>{Loc.F($"house.when.{stat}", count)}</color></size>";
                 AppendRow(text, label, now, count == 0 ? UiStyle.MutedHex : ColorOf(value));
             }
         }

@@ -270,7 +270,7 @@ namespace PokerDefense.Editor
             labelRect.anchoredPosition = new Vector2(0f, -6f);
             labelRect.sizeDelta = new Vector2(-32f, 0f);
             label.alignment = TextAlignmentOptions.Top;
-            label.fontSize = 24f;
+            label.fontSize = 26f;
             label.text = string.Empty;
 
             SetArray(preview, "chips", chips);
