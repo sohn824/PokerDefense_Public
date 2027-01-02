@@ -800,7 +800,7 @@ namespace PokerDefense.Game
             float dealt = 0f;
             float situation = Rule == null ? 0f : Rule.SituationBonusOf(unit.Definition, board.Slots, slot, Moment)
                 + Rule.ClockPowerOf(ElapsedTime, TimeLimit - ElapsedTime);
-            float finalScale = Rule == null ? 1f : Rule.CoreScaleOf(unit.Definition, board.Slots) * (board.IsSummoned(unit) ? Rule.HeroScale : 1f);
+            float finalScale = Rule == null ? 1f : Rule.CoreScaleOf(unit.Definition, board.Slots, slot) * (board.IsSummoned(unit) ? Rule.HeroScale : 1f);
             int unresolved = UnresolvedEnemies;
             bool river = Rule != null && Rule.IsRiver(aims[unit].ShotCount);
 

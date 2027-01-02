@@ -179,10 +179,9 @@ namespace PokerDefense.EditorTools
                 }
 
                 float boardBonus = Rule == null ? 0f : kindBonus + Rule.MateBonusOf(unit.Definition, slots, i)
-                    + Rule.IsolatedBonusOf(slots, i)
                     + Rule.TopRowBonusOf(i) + Rule.SqueezeBonusOf(slots, i) + Rule.CrowdBonusOf(unit.Definition, slots);
                 float value = EffectiveDps(unit, boardBonus, Rule == null ? 0f : Rule.BoardRateOf(slots, i)) * Coverage(i, HouseRule.RangeOf(unit, Rule)) * Weight(unit.Definition)
-                    * (Rule == null ? 1f : Rule.CoreScaleOf(unit.Definition, slots));
+                    * (Rule == null ? 1f : Rule.CoreScaleOf(unit.Definition, slots, i));
 
                 // 종류마다 가장 센 한 기만 기억해 두었다가 마지막에 그 가치를 한 번 더 더함 (collector의 2배)
                 if (kinds != null && (kinds.TryGetValue(unit.Definition, out float kindBest) == false || value > kindBest))

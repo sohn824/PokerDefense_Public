@@ -9,7 +9,7 @@
 
 namespace match
 {
-    constexpr int HouseCardCount = 98;
+    constexpr int HouseCardCount = 99;
 
     // 한 번에 나오는 후보 수
     constexpr int OfferSize = 3;

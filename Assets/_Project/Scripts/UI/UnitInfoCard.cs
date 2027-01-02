@@ -92,7 +92,8 @@ namespace PokerDefense.UI
 
         // bonus - 조건과 보드 배치로 더 받는 공격력 배율
         // rate - 하우스 룰을 적용한 초당 공격 횟수
-        public void Show(UnitInstance unit, string hint, HouseRule rule, float bonus, float rate)
+        // effects - 놓인 유닛이 받고 있는 코어와 자리 효과 (없으면 null)
+        public void Show(UnitInstance unit, string hint, HouseRule rule, float bonus, float rate, string effects = null)
         {
             UnitDefinition definition = unit.Definition;
             SummonVisualTable.Entry visual = null;
@@ -141,6 +142,11 @@ namespace PokerDefense.UI
                 body = Cell(stops, 0, Loc.T("info.cell_atk"), shown)
                        + Cell(stops, 1, Loc.T("info.cell_rate"), Loc.F("info.cell_rate_value", shownRate))
                        + wrap + Cell(stops, 2, Loc.T("info.cell_dps"), $"{power * rate:0}") + range;
+
+            if (effects != null)
+            {
+                body += $"\n<size=87%><color={BuffHex}>{effects}</color></size>";
+            }
 
             if (string.IsNullOrEmpty(hint) == false)
             {

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using PokerDefense.Game;
 using TMPro;
 using UnityEngine;
@@ -483,6 +484,7 @@ namespace PokerDefense.UI
                 slots[i].Show(unit, direction);
                 slots[i].SetGoalMark(placement.IsGoalMaterial(board[i]?.Definition));
                 slots[i].SetCombineMark(CombineMarkFor(board[i], ready));
+                slots[i].SetSpotMark(HasSpotEffect(i));
 
                 if (pending != null)
                 {
@@ -523,6 +525,40 @@ namespace PokerDefense.UI
 
             UpdateLabels(pending);
             UpdateRangeRing();
+        }
+
+        // 대기 유닛이나 고른 유닛을 index 칸에 두면 자리에 따른 하우스 룰 효과를 받는지 (전투 중에는 표시하지 않음)
+        bool HasSpotEffect(int index)
+        {
+            HouseRule rule = combat?.CurrentRule;
+            GridBoard board = placement.Board;
+            UnitInstance unit = placement.Pending ?? (selected != NoSelection ? board[selected] : null);
+            if (rule == null || unit == null || combat.IsFighting)
+            {
+                return false;
+            }
+
+            // 빈 칸이 남았으면 합칠 수 없는 유닛 위에는 놓을 수 없음
+            if (placement.Pending != null && board[index] != null && HasEmptySlot() && board.CanPlaceAt(index, unit) == false)
+            {
+                return false;
+            }
+
+            // 조합하면 다른 유닛이 됨
+            if (placement.Pending == null && index != selected && placement.CombinationFor(selected, index) != null)
+            {
+                return false;
+            }
+
+            // 옮긴 뒤의 보드로 봄 (합치면 원래 칸이 비고, 아니면 두 칸을 맞바꿈)
+            UnitInstance[] after = board.Slots.ToArray();
+            if (placement.Pending == null && index != selected)
+            {
+                after[selected] = board.CanMergeSlots(selected, index) ? null : board[index];
+            }
+
+            after[index] = unit;
+            return rule.HasSpotEffect(unit.Definition, after, index);
         }
 
         // 이 유닛이 재료인 조합마다 그 조합의 모양과 색으로 표시를 하나씩 이어 붙임 (없으면 빈 문자열)
@@ -645,6 +681,8 @@ namespace PokerDefense.UI
         float RateOf(UnitInstance unit, int slot) => combat == null ? unit.AttacksPerSecond : combat.RateOf(unit, slot);
         float SituationBonusOf(UnitInstance unit, int slot) => combat == null ? 0f : combat.SituationBonusOf(unit, slot);
 
+        string EffectsOf(int slot) => HouseListText.UnitLine(combat?.CurrentRule, placement.Board[slot].Definition, placement.Board, slot);
+
         // 버튼 interactable·라벨 문구·안내 문구 갱신
         void UpdateLabels(UnitInstance pending)
         {
@@ -664,7 +702,7 @@ namespace PokerDefense.UI
                     }
                     string note = IsCombineMaterial(inspected) == false ? Loc.T("board.note_place")
                         : Loc.T("board.note_combine");
-                    unitCard.Show(placement.Board[inspected], note, combat?.CurrentRule, SituationBonusOf(placement.Board[inspected], inspected), RateOf(placement.Board[inspected], inspected));
+                    unitCard.Show(placement.Board[inspected], note, combat?.CurrentRule, SituationBonusOf(placement.Board[inspected], inspected), RateOf(placement.Board[inspected], inspected), EffectsOf(inspected));
                     return;
                 }
 
@@ -677,7 +715,7 @@ namespace PokerDefense.UI
             if (selected != NoSelection)
             {
                 sellLabel.text = Loc.F("board.retire_hold", placement.RetirePointsOf(placement.Board[selected]));
-                unitCard.Show(placement.Board[selected], MergeHintFor(selected), combat?.CurrentRule, SituationBonusOf(placement.Board[selected], selected), RateOf(placement.Board[selected], selected));
+                unitCard.Show(placement.Board[selected], MergeHintFor(selected), combat?.CurrentRule, SituationBonusOf(placement.Board[selected], selected), RateOf(placement.Board[selected], selected), EffectsOf(selected));
                 return;
             }
 

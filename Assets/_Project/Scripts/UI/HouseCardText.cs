@@ -25,7 +25,14 @@ namespace PokerDefense.UI
         }
 
         // 효과 한 줄 (예: 모든 유닛 공격력 +25%)
-        public static string Effect(HouseStat stat, float value) => Loc.F($"house.stat.{stat}", Value(stat, value));
+        // 커넥터는 한 줄을 다 이었을 때의 값도 적음
+        public static string Effect(HouseStat stat, float value) => stat == HouseStat.ConnectorScale
+            ? Loc.F($"house.stat.{stat}", Value(stat, value), Value(stat, value * HouseRule.ConnectorFullRate))
+            : Loc.F($"house.stat.{stat}", Value(stat, value));
+
+        // 최종 공격력에 곱하는 코어의 값인지
+        public static bool IsScale(HouseStat stat) => stat == HouseStat.UpsetScale || stat == HouseStat.PocketScale
+            || stat == HouseStat.TripsScale || stat == HouseStat.ConnectorScale || stat == HouseStat.IsolatedScale;
 
         // 카드의 페널티 한 줄 (지금 합계 now에서 total이 됨, amount는 카드 한 장의 값)
         // 교체 장수는 줄어든 뒤의 장수까지 적음 (줄어드는 수만 적으면 남는 장수로 읽힘)
@@ -76,6 +83,8 @@ namespace PokerDefense.UI
                 case HouseStat.TripsScale:
                 case HouseStat.PocketScale:
                 case HouseStat.UpsetScale:
+                case HouseStat.ConnectorScale:
+                case HouseStat.IsolatedScale:
                     return $"{1f + value:0.#}";
                 // 인슈어런스로 페널티가 줄면 두 번까지 교체할 수 있음
                 case HouseStat.ExchangeTurns:

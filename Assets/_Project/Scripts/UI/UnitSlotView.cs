@@ -15,6 +15,7 @@ namespace PokerDefense.UI
      * muzzle - 발사 순간의 총구 화염 (총구가 여럿이면 복제해 씀)
      * starLabel - 랭크 별
      * combineMark - 조합할 수 있는 유닛 표시 (같은 조합의 두 재료는 같은 모양과 색)
+     * spotMark - 놓으려는 유닛이 자리에 따라 받는 효과가 있는 칸 표시
      * actionHint - 이 칸을 누르면 일어날 일 (배치·합치기·유닛 교체·이동·교환 등)
      * hitbox - BoardScreen의 Physics2D 클릭 검사 대상 (누를 수 없는 칸은 꺼 둠)
      */
@@ -46,6 +47,10 @@ namespace PokerDefense.UI
         // 조합 표시의 위치 오프셋 (칸 오른쪽 위)과 커졌다 작아지는 정도
         static readonly Vector3 CombineMarkPosition = new Vector3(0.34f, 0.2f, 0f);
         const float CombineMarkPulse = 0.15f;
+
+        // 자리 효과 표시의 위치 오프셋 (칸 왼쪽, 별과 목표 표시와 행동 문구를 피함)과 색
+        static readonly Vector3 SpotMarkPosition = new Vector3(-0.34f, -0.04f, 0f);
+        static readonly Color SpotMarkColor = new Color(0.44f, 0.82f, 0.55f);
 
         // 아트는 칸 높이의 85%로 두고 발끝을 칸 바닥에 붙임
         internal const float ArtScale = 0.85f;
@@ -253,6 +258,30 @@ namespace PokerDefense.UI
             combineMark.textWrappingMode = TextWrappingModes.NoWrap;
             combineMark.text = string.Empty;
             combineMark.gameObject.SetActive(false);
+        }
+
+        TextMeshPro spotMark;
+
+        // 지금 놓거나 옮기려는 유닛이 이 칸에서 자리에 따른 효과를 받으면 표시 (효과 종류와 상관없이 같은 모양)
+        public void SetSpotMark(bool visible)
+        {
+            if (visible && spotMark == null)
+            {
+                spotMark = Instantiate(starLabel, transform);
+                spotMark.name = "SpotMark";
+                spotMark.transform.localPosition = SpotMarkPosition;
+                spotMark.transform.localScale = Vector3.one;
+                spotMark.enableVertexGradient = false;
+                spotMark.fontSize = starLabel.fontSize * 1.8f;
+                spotMark.color = SpotMarkColor;
+                spotMark.text = "+";
+                spotMark.sortingOrder = 8;
+            }
+
+            if (spotMark != null)
+            {
+                spotMark.gameObject.SetActive(visible);
+            }
         }
 
         // 조합 표시를 바꿈 (빈 문자열이면 숨김)

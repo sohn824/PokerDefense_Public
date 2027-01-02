@@ -173,10 +173,16 @@ namespace PokerDefense.Game
         // 코어의 한도 (한 장의 값, 트립스와 포켓 페어는 같음)
         const float MaxKindScale = 0.5f;
         const float MaxUpsetScale = 2f;
+        const float MaxConnectorScale = 0.4f;
+        const float MaxIsolatedScale = 0.7f;
 
         // TripsScale과 PocketScale을 받는 같은 종류 유닛 수 (트립스는 이만큼 이상, 포켓 페어는 정확히 이만큼)
         public const int TripsCount = 3;
         public const int PocketCount = 2;
+
+        // ConnectorScale을 받는, 가로로 이어진 스트레이트 계열 유닛 수와 한 줄을 다 이었을 때 커지는 배수
+        public const int ConnectorCount = 3;
+        public const float ConnectorFullRate = 1.75f;
 
         // RiverPower를 적용하는 공격 간격 (5면 다섯 번째 공격마다)
         public const int RiverShots = 5;
@@ -320,6 +326,10 @@ namespace PokerDefense.Game
                 case HouseStat.TripsScale:
                 case HouseStat.PocketScale:
                     return Mathf.Min(MaxKindScale, value);
+                case HouseStat.ConnectorScale:
+                    return Mathf.Min(MaxConnectorScale, value);
+                case HouseStat.IsolatedScale:
+                    return Mathf.Min(MaxIsolatedScale, value);
                 case HouseStat.Exchange:
                     return Mathf.Max(MinExchange - RoundContext.HandSize, value);
                 default:
@@ -551,34 +561,15 @@ namespace PokerDefense.Game
             return bonus * empty;
         }
 
-        // unit이 slot에 있을 때 상하좌우가 모두 비었으면 공격력 배율에 더하는 값
-        public float IsolatedBonusOf(IReadOnlyList<UnitInstance> slots, int slot)
-        {
-            float bonus = Sum(HouseStat.IsolatedPower);
-            if (bonus == 0f || slot < 0)
-            {
-                return 0f;
-            }
-
-            foreach (int other in NeighborsOf(slot))
-            {
-                if (slots[other] != null)
-                {
-                    return 0f;
-                }
-            }
-
-            return bonus;
-        }
-
-        // 코어 카드로 unit의 최종 공격력에 곱하는 배율 (해당하지 않으면 1)
+        // 코어 카드로 slot에 있는 unit의 최종 공격력에 곱하는 배율 (해당하지 않으면 1, 아직 놓지 않은 유닛이면 slot은 음수)
         // 더하는 효과가 많이 쌓인 뒤에도 묽어지지 않게 따로 곱함
-        public float CoreScaleOf(UnitDefinition unit, IReadOnlyList<UnitInstance> slots)
+        public float CoreScaleOf(UnitDefinition unit, IReadOnlyList<UnitInstance> slots, int slot)
         {
-            return (1f + UpsetScaleOf(unit)) * (1f + TripsScaleOf(unit, slots)) * (1f + PocketScaleOf(unit, slots));
+            return (1f + UpsetScaleOf(unit)) * (1f + TripsScaleOf(unit, slots)) * (1f + PocketScaleOf(unit, slots))
+                * (1f + ConnectorScaleOf(unit, slots, slot)) * (1f + IsolatedScaleOf(slots, slot));
         }
 
-        // 아래 셋은 1을 뺀 값 (조건에 맞지 않으면 0)
+        // 아래 다섯은 1을 뺀 값 (조건에 맞지 않으면 0)
         public float UpsetScaleOf(UnitDefinition unit) => unit.Rarity == UnitRarity.Common ? Sum(HouseStat.UpsetScale) : 0f;
 
         public float TripsScaleOf(UnitDefinition unit, IReadOnlyList<UnitInstance> slots)
@@ -591,6 +582,45 @@ namespace PokerDefense.Game
         {
             float scale = Sum(HouseStat.PocketScale) * ShareOf(FamilyOf(unit), Family.Pair);
             return scale != 0f && SameCount(unit, slots) == PocketCount ? scale : 0f;
+        }
+
+        // 와일드 테이블로 효과만 받는 유닛은 이어진 것으로 보지 않음
+        public float ConnectorScaleOf(UnitDefinition unit, IReadOnlyList<UnitInstance> slots, int slot)
+        {
+            float scale = Sum(HouseStat.ConnectorScale);
+            if (scale == 0f || slot < 0 || (FamilyOf(unit) & Family.Straight) == 0)
+            {
+                return 0f;
+            }
+
+            int column = slot % GridBoard.Columns;
+            int left = column, right = column;
+            while (left > 0 && IsStraight(slots[slot - column + left - 1])) left--;
+            while (right < GridBoard.Columns - 1 && IsStraight(slots[slot - column + right + 1])) right++;
+
+            int count = right - left + 1;
+            return count == GridBoard.Columns ? scale * ConnectorFullRate : count >= ConnectorCount ? scale : 0f;
+        }
+
+        bool IsStraight(UnitInstance unit) => unit != null && (FamilyOf(unit.Definition) & Family.Straight) != 0;
+
+        public float IsolatedScaleOf(IReadOnlyList<UnitInstance> slots, int slot)
+        {
+            float scale = Sum(HouseStat.IsolatedScale);
+            if (scale == 0f || slot < 0)
+            {
+                return 0f;
+            }
+
+            foreach (int other in NeighborsOf(slot))
+            {
+                if (slots[other] != null)
+                {
+                    return 0f;
+                }
+            }
+
+            return scale;
         }
 
         // 보드에서 unit과 같은 종류의 수 (랭크가 달라도 같은 종류)
@@ -687,7 +717,7 @@ namespace PokerDefense.Game
         public float BoardBonusOf(UnitDefinition unit, IReadOnlyList<UnitInstance> slots, int slot)
         {
             return MateBonusOf(unit, slots, slot) + KindBonusOf(slots) + EmptyBonusOf(slots)
-                + IsolatedBonusOf(slots, slot) + TopRowBonusOf(slot) + SqueezeBonusOf(slots, slot)
+                + TopRowBonusOf(slot) + SqueezeBonusOf(slots, slot)
                 + CrowdBonusOf(unit, slots);
         }
 
@@ -728,6 +758,46 @@ namespace PokerDefense.Game
 
         // 보드 배치에 따라 공격 속도 배율에 더하는 값의 합
         public float BoardRateOf(IReadOnlyList<UnitInstance> slots, int slot) => CornerRateOf(slot) + FullRingRateOf(slots, slot);
+
+        // 유닛을 놓은 칸에 따라 받고 못 받고가 갈리는 효과
+        static readonly HouseStat[] SpotStats =
+        {
+            HouseStat.ConnectorScale, HouseStat.IsolatedScale, HouseStat.MatePower,
+            HouseStat.TopRowPower, HouseStat.SqueezePower, HouseStat.CornerRate, HouseStat.FullRingRate,
+        };
+
+        // slot에 있는 unit이 stat으로 받는 값 (유닛마다 받고 못 받고가 갈리는 코어와 자리 효과만, 나머지는 0)
+        public float UnitEffectOf(HouseStat stat, UnitDefinition unit, IReadOnlyList<UnitInstance> slots, int slot)
+        {
+            switch (stat)
+            {
+                case HouseStat.UpsetScale: return UpsetScaleOf(unit);
+                case HouseStat.PocketScale: return PocketScaleOf(unit, slots);
+                case HouseStat.TripsScale: return TripsScaleOf(unit, slots);
+                case HouseStat.ConnectorScale: return ConnectorScaleOf(unit, slots, slot);
+                case HouseStat.IsolatedScale: return IsolatedScaleOf(slots, slot);
+                case HouseStat.MatePower: return MateBonusOf(unit, slots, slot);
+                case HouseStat.TopRowPower: return TopRowBonusOf(slot);
+                case HouseStat.SqueezePower: return SqueezeBonusOf(slots, slot);
+                case HouseStat.CornerRate: return CornerRateOf(slot);
+                case HouseStat.FullRingRate: return FullRingRateOf(slots, slot);
+                default: return 0f;
+            }
+        }
+
+        // slot에 있는 unit이 자리에 따라 받는 효과가 하나라도 있는지
+        public bool HasSpotEffect(UnitDefinition unit, IReadOnlyList<UnitInstance> slots, int slot)
+        {
+            foreach (HouseStat stat in SpotStats)
+            {
+                if (UnitEffectOf(stat, unit, slots, slot) > 0f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         // 웨이브를 시작한 지 elapsed초일 때 공격 속도 배율에 더하는 값
         public float ClockRateOf(float elapsed) => elapsed <= ClockSeconds ? Sum(HouseStat.StealRate) : 0f;

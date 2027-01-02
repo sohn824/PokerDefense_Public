@@ -548,9 +548,9 @@ namespace PokerDefense.Tests
             board.TryPlace(12, new UnitInstance(unit));
 
             HouseRule alone = RuleOf(Card("heads_up"));
-            Assert.AreEqual(0f, alone.IsolatedBonusOf(board.Slots, 0), 0.0001f, "오른쪽에 유닛");
-            Assert.AreEqual(Card("heads_up").Value, alone.IsolatedBonusOf(board.Slots, 12), 0.0001f);
-            Assert.AreEqual(0f, alone.IsolatedBonusOf(board.Slots, -1), 0.0001f, "놓기 전");
+            Assert.AreEqual(0f, alone.IsolatedScaleOf(board.Slots, 0), 0.0001f, "오른쪽에 유닛");
+            Assert.AreEqual(Card("heads_up").Value, alone.IsolatedScaleOf(board.Slots, 12), 0.0001f);
+            Assert.AreEqual(0f, alone.IsolatedScaleOf(board.Slots, -1), 0.0001f, "놓기 전");
 
             HouseRule corner = RuleOf(Card("button"));
             CollectionAssert.AreEqual(new[] { 0, 4, 10, 14 }, Enumerable.Range(-1, GridBoard.SlotCount + 1).Where(slot => corner.CornerRateOf(slot) > 0f));
@@ -784,25 +784,26 @@ namespace PokerDefense.Tests
         {
             UnitDefinition pair = UnitOf(UnitRarity.Common), triple = UnitOf(UnitRarity.Epic);
             HandUnitTable table = TableOf(new[] { (HandCategory.OnePair, pair), (HandCategory.ThreeOfAKind, triple) });
-            var rule = new HouseRule(new[] { Card("pocket_pair"), Card("trips"), Card("upset"), Card("trips") }, table);
+            var rule = new HouseRule(new[] { Card("pocket_pair"), Card("trips"), Card("upset"), Card("trips"), Card("connector"), Card("heads_up") }, table);
             float pocket = 1f + Card("pocket_pair").Value, trips = 1f + Card("trips").Value, upset = 1f + Card("upset").Value;
             var board = new GridBoard();
             void Add(int slot, UnitDefinition unit) => board.TryPlace(slot, new UnitInstance(unit));
 
             Add(0, pair);
-            Assert.AreEqual(upset, rule.CoreScaleOf(pair, board.Slots), 0.0001f, "1기");
+            float alone = 1f + Card("heads_up").Value;
+            Assert.AreEqual(upset * alone, rule.CoreScaleOf(pair, board.Slots, 0), 0.0001f, "1기");
             Add(1, pair);
-            Assert.AreEqual(upset * pocket, rule.CoreScaleOf(pair, board.Slots), 0.0001f, "2기");
+            Assert.AreEqual(upset * pocket, rule.CoreScaleOf(pair, board.Slots, 0), 0.0001f, "2기");
             Add(2, pair);
-            Assert.AreEqual(upset, rule.CoreScaleOf(pair, board.Slots), 0.0001f, "3기면 페어도 아니고 세트 계열도 아님");
+            Assert.AreEqual(upset, rule.CoreScaleOf(pair, board.Slots, 0), 0.0001f, "3기면 페어도 아니고 세트 계열도 아님");
 
             Add(5, triple);
             Add(6, triple);
-            Assert.AreEqual(1f, rule.CoreScaleOf(triple, board.Slots), 0.0001f);
+            Assert.AreEqual(1f, rule.CoreScaleOf(triple, board.Slots, 5), 0.0001f);
             Add(7, triple);
-            Assert.AreEqual(trips, rule.CoreScaleOf(triple, board.Slots), 0.0001f, "두 장을 골라도 한 장 값");
+            Assert.AreEqual(trips, rule.CoreScaleOf(triple, board.Slots, 5), 0.0001f, "두 장을 골라도 한 장 값");
 
-            foreach (string id in new[] { "pocket_pair", "trips", "upset" })
+            foreach (string id in new[] { "pocket_pair", "trips", "upset", "connector", "heads_up" })
             {
                 Assert.IsTrue(HouseCard.CanPick(Card(id), null, 20, 20, true), id);
                 Assert.IsFalse(HouseCard.CanPick(Card(id), rule, 20, 20, true), id);
@@ -813,6 +814,39 @@ namespace PokerDefense.Tests
             UnitDefinition hitter = UnitOf(UnitRarity.Common, 100f);
             Assert.AreEqual(10f * (1f + Card("house_edge").Value) * upset,
                 DamageAfter(new UnitInstance(hitter), fightRule, assets.Enemy(1000000f, 0f), 1), 0.01f);
+        }
+
+        [Test]
+        public void 커넥터는_가로로_이어진_스트레이트_계열만_세고_한_줄을_다_이으면_커진다()
+        {
+            UnitDefinition straight = UnitOf(UnitRarity.Epic), flush = UnitOf(UnitRarity.Epic);
+            HandUnitTable table = TableOf(new[] { (HandCategory.Straight, straight), (HandCategory.Flush, flush) });
+            var rule = new HouseRule(new[] { Card("connector"), Card("wild_table") }, table);
+            float value = Card("connector").Value;
+            var board = new GridBoard();
+            float At(int slot) => rule.ConnectorScaleOf(board[slot].Definition, board.Slots, slot);
+
+            // 첫째 줄 끝의 두 기와 둘째 줄 앞의 한 기는 이어지지 않음
+            foreach (int slot in new[] { 3, 4, 5 }) board.TryPlace(slot, new UnitInstance(straight));
+            Assert.AreEqual(0f, At(4), 0.0001f);
+            Assert.AreEqual(0f, At(5), 0.0001f);
+
+            board.TryPlace(2, new UnitInstance(straight));
+            Assert.AreEqual(value, At(2), 0.0001f, "끝");
+            Assert.AreEqual(value, At(3), 0.0001f, "가운데");
+
+            // 다른 계열이 끼면 끊기고, 와일드 테이블이 있어도 이어 주지 않음
+            board.TryPlace(1, new UnitInstance(flush));
+            board.TryPlace(0, new UnitInstance(straight));
+            Assert.AreEqual(0f, At(0), 0.0001f);
+            Assert.AreEqual(0f, At(1), 0.0001f);
+            Assert.AreEqual(value, At(4), 0.0001f);
+
+            // 아직 놓지 않은 유닛을 그 칸에 두었을 때의 값
+            Assert.AreEqual(value * HouseRule.ConnectorFullRate, rule.ConnectorScaleOf(straight, board.Slots, 1), 0.0001f);
+            Assert.AreEqual(0f, rule.ConnectorScaleOf(straight, board.Slots, -1), 0.0001f);
+            Assert.IsTrue(rule.HasSpotEffect(straight, board.Slots, 1));
+            Assert.IsFalse(rule.HasSpotEffect(flush, board.Slots, 1));
         }
 
         [Test]

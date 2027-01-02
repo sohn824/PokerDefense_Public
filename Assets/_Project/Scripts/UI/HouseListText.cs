@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using PokerDefense.Game;
@@ -24,14 +25,21 @@ namespace PokerDefense.UI
         // 조건을 채워야 받는 효과 (카드 이름, 조건, 지금 받는 값을 적음, 수에 따라 커지면 하나당 값도 적음)
         static readonly HouseStat[] Conditions =
         {
-            HouseStat.UpsetScale, HouseStat.PocketScale, HouseStat.TripsScale,
+            HouseStat.UpsetScale, HouseStat.PocketScale, HouseStat.TripsScale, HouseStat.ConnectorScale, HouseStat.IsolatedScale,
             HouseStat.PotPower, HouseStat.AntePower, HouseStat.RushPower, HouseStat.HandStreakPower, HouseStat.JokerBankPower, HouseStat.KindPower, HouseStat.EmptyPower,
             HouseStat.HighCardPower, HouseStat.CommonPower,
             HouseStat.PairCrowdPower, HouseStat.SetCrowdPower, HouseStat.StraightCrowdPower, HouseStat.FlushCrowdPower,
             HouseStat.TiltPower, HouseStat.ColdCallPower, HouseStat.WildDrawPower, HouseStat.MuckPower, HouseStat.FinalTableRate,
             HouseStat.StandPatPower, HouseStat.BluffPower, HouseStat.ShortStackPower, HouseStat.DeepStackPower,
-            HouseStat.HotHandPower, HouseStat.MatePower, HouseStat.IsolatedPower, HouseStat.CornerRate,
+            HouseStat.HotHandPower, HouseStat.MatePower, HouseStat.CornerRate,
             HouseStat.TopRowPower, HouseStat.SqueezePower, HouseStat.FullRingRate,
+        };
+
+        // 유닛 정보에 적는 효과 (그 유닛이 받고 있는 코어와 자리 효과)
+        static readonly HouseStat[] UnitEffects =
+        {
+            HouseStat.UpsetScale, HouseStat.PocketScale, HouseStat.TripsScale, HouseStat.ConnectorScale, HouseStat.IsolatedScale,
+            HouseStat.MatePower, HouseStat.TopRowPower, HouseStat.SqueezePower, HouseStat.CornerRate, HouseStat.FullRingRate,
         };
 
         // 늘 적용되는 효과 (이로우면 항상 적용, 해로우면 카드 페널티에 적음)
@@ -67,6 +75,29 @@ namespace PokerDefense.UI
             text.Append($"\n\n<size=87%><color={UiStyle.MutedHex}>")
                 .Append(Loc.F("house.list_enemy_hp", house.Picks.Count + 1, HouseCardText.Percent(rule.EnemyHpBonus))).Append("</color></size>");
             return text.ToString();
+        }
+
+        // slot에 있는 unit이 지금 받는 코어와 자리 효과의 이름과 값 (없으면 null)
+        public static string UnitLine(HouseRule rule, UnitDefinition unit, GridBoard board, int slot)
+        {
+            if (rule == null)
+            {
+                return null;
+            }
+
+            var parts = new List<string>();
+            foreach (HouseStat stat in UnitEffects)
+            {
+                float value = rule.UnitEffectOf(stat, unit, board.Slots, slot);
+                if (value > 0f)
+                {
+                    string kind = HouseCardText.IsScale(stat) ? "scale"
+                        : stat == HouseStat.CornerRate || stat == HouseStat.FullRingRate ? "rate" : "power";
+                    parts.Add(Loc.F($"info.effect_{kind}", HouseCardText.Name(CardOf(stat).Id), HouseCardText.Value(stat, value)));
+                }
+            }
+
+            return parts.Count == 0 ? null : string.Join(", ", parts);
         }
 
         // 카드 탭 (높은 등급을 먼저 두고 많이 고른 순서)
@@ -123,14 +154,13 @@ namespace PokerDefense.UI
                 }
 
                 AppendTitle(text, "house.list_conditions", ref titled);
-                int count = CountOf(stat, rule, board, moment);
+                int count = CountOf(stat, rule, board, moment, out float best);
                 // 세는 값마다 더하는 효과는 곱한 합계, 나머지는 조건을 채운 유닛이 받는 값
                 bool perCount = stat == HouseStat.RushPower || stat == HouseStat.HandStreakPower || stat == HouseStat.JokerBankPower
                     || stat == HouseStat.KindPower || stat == HouseStat.EmptyPower
                     || stat == HouseStat.HighCardPower || stat == HouseStat.CommonPower || IsFamilyCrowd(stat);
-                bool scale = stat == HouseStat.UpsetScale || stat == HouseStat.PocketScale || stat == HouseStat.TripsScale;
-                float total = stat == HouseStat.PotPower ? moment.PotPower : stat == HouseStat.AntePower ? moment.AntePower : perCount ? value * count : value;
-                string now = count == 0 ? Loc.T("house.list_off") : (scale ? "×" : string.Empty) + HouseCardText.Value(stat, total);
+                float total = stat == HouseStat.PotPower ? moment.PotPower : stat == HouseStat.AntePower ? moment.AntePower : perCount ? value * count : best > 0f ? best : value;
+                string now = count == 0 ? Loc.T("house.list_off") : (HouseCardText.IsScale(stat) ? "×" : string.Empty) + HouseCardText.Value(stat, total);
                 string label = $"{HouseCardText.Name(CardOf(stat).Id)} <size=87%><color={UiStyle.MutedHex}>{Loc.F($"house.when.{stat}", count, HouseCardText.Value(stat, value))}</color></size>";
                 AppendRow(text, label, now, count == 0 ? UiStyle.MutedHex : ColorOf(value));
             }
@@ -152,8 +182,10 @@ namespace PokerDefense.UI
         }
 
         // 조건부 효과가 세는 수 (연속 클리어, 조커, 종류, 빈칸, 조건을 채운 유닛, 웨이브 조건이면 0이나 1)
-        static int CountOf(HouseStat stat, HouseRule rule, GridBoard board, HouseMoment moment)
+        // best - 조건을 채운 유닛이 받는 가장 큰 값 (유닛을 세지 않는 효과면 0)
+        static int CountOf(HouseStat stat, HouseRule rule, GridBoard board, HouseMoment moment, out float best)
         {
+            best = 0f;
             switch (stat)
             {
                 case HouseStat.RushPower:
@@ -188,7 +220,6 @@ namespace PokerDefense.UI
                 case HouseStat.FlushCrowdPower:
                     return rule.FamilyCount(stat, board.Slots);
                 case HouseStat.CommonPower:
-                case HouseStat.UpsetScale:
                     return HouseRule.CommonCount(board.Slots);
                 case HouseStat.StandPatPower:
                     return moment.IsStandPat ? 1 : 0;
@@ -207,14 +238,8 @@ namespace PokerDefense.UI
                 if (unit != null)
                 {
                     float bonus = stat == HouseStat.HotHandPower ? rule.HotHandBonusOf(unit.Definition, moment)
-                        : stat == HouseStat.MatePower ? rule.MateBonusOf(unit.Definition, board.Slots, slot)
-                        : stat == HouseStat.IsolatedPower ? rule.IsolatedBonusOf(board.Slots, slot)
-                        : stat == HouseStat.PocketScale ? rule.PocketScaleOf(unit.Definition, board.Slots)
-                        : stat == HouseStat.TripsScale ? rule.TripsScaleOf(unit.Definition, board.Slots)
-                        : stat == HouseStat.TopRowPower ? rule.TopRowBonusOf(slot)
-                        : stat == HouseStat.SqueezePower ? rule.SqueezeBonusOf(board.Slots, slot)
-                        : stat == HouseStat.FullRingRate ? rule.FullRingRateOf(board.Slots, slot)
-                        : rule.CornerRateOf(slot);
+                        : rule.UnitEffectOf(stat, unit.Definition, board.Slots, slot);
+                    best = bonus > best ? bonus : best;
                     units += bonus > 0f ? 1 : 0;
                 }
             }

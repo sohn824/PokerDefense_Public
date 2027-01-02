@@ -90,11 +90,12 @@ namespace PokerDefense.Tests
         public void 로열까지_상대_계급을_읽는다()
         {
             Assert.AreEqual("0318" + "02" + "01", Hex(MatchProtocol.EncodeHousePick(2, 1)));
-            string offered = "0317" + "02" + "00002710" + "056100" + "01020304";
-            Assert.IsTrue(MatchProtocol.TryDecodeHouseOffer(Bytes(offered), out MatchHouseOffer offer));
+            int last = HouseCard.All.Count - 1;
+            string Offered(int card) => "0317" + "02" + "00002710" + "05" + card.ToString("x2") + "00" + "01020304";
+            Assert.IsTrue(MatchProtocol.TryDecodeHouseOffer(Bytes(Offered(last)), out MatchHouseOffer offer));
             Assert.AreEqual((2, 10000u, 0x01020304u), (offer.Wave, offer.PickMs, offer.Random));
-            CollectionAssert.AreEqual(new[] { 5, 97, 0 }, offer.Cards);
-            Assert.IsFalse(MatchProtocol.TryDecodeHouseOffer(Bytes(offered.Replace("056100", "056200")), out _), "없는 카드");
+            CollectionAssert.AreEqual(new[] { 5, last, 0 }, offer.Cards);
+            Assert.IsFalse(MatchProtocol.TryDecodeHouseOffer(Bytes(Offered(last + 1)), out _), "없는 카드");
             Assert.IsTrue(MatchProtocol.TryDecodeHouseReveal(Bytes("0319" + "02" + "01" + "ff"), out MatchHouseReveal reveal));
             Assert.AreEqual((2, 1, MatchHouseTurn.NoCard), (reveal.Wave, reveal.Slot, reveal.OpponentSlot));
             Assert.IsFalse(MatchProtocol.TryDecodeHouseReveal(Bytes("0319" + "02" + "03" + "ff"), out _), "없는 자리");

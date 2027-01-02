@@ -115,8 +115,6 @@ namespace PokerDefense.Game
         JokerBankPower,
         // 연속으로 클리어한 웨이브마다 모든 유닛 공격력
         RushPower,
-        // 상하좌우가 모두 빈 유닛의 공격력
-        IsolatedPower,
         // 보드 네 모서리에 있는 유닛의 공격 속도
         CornerRate,
         // 보드에 같은 유닛이 3기 이상인 세트 계열 유닛의 최종 공격력에 곱하는 배율 (코어, 1을 뺀 값)
@@ -194,6 +192,10 @@ namespace PokerDefense.Game
         PocketScale,
         // 일반 등급 유닛
         UpsetScale,
+        // 가로로 이어진 스트레이트 계열 유닛 (한 줄을 다 이으면 커짐)
+        ConnectorScale,
+        // 상하좌우가 모두 빈 유닛
+        IsolatedScale,
     }
 
     /**
@@ -245,7 +247,7 @@ namespace PokerDefense.Game
             Rare("deep_stack", HouseStat.DeepStackPower, 0.1f),
             Rare("table_mate", HouseStat.MatePower, 0.1f),
             Rare("mixed_game", HouseStat.KindPower, 0.008f),
-            Rare("short_handed", HouseStat.EmptyPower, 0.01f),
+            Rare("short_handed", HouseStat.EmptyPower, 0.03f),
             Rare("last_call", HouseStat.LastCallPower, 0.25f),
             Rare("tilt", HouseStat.TiltPower, 0.4f),
             Rare("cold_call", HouseStat.ColdCallPower, 0.15f),
@@ -288,12 +290,13 @@ namespace PokerDefense.Game
             Legendary("hot_hand", HouseStat.HotHandPower, 0.2f),
             Legendary("joker_bank", HouseStat.JokerBankPower, 0.03f),
             Legendary("rush", HouseStat.RushPower, 0.02f),
-            Legendary("heads_up", HouseStat.IsolatedPower, 0.75f),
+            Legendary("heads_up", HouseStat.IsolatedScale, 0.7f),
             Legendary("build_the_pot", HouseStat.PotPower, 0.005f),
             Legendary("hero_call", HouseStat.HeroPower, 2f),
             Legendary("upset", HouseStat.UpsetScale, 2f),
             Legendary("pocket_pair", HouseStat.PocketScale, 0.5f),
             Legendary("trips", HouseStat.TripsScale, 0.5f),
+            Legendary("connector", HouseStat.ConnectorScale, 0.4f),
             Legendary("blind_all_in", HouseStat.AllPower, 0.35f).WithPenalty(HouseStat.Exchange, -1f),
             Legendary("swarm_night", HouseStat.EnemyHp, -0.45f).WithPenalty(HouseStat.EnemyCount, 0.55f),
             Legendary("heavy_night", HouseStat.EnemyCount, -0.35f).WithPenalty(HouseStat.EnemyHp, 0.3f),
