@@ -95,6 +95,8 @@ namespace PokerDefense.UI
         public static readonly Color TabEdge = new Color32(255, 255, 255, 30);
         public static readonly Color RowEven = new Color32(24, 25, 28, 255);
         public static readonly Color RowOdd = new Color32(20, 21, 24, 255);
+        // 목표 조합 표시 (보드의 재료 칸과 조합표가 같이 씀)
+        public static readonly Color Goal = new Color32(99, 255, 228, 255);
         public static readonly Color WindowShade = new Color32(4, 4, 6, 235);
 
         // 글자 크기 네 단계 - 제목 / 행동(버튼) / 본문 / 보조

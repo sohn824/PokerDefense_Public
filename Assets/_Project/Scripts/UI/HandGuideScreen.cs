@@ -16,6 +16,7 @@ namespace PokerDefense.UI
      * "조합" 버튼은 전투 중에는 숨김 (트랙 모서리를 가리고, 전투 중에는 조합할 수 없음)
      * 족보표 - 줄마다 유닛 초상화(소환 원화의 얼굴), 족보 조건, 공격 방식과 ★1 수치
      * 조합표 - 줄마다 결과 유닛 초상화, 재료 두 기(보드에 재료로 쓸 수 있는 유닛이 있으면 초록색), 고정 수치
+     * 목표 조합은 줄 오른쪽 버튼으로만 정하거나 끔 (줄을 눌러도 바뀌지 않음), 정한 목표는 목록 위에 고정해 보여줌
      * 결과 유닛이 이미 보드에 있으면 이름 옆에 "보유"(여러 기면 "보유 N")를 붙임
      * 열려 있는 동안 게임 입력을 끄고 GameSession.SetPaused(true)로 게임을 멈춤
      * 마우스 휠은 포인터 위치와 상관없이 창이 열려 있으면 한 칸에 한 줄씩 목록을 움직임
@@ -85,8 +86,32 @@ namespace PokerDefense.UI
         static readonly Color TabOn = UiStyle.TitleGold;
         static readonly Color TabOff = UiStyle.TextBody;
 
+        // 줄 오른쪽 위 목표 버튼의 크기, 줄 오른쪽 끝·위쪽 끝과의 간격, 위아래로 더 눌리는 범위
+        static readonly Vector2 GoalButtonSize = new Vector2(176f, 52f);
+        const float GoalButtonMargin = 8f;
+        const float GoalButtonPadding = 14f;
+
+        // 정한 목표를 보여주는 줄의 높이와 목록과의 간격
+        const float GoalBarHeight = 76f;
+        const float GoalBarGap = 12f;
+
+        // 줄마다 넣는 목표 버튼과 목표 테두리 (줄이 복제될 수 있어 이름으로 찾음)
+        const string GoalButtonName = "GoalButton";
+        const string GoalFrameName = "GoalFrame";
+
+        // 목록 위에 고정해 두는 현재 목표 줄 (처음 쓸 때 만듦)
+        GameObject goalBar;
+        TMP_Text goalBarLabel;
+        TMP_Text goalClearLabel;
+
+        // 현재 목표 줄이 없을 때의 목록 배치
+        Vector2 listPosition;
+        float listHeight;
+
         void Awake()
         {
+            listPosition = scroll.viewport.anchoredPosition;
+            listHeight = scroll.viewport.rect.height;
             flow = FindAnyObjectByType<GameFlowController>();
             panel.GetComponent<Image>().color = UiStyle.WindowShade;
             var window = title.transform.parent.GetComponent<ArenaPanelGraphic>();
@@ -213,7 +238,12 @@ namespace PokerDefense.UI
                 }
                 baseRowSizes = null;
             }
+            foreach (GameObject row in rows)
+            {
+                AddGoalParts(row.transform);
+            }
             SaveBaseLayout();
+            ShowGoalBar(hands == false && CanSetGoal ? placement.Goal : null);
             float top = 0f;
 
             for (int i = 0; i < rows.Length; i++)
@@ -243,42 +273,157 @@ namespace PokerDefense.UI
             scroll.verticalNormalizedPosition = 1f;
         }
 
-        void BindGoal(int index, HandUnitTable.Combination recipe)
+        bool CanSetGoal => placement != null && GameSession.IsTutorial == false;
+
+        // 줄에 목표 테두리(글 뒤)와 목표 버튼을 넣음 (이미 있으면 그대로)
+        void AddGoalParts(Transform row)
         {
-            var row = rows[index];
-            var button = row.GetComponent<Button>();
-            var background = row.GetComponent<Image>();
-            if (background == null)
+            if (row.Find(GoalButtonName) != null)
             {
-                background = row.AddComponent<Image>();
-                row.transform.Find("Divider").GetComponent<Image>().color = UiStyle.TabEdge;
-            }
-            background.color = index % 2 == 0 ? UiStyle.RowEven : UiStyle.RowOdd;
-            if (recipe == null || placement == null || GameSession.IsTutorial)
-            {
-                if (button != null) button.enabled = false;
                 return;
             }
 
-            if (button == null)
+            var frame = new GameObject(GoalFrameName, typeof(RectTransform), typeof(CanvasRenderer)).AddComponent<ArenaPanelGraphic>();
+            frame.transform.SetParent(row, false);
+            frame.transform.SetAsFirstSibling();
+            frame.rectTransform.anchorMin = Vector2.zero;
+            frame.rectTransform.anchorMax = Vector2.one;
+            frame.rectTransform.sizeDelta = Vector2.zero;
+            frame.SetFinish(ArenaPanelGraphic.Finish.Tab);
+            frame.Configure(UiStyle.TabSelected, UiStyle.Goal, false);
+
+            Button button = CloneButton(row, GoalButtonName);
+            RectTransform rect = (RectTransform)button.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+            rect.anchoredPosition = new Vector2(-GoalButtonMargin, -GoalButtonMargin);
+            button.GetComponent<Image>().raycastPadding = new Vector4(0f, -GoalButtonPadding, 0f, -GoalButtonPadding);
+        }
+
+        // 탭 버튼을 복제해 같은 모양의 작은 버튼을 만듦
+        Button CloneButton(Transform parent, string objectName)
+        {
+            Button button = Instantiate(handTab, parent);
+            button.name = objectName;
+            button.onClick = new Button.ButtonClickedEvent();
+            ((RectTransform)button.transform).sizeDelta = GoalButtonSize;
+            TMP_Text label = button.GetComponentInChildren<TMP_Text>();
+            label.rectTransform.anchorMin = Vector2.zero;
+            label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.sizeDelta = new Vector2(-16f, 0f);
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.fontSizeMax = DetailSize;
+            label.fontSizeMin = DetailSize * 0.8f;
+            label.enableAutoSizing = true;
+            return button;
+        }
+
+        // recipe 줄의 목표 버튼과 테두리를 맞춤 (족보표나 튜토리얼이면 recipe와 관계없이 숨김)
+        void BindGoal(int index, HandUnitTable.Combination recipe)
+        {
+            Transform row = rows[index].transform;
+            var background = row.GetComponent<Image>();
+            if (background == null)
             {
-                button = row.AddComponent<Button>();
-                button.targetGraphic = background;
-                button.navigation = new Navigation { mode = Navigation.Mode.None };
+                background = row.gameObject.AddComponent<Image>();
+                row.Find("Divider").GetComponent<Image>().color = UiStyle.TabEdge;
             }
-            button.enabled = true;
-            if (placement.Goal == recipe)
+            background.color = index % 2 == 0 ? UiStyle.RowEven : UiStyle.RowOdd;
+
+            bool usable = recipe != null && CanSetGoal;
+            bool isGoal = usable && placement.Goal == recipe;
+            var button = row.Find(GoalButtonName).GetComponent<Button>();
+            button.gameObject.SetActive(usable);
+            row.Find(GoalFrameName).gameObject.SetActive(isGoal);
+
+            // 이름이 길면 버튼 앞까지만 쓰도록 줄임
+            TMP_Text rowTitle = titles[index];
+            rowTitle.margin = new Vector4(0f, 0f, usable ? GoalButtonSize.x + GoalButtonMargin : 0f, 0f);
+            rowTitle.textWrappingMode = TextWrappingModes.NoWrap;
+            if (rowTitle.enableAutoSizing == false)
             {
-                background.color = UiStyle.BannerFill;
+                rowTitle.fontSizeMax = rowTitle.fontSize;
+                rowTitle.fontSizeMin = rowTitle.fontSize * 0.7f;
+                rowTitle.enableAutoSizing = true;
             }
+
             button.onClick.RemoveAllListeners();
-            button.onClick.AddListener(() =>
+            if (usable)
             {
-                float position = scroll.verticalNormalizedPosition;
-                placement.SetGoal(placement.Goal == recipe ? null : recipe);
-                Show(Tab.Combinations);
-                scroll.verticalNormalizedPosition = position;
-            });
+                button.GetComponentInChildren<TMP_Text>().text = Loc.T(isGoal ? "guide.goal_clear" : "guide.goal_set");
+                button.GetComponent<ButtonSkin>().StyleTab(isGoal);
+                button.onClick.AddListener(() => ChangeGoal(isGoal ? null : recipe));
+            }
+        }
+
+        // 목표를 바꾸고 보던 위치 그대로 목록을 다시 채움
+        void ChangeGoal(HandUnitTable.Combination recipe)
+        {
+            Vector2 position = scroll.content.anchoredPosition;
+            placement.SetGoal(recipe);
+            Show(Tab.Combinations);
+            float scrollable = Mathf.Max(0f, scroll.content.rect.height - scroll.viewport.rect.height);
+            scroll.content.anchoredPosition = new Vector2(position.x, Mathf.Clamp(position.y, 0f, scrollable));
+        }
+
+        // 목록 위에 현재 목표와 해제 버튼을 보여주고, 그만큼 목록을 줄임 (goal이 null이면 숨김)
+        void ShowGoalBar(HandUnitTable.Combination goal)
+        {
+            if (goalBar == null)
+            {
+                if (goal == null)
+                {
+                    return;
+                }
+                BuildGoalBar();
+            }
+
+            goalBar.SetActive(goal != null);
+            if (goal != null)
+            {
+                string unitName = $"<color={UnitRarityNames.HexOf(goal.result.Rarity)}>{goal.result.DisplayName}</color>";
+                goalBarLabel.text = Loc.F("guide.goal_now", unitName);
+                goalClearLabel.text = Loc.T("guide.goal_clear");
+            }
+
+            float used = goal == null ? 0f : GoalBarHeight + GoalBarGap;
+            RectTransform bar = (RectTransform)scroll.verticalScrollbar.transform;
+            foreach (RectTransform rect in new[] { scroll.viewport, bar })
+            {
+                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, listHeight - used);
+                rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, listPosition.y - used * 0.5f);
+            }
+        }
+
+        void BuildGoalBar()
+        {
+            var plate = new GameObject("GoalBar", typeof(RectTransform), typeof(CanvasRenderer)).AddComponent<ArenaPanelGraphic>();
+            goalBar = plate.gameObject;
+            plate.transform.SetParent(scroll.viewport.parent, false);
+            plate.rectTransform.sizeDelta = new Vector2(((RectTransform)rows[0].transform).rect.width, GoalBarHeight);
+            plate.rectTransform.anchoredPosition = new Vector2(listPosition.x, listPosition.y + (listHeight - GoalBarHeight) * 0.5f);
+            plate.SetFinish(ArenaPanelGraphic.Finish.Tab);
+            plate.Configure(UiStyle.TabSelected, UiStyle.Goal, false);
+
+            goalBarLabel = Instantiate(description, plate.transform);
+            goalBarLabel.name = "Label";
+            goalBarLabel.alignment = TextAlignmentOptions.MidlineLeft;
+            goalBarLabel.textWrappingMode = TextWrappingModes.NoWrap;
+            goalBarLabel.fontSizeMax = goalBarLabel.fontSize;
+            goalBarLabel.fontSizeMin = goalBarLabel.fontSize * 0.7f;
+            goalBarLabel.enableAutoSizing = true;
+            goalBarLabel.rectTransform.anchorMin = Vector2.zero;
+            goalBarLabel.rectTransform.anchorMax = Vector2.one;
+            goalBarLabel.rectTransform.offsetMin = new Vector2(24f, 0f);
+            goalBarLabel.rectTransform.offsetMax = new Vector2(-GoalButtonSize.x - GoalButtonMargin * 2f, 0f);
+
+            Button clear = CloneButton(plate.transform, "Clear");
+            RectTransform rect = (RectTransform)clear.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 0.5f);
+            rect.anchoredPosition = new Vector2(-GoalButtonMargin, 0f);
+            clear.GetComponent<Image>().raycastPadding = new Vector4(0f, -GoalButtonPadding, 0f, -GoalButtonPadding);
+            clear.GetComponent<ButtonSkin>().StyleTab(true);
+            goalClearLabel = clear.GetComponentInChildren<TMP_Text>();
+            clear.onClick.AddListener(() => ChangeGoal(null));
         }
 
         public void Close()
@@ -354,10 +499,11 @@ namespace PokerDefense.UI
             float extra = Mathf.Max(0f, needed - detail.rect.height);
             float height = row.rect.height + extra;
             // 안내 문구가 늘어나도 초상화는 행의 세로 중앙에 둠
+            // 목표 테두리와 버튼은 줄 크기를 따라 스스로 늘어나거나 위쪽에 붙어 있음
             Transform portraitFrame = portraits[index].transform.parent;
             foreach (RectTransform child in row)
             {
-                if (child == portraitFrame)
+                if (child == portraitFrame || child.name == GoalFrameName || child.name == GoalButtonName)
                 {
                     continue;
                 }

@@ -27,6 +27,25 @@ namespace PokerDefense.UI
         // 효과 한 줄 (예: 모든 유닛 공격력 +25%)
         public static string Effect(HouseStat stat, float value) => Loc.F($"house.stat.{stat}", Value(stat, value));
 
+        // 카드의 페널티 한 줄 (지금 합계 now에서 total이 됨, amount는 카드 한 장의 값)
+        // 교체 장수는 줄어든 뒤의 장수까지 적음 (줄어드는 수만 적으면 남는 장수로 읽힘)
+        // 장수로 세는 페널티가 인슈어런스로 실제로는 줄지 않으면 페널티가 없다고 적음
+        public static string Penalty(HouseStat stat, float amount, float now, float total)
+        {
+            if (IsWhole(stat) && total == now)
+            {
+                return Loc.F("house.penalty_none", Name("insurance"));
+            }
+
+            string effect = stat == HouseStat.Exchange
+                ? Loc.F("house.exchange_change", RoundContext.HandSize + now, RoundContext.HandSize + total)
+                : Effect(stat, IsWhole(stat) ? total - now : amount);
+            return Loc.F("house.penalty", effect);
+        }
+
+        // 장수로 세어 정수로만 적용되는 값인지 (인슈어런스로 0.5장씩 줄면 두 장을 골라야 1장이 줄어듦)
+        public static bool IsWhole(HouseStat stat) => stat == HouseStat.Exchange || stat == HouseStat.Spread;
+
         // 배율은 퍼센트, 사거리와 제한 시간은 소수, 나머지는 장수나 마릿수로 부호와 함께 적음 (신화 카드의 기준값과 곱하는 배율은 부호 없이)
         public static string Value(HouseStat stat, float value)
         {

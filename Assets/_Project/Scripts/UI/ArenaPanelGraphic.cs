@@ -27,6 +27,9 @@ namespace PokerDefense.UI
         const float TitleShadeTop = 340f;
         const float TitleShadeFade = 150f;
 
+        // 마지막으로 메시를 그릴 때의 화면 배율 (창 크기가 바뀌면 선 두께를 다시 맞춤)
+        float drawnScale;
+
         float sheen;
 
         public void SetSheen(float progress)
@@ -81,9 +84,24 @@ namespace PokerDefense.UI
             SetVerticesDirty();
         }
 
+        float ScreenScale => canvas == null ? 1f : canvas.rootCanvas.scaleFactor;
+
+        void Update()
+        {
+            if (Mathf.Approximately(drawnScale, ScreenScale) == false)
+            {
+                SetVerticesDirty();
+            }
+        }
+
+        // 선 두께 width를 화면 픽셀의 정수배(최소 1픽셀)로 맞춤
+        // 작은 창에서 두께가 1픽셀보다 얇아지면 놓인 위치에 따라 선이 통째로 사라짐
+        float Line(float width) => Mathf.Max(1f, Mathf.Round(width * drawnScale)) / drawnScale;
+
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
+            drawnScale = Mathf.Max(0.01f, ScreenScale);
 
             Rect r = GetPixelAdjustedRect();
 
@@ -109,16 +127,16 @@ namespace PokerDefense.UI
             if (finish == Finish.UnitInfo)
             {
                 Polygon(vh, r, 12, UiStyle.OddsEdge, UiStyle.OddsEdge);
-                Polygon(vh, Inset(r, 2), 10, UiStyle.BannerFill, UiStyle.BannerFill);
+                Polygon(vh, Inset(r, Line(2)), 10, UiStyle.BannerFill, UiStyle.BannerFill);
                 // 왼쪽 초상화 칸과 본문 사이 구분선
                 float x = r.xMin + 153;
-                Quad(vh, new Rect(x - 1, r.yMin + 14, 1, r.height - 28), UiStyle.Border);
+                Quad(vh, new Rect(x - 1, r.yMin + 14, Line(1), r.height - 28), UiStyle.Border);
                 return;
             }
             if (finish == Finish.Tab)
             {
                 Polygon(vh, r, 8, rim, rim);
-                Polygon(vh, Inset(r, 2), 6, color, color);
+                Polygon(vh, Inset(r, Line(2)), 6, color, color);
                 return;
             }
             if (finish == Finish.Summon || finish == Finish.Mythic)
@@ -134,8 +152,8 @@ namespace PokerDefense.UI
 
             // 바깥 팔각형은 테두리 색, 그 안을 border만큼 줄여 채움 (가장자리에 테두리만 남음)
             Polygon(vh, r, corner, rim, rim);
-            Rect inner = Inset(r, border);
-            DrawFill(vh, inner, Mathf.Max(0f, corner - border), color);
+            float line = border > 0f ? Line(border) : 0f;
+            DrawFill(vh, Inset(r, line), Mathf.Max(0f, corner - line), color);
         }
 
         void DrawFill(VertexHelper vh, Rect rect, float cut, Color fill)
@@ -157,16 +175,16 @@ namespace PokerDefense.UI
 
         // Default가 아닌 마감을 그림
         // 바탕 위 위쪽 164 안에 제목을 두고, 제목 아래에 짧은 샴페인 선 하나로 본문과 나눔
-        static void DrawWindow(VertexHelper vh, Rect r, bool rule)
+        void DrawWindow(VertexHelper vh, Rect r, bool rule)
         {
             Polygon(vh, r, 24, UiStyle.OddsEdge, UiStyle.OddsEdge);
-            Polygon(vh, Inset(r, 2), 22, UiStyle.PanelBg, UiStyle.PanelBg);
+            Polygon(vh, Inset(r, Line(2)), 22, UiStyle.PanelBg, UiStyle.PanelBg);
             if (rule == false)
             {
                 return;
             }
             float y = r.yMax - 164;
-            Quad(vh, new Rect(r.xMin + 60, y, r.width - 120, 1), UiStyle.Border);
+            Quad(vh, new Rect(r.xMin + 60, y, r.width - 120, Line(1)), UiStyle.Border);
             Quad(vh, new Rect(r.center.x - 60, y - 1, 120, 3), UiStyle.Champagne);
         }
 
@@ -186,7 +204,7 @@ namespace PokerDefense.UI
             if (finish == Finish.Badge)
             {
                 Polygon(vh, r, 8, rim, rim);
-                Polygon(vh, Inset(r, 2), 6, color, color);
+                Polygon(vh, Inset(r, Line(2)), 6, color, color);
                 return;
             }
 
@@ -195,7 +213,7 @@ namespace PokerDefense.UI
             Color edge = action ? rim : UiStyle.OddsEdge;
             Color fill = action ? color : banner ? UiStyle.BannerFill : UiStyle.OddsFill;
             float cut = IsTableButton ? 12 : 10;
-            const float lip = 2;
+            float lip = Line(2);
             Polygon(vh, r, cut, edge, edge);
             DrawFill(vh, Inset(r, lip), cut - lip, fill);
             if (finish == Finish.Hud)
@@ -207,10 +225,10 @@ namespace PokerDefense.UI
         }
 
         // 조커 정보 양옆의 세로 구분선
-        static void Divider(VertexHelper vh, float x, Rect r, Color tint)
+        void Divider(VertexHelper vh, float x, Rect r, Color tint)
         {
             Color line = tint * new Color(1f, 1f, 1f, 0.48f);
-            Quad(vh, new Rect(x - 1, r.yMin + 26, 2, r.height - 52), line);
+            Quad(vh, new Rect(x - 1, r.yMin + 26, Line(2), r.height - 52), line);
         }
 
         // 소환 이름판의 금속 테두리와 양쪽 장식에 등급색을 반영함

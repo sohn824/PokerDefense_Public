@@ -268,7 +268,7 @@ namespace PokerDefense.UI
                 goalMark.transform.localPosition = new Vector3(-0.29f, 0.2f, 0f);
                 goalMark.transform.localScale = Vector3.one;
                 goalMark.enableVertexGradient = false;
-                goalMark.color = new Color32(99, 255, 228, 255);
+                goalMark.color = UiStyle.Goal;
                 goalMark.text = Loc.T("slot.goal");
                 goalMark.sortingOrder = 7;
             }

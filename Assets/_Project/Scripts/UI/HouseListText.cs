@@ -21,7 +21,7 @@ namespace PokerDefense.UI
             HouseStat.SummonTwice, HouseStat.DoubleStack, HouseStat.HeroPower, HouseStat.RetireGoal,
         };
 
-        // 조건을 채워야 받는 효과 (카드 이름, 조건, 지금 받는 값을 적음)
+        // 조건을 채워야 받는 효과 (카드 이름, 조건, 지금 받는 값을 적음, 수에 따라 커지면 하나당 값도 적음)
         static readonly HouseStat[] Conditions =
         {
             HouseStat.PotPower, HouseStat.RushPower, HouseStat.HandStreakPower, HouseStat.JokerBankPower, HouseStat.KindPower, HouseStat.EmptyPower,
@@ -125,7 +125,7 @@ namespace PokerDefense.UI
                 bool perCount = stat == HouseStat.RushPower || stat == HouseStat.HandStreakPower || stat == HouseStat.JokerBankPower
                     || stat == HouseStat.KindPower || stat == HouseStat.EmptyPower;
                 string now = count == 0 ? Loc.T("house.list_off") : HouseCardText.Value(stat, stat == HouseStat.PotPower ? moment.PotPower : perCount ? value * count : value);
-                string label = $"{HouseCardText.Name(CardOf(stat).Id)} <size=87%><color={UiStyle.MutedHex}>{Loc.F($"house.when.{stat}", count)}</color></size>";
+                string label = $"{HouseCardText.Name(CardOf(stat).Id)} <size=87%><color={UiStyle.MutedHex}>{Loc.F($"house.when.{stat}", count, HouseCardText.Value(stat, value))}</color></size>";
                 AppendRow(text, label, now, count == 0 ? UiStyle.MutedHex : ColorOf(value));
             }
         }

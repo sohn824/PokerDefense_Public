@@ -198,12 +198,17 @@ namespace PokerDefense.UI
         {
             float now = rule == null || HouseCardText.IsInstant(stat) ? 0f : HouseCardText.Applied(stat, rule.Sum(stat));
             float total = HouseCardText.Applied(stat, HouseRule.SumAfter(rule, stat, amount));
-            // 장수로 세는 값은 실제로 달라지는 만큼 적음 (인슈어런스로 0.5장씩 줄면 두 장을 골라야 1장이 줄어듦)
-            bool whole = stat == HouseStat.Exchange || stat == HouseStat.Spread;
-            string effect = HouseCardText.Effect(stat, whole ? total - now : amount);
-            text.Append($"\n<color={color}>{(penalty ? Loc.F("house.penalty", effect) : effect)}</color>");
+            // 인슈어런스로 실제로는 줄지 않는 페널티는 경고색을 쓰지 않음
+            if (penalty && HouseCardText.IsWhole(stat) && total == now)
+            {
+                color = UiStyle.MutedHex;
+            }
+            string effect = penalty ? HouseCardText.Penalty(stat, amount, now, total)
+                : HouseCardText.Effect(stat, HouseCardText.IsWhole(stat) ? total - now : amount);
+            text.Append($"\n<color={color}>{effect}</color>");
 
-            if (now != 0f)
+            // 교체 장수는 효과 줄에 바뀌기 전과 뒤를 이미 적음
+            if (now != 0f && stat != HouseStat.Exchange)
             {
                 string after = HouseCardText.Value(stat, total);
                 text.Append($"\n<size=82%><color={UiStyle.MutedHex}>{Loc.F("house.now", HouseCardText.Value(stat, now), after)}</color></size>");
