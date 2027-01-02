@@ -14,7 +14,7 @@ namespace PokerDefense.UI
      * art - 유닛 아트
      * muzzle - 발사 순간의 총구 화염 (총구가 여럿이면 복제해 씀)
      * starLabel - 랭크 별
-     * combineMark - 조합할 수 있는 유닛 표시 (같은 조합의 두 재료는 같은 색)
+     * combineMark - 조합할 수 있는 유닛 표시 (같은 조합의 두 재료는 같은 모양과 색)
      * actionHint - 이 칸을 누르면 일어날 일 (배치·합치기·유닛 교체·이동·교환 등)
      * hitbox - BoardScreen의 Physics2D 클릭 검사 대상 (누를 수 없는 칸은 꺼 둠)
      */

@@ -57,8 +57,8 @@ namespace PokerDefense.UI
         const float ShakePromoteMax = 0.06f;
         const float ShakePromoteMaxSeconds = 0.3f;
 
-        // 조합 표시에 쓰는 글자와 레시피별 색 (같은 조합의 두 재료를 같은 색으로 이음)
-        const string CombineSymbol = "◆";
+        // 조합 표시의 레시피별 모양과 색 (같은 조합의 두 재료에 같은 모양과 색을 붙임, 색을 구분하기 어려워도 모양으로 짝을 찾음)
+        static readonly string[] CombineSymbols = { "◆", "●", "▲", "■", "▼" };
         static readonly string[] CombineColors = { "#C98BFF", "#5FE3FF", "#FF9A3D", "#7DFF8A", "#FF7DB8" };
 
         int selected = NoSelection;
@@ -512,7 +512,7 @@ namespace PokerDefense.UI
             UpdateRangeRing();
         }
 
-        // 이 유닛이 재료인 조합마다 그 조합의 색으로 표시를 하나씩 이어 붙임 (없으면 빈 문자열)
+        // 이 유닛이 재료인 조합마다 그 조합의 모양과 색으로 표시를 하나씩 이어 붙임 (없으면 빈 문자열)
         static string CombineMarkFor(UnitInstance unit, List<HandUnitTable.Combination> ready)
         {
             string mark = string.Empty;
@@ -521,7 +521,7 @@ namespace PokerDefense.UI
             {
                 if (ready[i].Uses(unit))
                 {
-                    mark += $"<color={CombineColors[i % CombineColors.Length]}>{CombineSymbol}</color>";
+                    mark += $"<color={CombineColors[i % CombineColors.Length]}>{CombineSymbols[i % CombineSymbols.Length]}</color>";
                 }
             }
 

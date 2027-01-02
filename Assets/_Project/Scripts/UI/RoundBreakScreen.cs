@@ -209,7 +209,7 @@ namespace PokerDefense.UI
 
                 if (string.IsNullOrEmpty(left) == false)
                 {
-                    line += Loc.F("break.left", left);
+                    line += Loc.F("break.left", left) + AdviceText(s);
                 }
             }
 
@@ -226,6 +226,23 @@ namespace PokerDefense.UI
             }
 
             return line;
+        }
+
+        // 가장 많이 남은 적의 특성과 유리한 공격 방식 (따로 없는 적이면 빈 문자열)
+        static string AdviceText(GameFlowController.RoundSummary s)
+        {
+            CombatContext.UnresolvedCount most = s.Unresolved[0];
+
+            for (int i = 1; i < s.Unresolved.Count; i++)
+            {
+                if (s.Unresolved[i].Total > most.Total)
+                {
+                    most = s.Unresolved[i];
+                }
+            }
+
+            string advice = EnemyTypeNames.AdviceOf(most.Type);
+            return string.IsNullOrEmpty(advice) ? string.Empty : Loc.F("break.left_advice", EnemyTypeNames.Of(most.Type), advice);
         }
 
         // 새 Act의 적 예고 문구 (Act 2~5, 그 외는 빈 문자열)

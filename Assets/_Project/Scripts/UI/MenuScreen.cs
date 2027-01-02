@@ -641,15 +641,14 @@ namespace PokerDefense.UI
             PlaceTitleItem(matchButton.transform, 0f, -90f, 720f, 104f);
             matchButton.GetComponent<ButtonSkin>().StyleAction(false);
 
-            // 네 개일 때는 일본어 글자가 가장 긴 튜토리얼 칸을 넓힘
+            // 시작 버튼과 같은 너비를 버튼 수만큼 똑같이 나눔
             const float gap = 16f;
             Button[] row = { tutorialButton, optionsButton, helpButton, quitButton };
-            float[] widths = quit ? new[] { 206f, 158f, 150f, 158f } : new[] { 230f, 229f, 229f };
-            float left = -360f;
-            for (int i = 0; i < widths.Length; i++)
+            int count = quit ? 4 : 3;
+            float width = (720f - gap * (count - 1)) / count;
+            for (int i = 0; i < count; i++)
             {
-                PlaceTitleItem(row[i].transform, left + widths[i] * 0.5f, -214f, widths[i], 96f);
-                left += widths[i] + gap;
+                PlaceTitleItem(row[i].transform, -360f + width * 0.5f + (width + gap) * i, -214f, width, 96f);
             }
         }
 

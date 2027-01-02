@@ -177,7 +177,7 @@ namespace PokerDefense.UI
             AudioManager.Instance?.Play(AudioManager.Sfx.HandMid);
         }
 
-        // 등급과 이름, 효과, 붉은 페널티, 이미 쌓인 값이 있으면 고른 뒤 합계
+        // 등급과 이름, 효과, 붉은 페널티(앞에 "페널티"를 붙임), 이미 쌓인 값이 있으면 고른 뒤 합계
         static string CardText(HouseCard card, HouseRule rule)
         {
             UnitRarity rarity = HouseCardText.RarityOf(card.Grade);
@@ -188,19 +188,20 @@ namespace PokerDefense.UI
 
             if (card.PenaltyStat.HasValue)
             {
-                AppendEffect(text, card.PenaltyStat.Value, HouseRule.PenaltyOf(rule, card), rule, UiStyle.WarningHex);
+                AppendEffect(text, card.PenaltyStat.Value, HouseRule.PenaltyOf(rule, card), rule, UiStyle.WarningHex, true);
             }
 
             return text.ToString();
         }
 
-        static void AppendEffect(StringBuilder text, HouseStat stat, float amount, HouseRule rule, string color)
+        static void AppendEffect(StringBuilder text, HouseStat stat, float amount, HouseRule rule, string color, bool penalty = false)
         {
             float now = rule == null || HouseCardText.IsInstant(stat) ? 0f : HouseCardText.Applied(stat, rule.Sum(stat));
             float total = HouseCardText.Applied(stat, HouseRule.SumAfter(rule, stat, amount));
             // 장수로 세는 값은 실제로 달라지는 만큼 적음 (인슈어런스로 0.5장씩 줄면 두 장을 골라야 1장이 줄어듦)
             bool whole = stat == HouseStat.Exchange || stat == HouseStat.Spread;
-            text.Append($"\n<color={color}>{HouseCardText.Effect(stat, whole ? total - now : amount)}</color>");
+            string effect = HouseCardText.Effect(stat, whole ? total - now : amount);
+            text.Append($"\n<color={color}>{(penalty ? Loc.F("house.penalty", effect) : effect)}</color>");
 
             if (now != 0f)
             {

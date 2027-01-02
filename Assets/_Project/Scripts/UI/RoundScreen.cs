@@ -654,7 +654,7 @@ namespace PokerDefense.UI
             statusLabel.text = jokerPicked ? Loc.F("round.joker_press", HandCategoryNames.Of(jokerCategory))
                 : lockedPicked > 0 ? Loc.T("round.locked_joker_only")
                 : picked > controller.ExchangeableCount ? Loc.F("round.exchange_limit_status", controller.ExchangeableCount)
-                : picked > 0 ? BoardTarget() ?? Loc.F("round.picked_exchange", picked)
+                : picked > 0 ? (BoardTarget() ?? Loc.F("round.picked_exchange", picked)) + (GuideProgress.IsLearning ? "\n" + Loc.T("round.exchange_once") : "")
                 : GuideProgress.IsLearning == false ? Loc.F("round.status_free", summon, controller.ExchangeableCount)
                 : JokerOnly() ? Loc.F("round.status_joker", summon)
                 : controller.ExchangeableCount > 0 ? Loc.F("round.status_exchange", summon)

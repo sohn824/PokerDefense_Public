@@ -30,6 +30,15 @@ namespace PokerDefense.UI
             _ => Loc.T("enemy_trait.normal"),
         };
 
+        // 이 적을 막는 데 유리한 공격 방식 한 줄 (일반 적과 보스는 따로 없어 빈 문자열)
+        public static string AdviceOf(EnemyType type) => type switch
+        {
+            EnemyType.Swarm => Loc.T("enemy_advice.swarm"),
+            EnemyType.Runner => Loc.T("enemy_advice.runner"),
+            EnemyType.Tank => Loc.T("enemy_advice.tank"),
+            _ => string.Empty,
+        };
+
         // 처리하지 못한 적을 표현하는 한 줄의 문자열을 만듦 (없으면 빈 문자열)
         public static string Unresolved(IReadOnlyList<CombatContext.UnresolvedCount> unresolved)
         {

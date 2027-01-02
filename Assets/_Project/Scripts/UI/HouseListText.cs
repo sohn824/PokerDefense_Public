@@ -79,7 +79,7 @@ namespace PokerDefense.UI
                 text.Append($"<color={UnitRarityNames.HexOf(HouseCardText.RarityOf(card.Grade))}><b>{HouseCardText.Name(card.Id)}</b></color>");
                 text.Append(group.Count() > 1 ? $" x{group.Count()}" : string.Empty);
                 text.Append($"\n<size=82%><color={UiStyle.MutedHex}>{HouseCardText.Effect(card.Stat, card.Value)}");
-                text.Append(card.PenaltyStat.HasValue ? $"\n{HouseCardText.Effect(card.PenaltyStat.Value, card.Penalty)}" : string.Empty);
+                text.Append(card.PenaltyStat.HasValue ? $"\n{Loc.F("house.penalty", HouseCardText.Effect(card.PenaltyStat.Value, card.Penalty))}" : string.Empty);
                 text.Append("</color></size>");
             }
 
