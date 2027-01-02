@@ -26,9 +26,9 @@ Material:
     m_Ints: []
     m_Floats:
     - _Count: 24
-    - _Slant: 0.5
+    - _Slant: 0.32
     - _Speed: 0.8
-    - _Thickness: 0.2
+    - _Thickness: 0.105
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1

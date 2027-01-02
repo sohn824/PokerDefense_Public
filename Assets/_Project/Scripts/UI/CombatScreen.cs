@@ -146,8 +146,8 @@ namespace PokerDefense.UI
 
         // 적 경로 Flow 연출용 상수
         const int FlowSegments = 160;
-        const float FlowWidth = 0.45f;
-        static readonly Color FlowColor = new Color(1f, 0.85f, 0.5f, 0.45f);
+        const float FlowWidth = 0.34f;
+        static readonly Color FlowColor = new Color(0.9f, 0.78f, 0.58f, 0.26f);
 
         // 보스 Aura 연출용 상수
         // AuraWidth - 몸통 크기에 곱하는 가로 배수
