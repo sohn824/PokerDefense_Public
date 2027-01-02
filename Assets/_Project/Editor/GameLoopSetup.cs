@@ -302,7 +302,7 @@ namespace PokerDefense.Editor
                 RectTransform bg = Rect("ArenaBackground", canvas, Vector2.zero, Vector2.zero);
                 Stretch(bg);
                 Image art = bg.gameObject.AddComponent<Image>();
-                art.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/Stage/TitleRoyalTrio.png");
+                art.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/Stage/PokerDefenseTitle.png");
                 art.raycastTarget = false;
             }
 
@@ -313,8 +313,7 @@ namespace PokerDefense.Editor
             Set(menu, "home", title ? home.gameObject : null);
             if (title)
             {
-                Label("Title", home, "포커 디펜스", new Vector2(0f, 370f), new Vector2(780f, 130f), 80f);
-                Label("Subtitle", home, "최고의 패로 끝까지 버텨라", new Vector2(0f, 250f), new Vector2(780f, 80f), UiStyle.BodySize);
+                Label("Title", home, "POKER DEFENSE", new Vector2(0f, 370f), new Vector2(780f, 130f), 80f);
                 Set(menu, "startButton", Button("Start", home, "게임 시작", 70f, UiStyle.ButtonPrimary));
             }
             else

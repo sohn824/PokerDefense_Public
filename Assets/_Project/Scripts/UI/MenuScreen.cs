@@ -171,17 +171,12 @@ namespace PokerDefense.UI
             overlay.SetActive(false);
             if (startButton != null)
             {
-                startButton.onClick.AddListener(StartNewGame);
+                startButton.onClick.AddListener(OpenStartMenu);
+                ArrangeTitle(CanQuit);
             }
             if (continueButton != null)
             {
-                bool hasSave = new RunSaveStore(RunSaver.SaveDirectory).Exists;
-                // 버튼 배치가 늘 같도록 숨기지 않고, 저장이 없으면 회색으로 눌리지 않게만 함
-                continueButton.interactable = hasSave;
                 continueButton.onClick.AddListener(GameSession.LoadContinue);
-                // 이어하기와 나란히 있을 때는 무엇이 다른지 드러나게 "새 게임"으로 부름
-                startButton.GetComponentInChildren<TMP_Text>().text = hasSave ? Loc.T("menu.new_game") : Loc.T("menu.start_game");
-                ArrangeTitle(hasSave, CanQuit);
             }
             if (tutorialButton != null)
             {
@@ -197,19 +192,13 @@ namespace PokerDefense.UI
             }
             if (newGameConfirmButton != null)
             {
-                newGameConfirmButton.onClick.AddListener(() =>
-                {
-                    new RunSaveStore(RunSaver.SaveDirectory).Delete();
-                    LoadNewGame(houseRulesSelected);
-                });
-                newGameCancelButton.onClick.AddListener(Close);
+                newGameConfirmButton.onClick.AddListener(RequestNewGame);
+                newGameCancelButton.onClick.AddListener(BackFromStartMenu);
             }
             if (classicModeButton != null)
             {
                 classicModeButton.onClick.AddListener(() => SelectMode(false));
                 houseModeButton.onClick.AddListener(() => SelectMode(true));
-                classicModeButton.GetComponentInChildren<TMP_Text>().text = Loc.T("menu.mode_classic");
-                houseModeButton.GetComponentInChildren<TMP_Text>().text = Loc.T("menu.house_rules");
             }
             if (menuButton != null)
             {
@@ -223,6 +212,8 @@ namespace PokerDefense.UI
             {
                 titleButton.onClick.AddListener(RequestTitle);
             }
+            optionsButton.GetComponentInChildren<TMP_Text>(true).text = Loc.T("menu.options");
+            optionsPage.transform.Find("Title").GetComponent<TMP_Text>().text = Loc.T("menu.options");
             optionsButton.onClick.AddListener(OpenOptions);
             helpButton.onClick.AddListener(() => Show(helpPage));
             // 종료 버튼은 PC·에디터에서만 보이도록 함
@@ -635,18 +626,19 @@ namespace PokerDefense.UI
             Show(pausePage);
         }
 
-        // 저장 유무와 종료 버튼 유무에 맞춰 타이틀 버튼 자리와 모양을 잡음
-        // 저장이 있으면 이어하기가 크게 위로, 없으면 게임 시작이 위로 감
-        // 둘째 줄은 나머지 하나와 대전, 셋째 줄은 튜토리얼과 옵션·도움말·종료
-        public void ArrangeTitle(bool hasSave, bool quit)
+        // 저장 유무와 관계없이 타이틀의 시작 버튼은 같은 자리에 둔다.
+        public void ArrangeTitle(bool quit)
         {
-            Button main = hasSave ? continueButton : startButton;
-            Button alternate = hasSave ? startButton : continueButton;
-            PlaceTitleItem(main.transform, 0f, 42f, 720f, 116f);
-            PlaceTitleItem(alternate.transform, -185f, -90f, 350f, 104f);
-            main.GetComponent<ButtonSkin>().StyleAction(true);
-            alternate.GetComponent<ButtonSkin>().StyleAction(false);
-            PlaceTitleItem(matchButton.transform, 185f, -90f, 350f, 104f);
+            TMP_Text title = home.transform.Find("Title").GetComponent<TMP_Text>();
+            title.text = "POKER DEFENSE";
+            title.color = UiStyle.TitleLogo;
+            title.characterSpacing = 5f;
+            PlaceTitleItem(title.transform, 0f, 233f, 834f, 120f);
+
+            startButton.GetComponentInChildren<TMP_Text>(true).text = Loc.T("menu.start_game");
+            PlaceTitleItem(startButton.transform, 0f, 42f, 720f, 116f);
+            startButton.GetComponent<ButtonSkin>().StyleAction(true);
+            PlaceTitleItem(matchButton.transform, 0f, -90f, 720f, 104f);
             matchButton.GetComponent<ButtonSkin>().StyleAction(false);
 
             // 네 개일 때는 일본어 글자가 가장 긴 튜토리얼 칸을 넓힘
@@ -673,19 +665,106 @@ namespace PokerDefense.UI
             rect.sizeDelta = new Vector2(width, height);
         }
 
-        // 새 게임 창을 열어 클래식·하우스 룰 중 하나를 고르게 함 (처음에는 클래식)
-        // 이어할 저장이 있으면 사라진다는 경고도 함께 보여줌
-        void StartNewGame()
+#if UNITY_EDITOR
+        // 편집 화면에서는 저장 파일을 읽지 않고 모든 선택지를 보여준다.
+        public void PreviewTitleLayout()
         {
-            if (newGamePage == null)
+            var subtitle = home.transform.Find("Subtitle");
+            if (subtitle != null)
             {
-                LoadNewGame(false);
+                DestroyImmediate(subtitle.gameObject);
+            }
+            continueButton.transform.SetParent(newGamePage.transform, false);
+            continueButton.transform.SetSiblingIndex(1);
+            ArrangeTitle(true);
+            optionsButton.GetComponentInChildren<TMP_Text>(true).text = Loc.T("menu.options");
+            optionsPage.transform.Find("Title").GetComponent<TMP_Text>().text = Loc.T("menu.options");
+            startButton.GetComponentInChildren<TMP_Text>(true).color = UiStyle.Ink;
+            continueButton.GetComponentInChildren<TMP_Text>(true).color = UiStyle.Ink;
+            newGameCancelButton.GetComponent<ButtonSkin>().StyleTab(false);
+            SelectMode(false);
+            ArrangeStartMenu(true, false);
+        }
+#endif
+
+        bool confirmingOverwrite;
+
+        void OpenStartMenu()
+        {
+            SelectMode(false);
+            ArrangeStartMenu(new RunSaveStore(RunSaver.SaveDirectory).Exists, false);
+            Show(newGamePage);
+        }
+
+        void ArrangeStartMenu(bool hasSave, bool confirm)
+        {
+            confirmingOverwrite = confirm;
+            bool offerContinue = hasSave && !confirm;
+            float height = confirm ? 680f : offerContinue ? 1120f : 880f;
+            StyleWindow(newGamePage, height);
+            var title = newGamePage.transform.Find("Title").GetComponent<TMP_Text>();
+            title.text = Loc.T(confirm ? "scene.new_game_confirm" : "menu.start_game");
+            continueButton.gameObject.SetActive(offerContinue);
+            continueButton.GetComponentInChildren<TMP_Text>(true).text = Loc.T("scene.resume_save");
+            continueButton.GetComponent<ButtonSkin>().StyleAction(true);
+            CenterStartItem(continueButton.transform, 300f, 700f, 116f);
+            newGameWarning.gameObject.SetActive(offerContinue);
+            newGameWarning.text = Loc.T("menu.new_game");
+            newGameWarning.color = UiStyle.TitleGold;
+            CenterStartItem(newGameWarning.transform, 151f, 700f, 60f);
+
+            classicModeButton.GetComponentInChildren<TMP_Text>(true).text = Loc.T("menu.mode_classic");
+            houseModeButton.GetComponentInChildren<TMP_Text>(true).text = Loc.T("menu.house_rules");
+            newGameCancelButton.GetComponentInChildren<TMP_Text>(true).text = Loc.T("scene.back");
+            classicModeButton.gameObject.SetActive(!confirm);
+            houseModeButton.gameObject.SetActive(!confirm);
+            float tabsY = offerContinue ? 47f : 165f;
+            ((RectTransform)classicModeButton.transform).anchoredPosition = new Vector2(-180f, tabsY);
+            ((RectTransform)houseModeButton.transform).anchoredPosition = new Vector2(180f, tabsY);
+            modeDescription.text = Loc.T(confirm ? "scene.new_game_warning"
+                : houseRulesSelected ? "menu.mode_house_desc" : "menu.mode_classic_desc");
+            modeDescription.enableAutoSizing = true;
+            modeDescription.fontSizeMax = UiStyle.BodySize;
+            modeDescription.fontSizeMin = 25f;
+            CenterStartItem(modeDescription.transform, confirm ? 66f : tabsY - 171f, 814f, 192f);
+
+            newGameConfirmButton.GetComponentInChildren<TMP_Text>(true).text = Loc.T("scene.new_game_start");
+            newGameConfirmButton.GetComponent<ButtonSkin>().StyleAction(!offerContinue);
+            CenterStartItem(newGameConfirmButton.transform, -height / 2 + 260f, 700f, 116f);
+            CenterStartItem(newGameCancelButton.transform, -height / 2 + 116f, 700f, 110f);
+        }
+
+        static void CenterStartItem(Transform item, float y, float width, float height)
+        {
+            var rect = (RectTransform)item;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(0f, y);
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        void RequestNewGame()
+        {
+            var store = new RunSaveStore(RunSaver.SaveDirectory);
+            if (store.Exists)
+            {
+                if (!confirmingOverwrite)
+                {
+                    ArrangeStartMenu(true, true);
+                    return;
+                }
+                store.Delete();
+            }
+            LoadNewGame(houseRulesSelected);
+        }
+
+        void BackFromStartMenu()
+        {
+            if (confirmingOverwrite)
+            {
+                ArrangeStartMenu(new RunSaveStore(RunSaver.SaveDirectory).Exists, false);
                 return;
             }
-
-            newGameWarning.gameObject.SetActive(new RunSaveStore(RunSaver.SaveDirectory).Exists);
-            SelectMode(false);
-            Show(newGamePage);
+            Close();
         }
 
         // 고른 모드를 탭 모양으로 강조하고 그 모드의 설명을 보여줌
@@ -788,6 +867,10 @@ namespace PokerDefense.UI
             if (languagePage.activeSelf)
             {
                 OpenOptions();
+            }
+            else if (newGamePage != null && newGamePage.activeSelf)
+            {
+                BackFromStartMenu();
             }
             else if (titleScene || pausePage.activeSelf)
             {

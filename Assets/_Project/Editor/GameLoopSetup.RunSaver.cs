@@ -91,7 +91,7 @@ namespace PokerDefense.Editor
             EditorSceneManager.SaveScene(title);
         }
 
-        // 타이틀 홈에 이어하기 버튼을, 메뉴 오버레이에 새 게임 확인 창을 만들어 MenuScreen에 연결
+        // 시작 창에 이어하기와 새 게임 버튼을 함께 만든다.
         // 버튼 자리는 InstallTitleLayout이 잡음
         static void InstallContinueMenu(MenuScreen menu, RectTransform home, RectTransform overlay)
         {
@@ -100,7 +100,6 @@ namespace PokerDefense.Editor
             {
                 UnityEngine.Object.DestroyImmediate(oldContinue.gameObject);
             }
-            Set(menu, "continueButton", Button("Continue", home, "이어하기", 70f, UiStyle.ButtonPrimary));
 
             Transform oldPage = overlay.Find("NewGame");
             if (oldPage != null)
@@ -108,11 +107,13 @@ namespace PokerDefense.Editor
                 UnityEngine.Object.DestroyImmediate(oldPage.gameObject);
             }
             RectTransform page = Page("NewGame", overlay);
+            Set(menu, "continueButton", Button("Continue", page, "이어하기", 300f, UiStyle.ButtonPrimary));
             Label("Title", page, "새 게임을 시작할까요?", new Vector2(0f, 260f), new Vector2(800f, 130f), 58f);
             Label("Body", page, "진행 중인 게임이 사라지고\n처음부터 시작합니다.", new Vector2(0f, 80f), new Vector2(780f, 160f), UiStyle.BodySize);
             Set(menu, "newGamePage", page.gameObject);
             Set(menu, "newGameConfirmButton", Button("NewGameConfirm", page, "새 게임 시작", -110f, UiStyle.ButtonDanger));
             Set(menu, "newGameCancelButton", Button("NewGameCancel", page, "돌아가기", -270f, UiStyle.ButtonSecondary));
+            InstallNewGameModes(menu);
         }
     }
 }

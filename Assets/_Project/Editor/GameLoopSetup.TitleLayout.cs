@@ -28,7 +28,7 @@ namespace PokerDefense.Editor
         }
 
         // 타이틀 그림을 화면에 꽉 채우고 홈 버튼을 아래 테이블 위에 배치함
-        // 편집 화면은 저장 없음·종료 버튼 있음 기준이고, 실행 중에는 MenuScreen이 실제 상태로 다시 잡음
+        // 편집 화면에서 시작 메뉴의 이어하기와 새 게임을 모두 확인할 수 있게 함
         static void InstallTitleLayout(MenuScreen menu)
         {
             SerializedObject so = new SerializedObject(menu);
@@ -47,31 +47,16 @@ namespace PokerDefense.Editor
             Stretch(home);
             home.GetComponent<ArenaPanelGraphic>().SetFinish(ArenaPanelGraphic.Finish.TitleShade);
 
-            // 제목과 부제는 굵은 글꼴에 어두운 외곽선·그림자를 넣어 그림 위에서도 읽히게 함
+            // 제목은 굵은 글꼴에 어두운 외곽선·그림자를 넣어 그림 위에서도 읽히게 함
             TMP_FontAsset bold = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TitleFontPath);
             Material outlined = TitleTextMaterial(bold);
             TMP_Text titleText = home.Find("Title").GetComponent<TMP_Text>();
-            MenuScreen.PlaceTitleItem(titleText.rectTransform, 0f, 249f, 850f, 120f);
             titleText.font = bold;
             titleText.fontSharedMaterial = outlined;
             titleText.enableAutoSizing = true;
             titleText.fontSizeMin = 52f;
             titleText.fontSizeMax = 104f;
             titleText.textWrappingMode = TextWrappingModes.NoWrap;
-            titleText.color = UiStyle.TitleLogo;
-            titleText.characterSpacing = 3f;
-            TMP_Text subtitle = home.Find("Subtitle").GetComponent<TMP_Text>();
-            MenuScreen.PlaceTitleItem(subtitle.rectTransform, 0f, 160f, 780f, 62f);
-            subtitle.font = bold;
-            subtitle.fontSharedMaterial = outlined;
-            subtitle.fontSize = 38f;
-            subtitle.enableAutoSizing = true;
-            subtitle.fontSizeMin = 28f;
-            subtitle.fontSizeMax = 38f;
-            subtitle.textWrappingMode = TextWrappingModes.NoWrap;
-            subtitle.color = UiStyle.TitleTagline;
-            subtitle.characterSpacing = 2f;
-
             Transform oldTutorial = home.Find("Tutorial");
             if (oldTutorial != null)
             {
@@ -93,7 +78,7 @@ namespace PokerDefense.Editor
                 label.textWrappingMode = TextWrappingModes.NoWrap;
                 label.margin = new Vector4(10f, 0f, 10f, 0f);
             }
-            menu.ArrangeTitle(false, true);
+            menu.PreviewTitleLayout();
             EditorUtility.SetDirty(menu);
             EditorSceneManager.MarkSceneDirty(menu.gameObject.scene);
         }
@@ -111,11 +96,13 @@ namespace PokerDefense.Editor
             EditorSceneManager.SaveOpenScenes();
             UnityEngine.SceneManagement.Scene title = EditorSceneManager.OpenScene(Scenes + "Title.unity");
             font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BodyFontPath);
-            InstallNewGameModes(UnityEngine.Object.FindAnyObjectByType<MenuScreen>());
+            var menu = UnityEngine.Object.FindAnyObjectByType<MenuScreen>();
+            InstallNewGameModes(menu);
+            menu.PreviewTitleLayout();
             EditorSceneManager.SaveScene(title);
         }
 
-        // 위에서부터 제목, 모드 버튼 둘, 모드 설명, 저장 경고, 시작·돌아가기 순서로 놓음
+        // 이어하기와 새 게임을 한 창에 배치한다.
         // 창 높이·제목 위치는 실행 중에 MenuScreen.StylePage가 같은 값으로 다시 잡음
         static void InstallNewGameModes(MenuScreen menu)
         {
@@ -145,11 +132,6 @@ namespace PokerDefense.Editor
             description.textWrappingMode = TextWrappingModes.Normal;
 
             TMP_Text warning = page.Find("Body").GetComponent<TMP_Text>();
-            Place(warning.transform, new Vector2(0f, -15f), new Vector2(780f, 100f));
-            warning.color = UiStyle.TextMuted;
-            Place(page.Find("NewGameConfirm"), new Vector2(0f, -160f), new Vector2(700f, 116f));
-            Place(page.Find("NewGameCancel"), new Vector2(0f, -310f), new Vector2(700f, 116f));
-
             Set(menu, "classicModeButton", classic);
             Set(menu, "houseModeButton", house);
             Set(menu, "modeDescription", description);

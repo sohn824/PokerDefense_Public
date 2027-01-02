@@ -55,8 +55,7 @@ namespace PokerDefense.UI
         public static readonly Color TitleGold = ChampagneLight;
 
         // 타이틀 화면 - 게임 이름과 부제
-        public static readonly Color TitleLogo    = new Color32(255, 232, 178, 255);
-        public static readonly Color TitleTagline = new Color32(255, 239, 204, 255);
+        public static readonly Color TitleLogo    = new Color32(241, 229, 214, 255);
 
         // 타이틀 그늘 - 제목 아래는 진하게, 바닥 쪽은 옅어짐
         public static readonly Color TitleShade     = new Color32(10, 6, 13, 226);
