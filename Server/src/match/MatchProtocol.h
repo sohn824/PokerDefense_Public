@@ -122,7 +122,7 @@ namespace match
     {
         LoginStatus status = LoginStatus::Ok;
         std::string name;
-        std::array<Rating, ModeCount> ratings;  // MatchMode 순서
+        std::array<Rating, ModeCount> ratings;  // MatchMode 값이 배열 번호
         uint64_t matchId = 0;   // 이어서 할 대전이 있으면 그 번호, 없으면 0
         bool hasToken = false;  // 계정을 새로 만들었을 때만 true
         Token token{};
