@@ -53,6 +53,15 @@ namespace PokerDefense.Tests
             return boss;
         }
 
+        UnitDefinition UnitOf(UnitRarity rarity, float range = 2f)
+        {
+            UnitDefinition unit = assets.Unit(10f, range: range);
+            var so = new SerializedObject(unit);
+            so.FindProperty("rarity").intValue = (int)rarity;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return unit;
+        }
+
         static GridBoard BoardWith(UnitInstance unit)
         {
             var board = new GridBoard();
@@ -189,14 +198,14 @@ namespace PokerDefense.Tests
                 }
             }
 
-            AssertShares(new[] { 0.62f, 0.28f, 0.08f, 0.017f, 0.003f }, 2);
-            AssertShares(new[] { 0.48f, 0.33f, 0.14f, 0.04f, 0.01f }, 21);
-            AssertShares(new[] { 0.35f, 0.35f, 0.21f, 0.07f, 0.02f }, 51);
+            AssertShares(new[] { 0.61f, 0.28f, 0.077f, 0.03f, 0.003f }, 2);
+            AssertShares(new[] { 0.48f, 0.33f, 0.143f, 0.04f, 0.007f }, 21);
+            AssertShares(new[] { 0.35f, 0.35f, 0.22f, 0.07f, 0.01f }, 51);
 
             // 카드 카운터는 일반의 몫을 희귀와 영웅에만 나누고, VIP 테이블은 전설과 신화를 1.5배로 키움 (두 배까지)
-            AssertShares(new[] { 0f, 0.56875f, 0.34125f, 0.07f, 0.02f }, 51, Card("card_counter"));
-            AssertShares(new[] { 0.3327f, 0.3327f, 0.1996f, 0.105f, 0.03f }, 51, Card("vip_table"));
-            AssertShares(new[] { 0.3154f, 0.3154f, 0.1892f, 0.14f, 0.04f }, 51, Cards("vip_table", 2));
+            AssertShares(new[] { 0f, 0.5649f, 0.3551f, 0.07f, 0.01f }, 51, Card("card_counter"));
+            AssertShares(new[] { 0.3348f, 0.3348f, 0.2104f, 0.105f, 0.015f }, 51, Card("vip_table"));
+            AssertShares(new[] { 0.3196f, 0.3196f, 0.2009f, 0.14f, 0.02f }, 51, Cards("vip_table", 2));
         }
 
         [Test]
@@ -205,9 +214,9 @@ namespace PokerDefense.Tests
             UnitDefinition pair = assets.Unit(10f, range: 100f, pattern: AttackPattern.Multi, id: "pair");
             HandUnitTable table = TableOf(new[] { (HandCategory.OnePair, pair) });
 
-            var rule = new HouseRule(new[] { Card("pair_table"), Card("pair_table"), Card("house_edge") }, table);
+            var rule = new HouseRule(new[] { Card("pair_all_in"), Card("pair_all_in"), Card("house_edge") }, table);
 
-            float pairSum = Card("pair_table").Value + Card("pair_table").Value;
+            float pairSum = Card("pair_all_in").Value + Card("pair_all_in").Value;
             float power = 1f + pairSum + Card("house_edge").Value;
             Assert.AreEqual(pairSum, rule.Sum(HouseStat.PairPower), 0.0001f);
             Assert.AreEqual(power, rule.PowerOf(pair), 0.0001f);
@@ -249,15 +258,21 @@ namespace PokerDefense.Tests
                 (kicker, straight, allIn), (high, pair, kicker));
 
             var rule = new HouseRule(new[] { Card("pair_table"), Card("set_table"), Card("straight_table") }, table);
+            var board = new GridBoard();
+            board.TryPlace(0, new UnitInstance(kicker));
+            board.TryPlace(1, new UnitInstance(allIn));
+            board.TryPlace(2, new UnitInstance(triple));
+            float Crowd(UnitDefinition unit) => rule.CrowdBonusOf(unit, board.Slots);
 
-            float pairPower = 1f + Card("pair_table").Value;
-            Assert.AreEqual(pairPower, rule.PowerOf(kicker), 0.0001f);
+            // 보드의 페어 계열은 키커와 올인 2기
+            float pairPower = Card("pair_table").Value * 2f;
+            Assert.AreEqual(pairPower, Crowd(kicker), 0.0001f);
             Assert.AreEqual(1f, rule.RateOf(kicker), 0.0001f);
-            Assert.AreEqual(pairPower, rule.PowerOf(allIn), 0.0001f, "페어 재료 효과");
+            Assert.AreEqual(pairPower, Crowd(allIn), 0.0001f, "페어 재료 효과");
             Assert.AreEqual(1f + Card("straight_table").Value, rule.RateOf(allIn), 0.0001f, "스트레이트 재료 효과");
-            Assert.AreEqual(1f + Card("set_table").Value, rule.PowerOf(triple), 0.0001f, "트리플은 페어가 아니라 세트 계열");
-            Assert.AreEqual(1f, rule.PowerOf(high), 0.0001f);
-            Assert.AreEqual(1f, rule.PowerOf(plain), 0.0001f);
+            Assert.AreEqual(Card("set_table").Value, Crowd(triple), 0.0001f, "트리플은 페어가 아니라 세트 계열");
+            Assert.AreEqual(0f, Crowd(high), 0.0001f);
+            Assert.AreEqual(0f, Crowd(plain), 0.0001f);
 
             // 페어 올인은 페어의 이득과 스트레이트의 페널티를 함께 받음
             Assert.AreEqual(1f + Card("pair_all_in").Value + Card("pair_all_in").Penalty, new HouseRule(new[] { Card("pair_all_in") }, table).PowerOf(allIn), 0.0001f);
@@ -272,7 +287,8 @@ namespace PokerDefense.Tests
             foreach (HandUnitTable.Combination recipe in table.Combinations)
             {
                 UnitDefinition unit = recipe.result;
-                Assert.IsTrue(rule.PowerOf(unit) > 1f || rule.RateOf(unit) > 1f || rule.RangeOf(unit) > unit.Range, unit.Id);
+                var board = BoardWith(new UnitInstance(unit));
+                Assert.IsTrue(rule.CrowdBonusOf(unit, board.Slots) > 0f || rule.RateOf(unit) > 1f || rule.RangeOf(unit) > unit.Range, unit.Id);
             }
         }
 
@@ -447,8 +463,12 @@ namespace PokerDefense.Tests
             var rule = new HouseRule(new[] { Card("wild_table"), Card("pair_table"), Card("set_table"), Card("straight_table"), Card("flush_table"), Card("hot_hand"), Card("table_mate") }, table);
             float share = Card("wild_table").Value;
 
-            Assert.AreEqual(1f + Card("pair_table").Value + Card("set_table").Value * share, rule.PowerOf(pair), 0.0001f);
-            Assert.AreEqual(1f + (Card("pair_table").Value + Card("set_table").Value) * share, rule.PowerOf(high), 0.0001f);
+            // 와일드 테이블로 효과만 받는 유닛은 기수에 세지 않음 (세트 계열은 0기)
+            var crowd = new GridBoard();
+            crowd.TryPlace(0, new UnitInstance(pair));
+            crowd.TryPlace(1, new UnitInstance(high));
+            Assert.AreEqual(Card("pair_table").Value, rule.CrowdBonusOf(pair, crowd.Slots), 0.0001f);
+            Assert.AreEqual(Card("pair_table").Value * share, rule.CrowdBonusOf(high, crowd.Slots), 0.0001f);
             Assert.AreEqual(1f + Card("straight_table").Value * share, rule.RateOf(pair), 0.0001f);
             Assert.AreEqual(pair.Range + Card("flush_table").Value * share, rule.RangeOf(pair), 0.0001f);
 
@@ -518,7 +538,7 @@ namespace PokerDefense.Tests
         }
 
         [Test]
-        public void 헤즈업과_버튼과_트립스와_숏_핸디드는_보드_배치를_본다()
+        public void 헤즈업과_버튼과_숏_핸디드는_보드_배치를_본다()
         {
             UnitDefinition unit = assets.Unit(10f, id: "same");
             UnitDefinition other = assets.Unit(10f, id: "other");
@@ -535,13 +555,7 @@ namespace PokerDefense.Tests
             HouseRule corner = RuleOf(Card("button"));
             CollectionAssert.AreEqual(new[] { 0, 4, 10, 14 }, Enumerable.Range(-1, GridBoard.SlotCount + 1).Where(slot => corner.CornerRateOf(slot) > 0f));
 
-            HouseRule trips = RuleOf(Card("trips"));
-            Assert.AreEqual(0f, trips.TripsBonusOf(unit, board.Slots), 0.0001f, "2기");
-            board.TryPlace(14, new UnitInstance(unit).Promoted());
-            Assert.AreEqual(Card("trips").Value, trips.TripsBonusOf(unit, board.Slots), 0.0001f, "랭크가 달라도 같은 종류");
-            Assert.AreEqual(0f, trips.TripsBonusOf(other, board.Slots), 0.0001f);
-
-            Assert.AreEqual(Card("short_handed").Value * 11f, RuleOf(Card("short_handed")).EmptyBonusOf(board.Slots), 0.0001f);
+            Assert.AreEqual(Card("short_handed").Value * 12f, RuleOf(Card("short_handed")).EmptyBonusOf(board.Slots), 0.0001f);
         }
 
         [Test]
@@ -715,6 +729,124 @@ namespace PokerDefense.Tests
             CollectionAssert.AreEqual(new[] { 5, 6, 7, 8, 9 }, On(slot => ring.FullRingRateOf(board.Slots, slot)));
             CollectionAssert.AreEqual(new[] { 6, 7, 8 }, On(slot => squeeze.SqueezeBonusOf(board.Slots, slot)));
             CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 4 }, On(slot => RuleOf(Card("early_position")).TopRowBonusOf(slot)));
+        }
+
+        [Test]
+        public void 라이트_콜과_언더독은_보드에_모은_수만큼_강해진다()
+        {
+            UnitDefinition high = assets.Unit(10f);
+            UnitDefinition pair = assets.Unit(10f);
+            HandUnitTable table = TableOf(new[] { (HandCategory.HighCard, high), (HandCategory.OnePair, pair) });
+            var board = new GridBoard();
+            board.TryPlace(0, new UnitInstance(high));
+            board.TryPlace(1, new UnitInstance(high));
+            board.TryPlace(2, new UnitInstance(pair));
+
+            var call = new HouseRule(new[] { Card("light_call") }, table);
+            Assert.AreEqual(Card("light_call").Value * 2f, call.BoardBonusOf(high, board.Slots, 0), 0.0001f);
+            Assert.AreEqual(0f, call.BoardBonusOf(pair, board.Slots, 2), 0.0001f);
+            var underdog = new HouseRule(new[] { Card("underdog") }, table);
+            Assert.AreEqual(Card("underdog").Value * 3f, underdog.BoardBonusOf(pair, board.Slots, 2), 0.0001f);
+
+            Assert.AreSame(Card("ante"), Card("second_barrel"), "예전 저장");
+        }
+
+        [Test]
+        public void 앤티는_일반_등급_유닛을_소환한_웨이브마다_쌓이고_일반_등급_유닛만_받는다()
+        {
+            UnitDefinition common = assets.Unit(10f);
+            UnitDefinition epic = UnitOf(UnitRarity.Epic);
+            HandUnitTable table = TableOf(new[] { (HandCategory.OnePair, common), (HandCategory.FourOfAKind, epic) });
+            var rule = new HouseRule(Cards("ante", 2), table);
+            float step = Card("ante").Value * 2f;
+            var stage = new StageContext(AssetDatabase.LoadAssetAtPath<StageDefinition>("Assets/_Project/Data/Stage_1.asset"));
+            void Play(HandCategory hand, CombatOutcome outcome)
+            {
+                stage.RecordHand(hand);
+                stage.ApplyResult(outcome, 1, 0);
+                stage.ApplyHouseResult(rule, outcome, 0);
+            }
+
+            Play(HandCategory.OnePair, CombatOutcome.Cleared);
+            Assert.AreEqual(step, stage.AntePower, 0.0001f);
+            Play(HandCategory.FourOfAKind, CombatOutcome.Cleared);
+            Assert.AreEqual(step, stage.AntePower, 0.0001f, "영웅 유닛");
+            Play(HandCategory.OnePair, CombatOutcome.TimedOut);
+            Assert.AreEqual(step * 2f, stage.AntePower, 0.0001f, "막지 못해도 쌓임");
+
+            HouseMoment moment = HouseMoment.Of(stage, HandCategory.OnePair, 5, false);
+            Assert.AreEqual(step * 2f, rule.MomentBonusOf(common, moment), 0.0001f);
+            Assert.AreEqual(0f, rule.MomentBonusOf(epic, moment), 0.0001f);
+        }
+
+        [Test]
+        public void 코어는_조건에_맞는_유닛의_최종_공격력에_곱하고_한_번만_나온다()
+        {
+            UnitDefinition pair = UnitOf(UnitRarity.Common), triple = UnitOf(UnitRarity.Epic);
+            HandUnitTable table = TableOf(new[] { (HandCategory.OnePair, pair), (HandCategory.ThreeOfAKind, triple) });
+            var rule = new HouseRule(new[] { Card("pocket_pair"), Card("trips"), Card("upset"), Card("trips") }, table);
+            float pocket = 1f + Card("pocket_pair").Value, trips = 1f + Card("trips").Value, upset = 1f + Card("upset").Value;
+            var board = new GridBoard();
+            void Add(int slot, UnitDefinition unit) => board.TryPlace(slot, new UnitInstance(unit));
+
+            Add(0, pair);
+            Assert.AreEqual(upset, rule.CoreScaleOf(pair, board.Slots), 0.0001f, "1기");
+            Add(1, pair);
+            Assert.AreEqual(upset * pocket, rule.CoreScaleOf(pair, board.Slots), 0.0001f, "2기");
+            Add(2, pair);
+            Assert.AreEqual(upset, rule.CoreScaleOf(pair, board.Slots), 0.0001f, "3기면 페어도 아니고 세트 계열도 아님");
+
+            Add(5, triple);
+            Add(6, triple);
+            Assert.AreEqual(1f, rule.CoreScaleOf(triple, board.Slots), 0.0001f);
+            Add(7, triple);
+            Assert.AreEqual(trips, rule.CoreScaleOf(triple, board.Slots), 0.0001f, "두 장을 골라도 한 장 값");
+
+            foreach (string id in new[] { "pocket_pair", "trips", "upset" })
+            {
+                Assert.IsTrue(HouseCard.CanPick(Card(id), null, 20, 20, true), id);
+                Assert.IsFalse(HouseCard.CanPick(Card(id), rule, 20, 20, true), id);
+            }
+
+            // 더하는 효과를 모두 더한 뒤에 곱함
+            var fightRule = new HouseRule(new[] { Card("upset"), Card("house_edge") }, table);
+            UnitDefinition hitter = UnitOf(UnitRarity.Common, 100f);
+            Assert.AreEqual(10f * (1f + Card("house_edge").Value) * upset,
+                DamageAfter(new UnitInstance(hitter), fightRule, assets.Enemy(1000000f, 0f), 1), 0.01f);
+        }
+
+        [Test]
+        public void 한_번만_고를_수_있다는_안내는_실제로_다시_못_고르는_카드에만_붙는다()
+        {
+            foreach (HouseCard card in HouseCard.All)
+            {
+                Assert.AreEqual(HouseCard.CanPick(card, RuleOf(card), 15, 20, true) == false, HouseCard.IsOnce(card, null), card.Id);
+            }
+
+            HouseRule insured = RuleOf(Card("insurance"));
+            Assert.IsTrue(HouseCard.IsOnce(Card("under_the_gun"), null));
+            Assert.IsFalse(HouseCard.IsOnce(Card("under_the_gun"), insured), "페널티가 절반이라 두 번 고를 수 있음");
+        }
+
+        [Test]
+        public void 콤프는_보스_웨이브를_클리어할_때만_퇴장_점수를_준다()
+        {
+            var stage = new StageContext(AssetDatabase.LoadAssetAtPath<StageDefinition>("Assets/_Project/Data/Stage_1.asset"));
+            HouseRule rule = RuleOf(Card("comp"));
+            void Finish(CombatOutcome outcome)
+            {
+                stage.ApplyResult(outcome, 1, 0);
+                stage.ApplyHouseResult(rule, outcome, 0);
+            }
+
+            stage.Restore(20, 0, 3);
+            Finish(CombatOutcome.Cleared);
+            Assert.AreEqual(0, stage.RetirePoints, "4웨이브는 보스가 없음");
+            Finish(CombatOutcome.Cleared);
+            Assert.AreEqual((int)Card("comp").Value, stage.RetirePoints, "5웨이브 보스");
+            stage.Restore(20, 0, 9);
+            Finish(CombatOutcome.TimedOut);
+            Assert.AreEqual(0, stage.RetirePoints, "10웨이브 시간 초과");
         }
 
         [Test]

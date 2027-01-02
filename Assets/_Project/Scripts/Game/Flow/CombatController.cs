@@ -49,7 +49,7 @@ namespace PokerDefense.Game
             : HouseMoment.Of(Stage, round.ConfirmedHand, round.UsedExchanges, round.HasJoker);
 
         // unit이 slot에 있을 때 조건과 보드 배치로 더 받는 공격력 배율 (아직 놓지 않은 유닛이면 slot은 -1)
-        // 이번 손패로 소환한 유닛이면 히어로 콜의 배율만큼 커지도록 모자란 값을 더해 돌려줌
+        // 히어로 콜(이번 손패로 소환한 유닛)과 코어 카드의 배율만큼 커지도록 모자란 값을 더해 돌려줌
         public float SituationBonusOf(UnitInstance unit, int slot)
         {
             if (CurrentRule == null)
@@ -59,7 +59,8 @@ namespace PokerDefense.Game
 
             float bonus = CurrentRule.SituationBonusOf(unit.Definition, placement.Board.Slots, slot, CurrentMoment);
             bool hero = slot < 0 || unit == placement.Pending || placement.Board.IsSummoned(unit);
-            return hero ? bonus + (CurrentRule.HeroScale - 1f) * HouseRule.PowerOf(unit, CurrentRule, bonus) / unit.AttackPower : bonus;
+            float scale = CurrentRule.CoreScaleOf(unit.Definition, placement.Board.Slots) * (hero ? CurrentRule.HeroScale : 1f);
+            return bonus + (scale - 1f) * HouseRule.PowerOf(unit, CurrentRule, bonus) / unit.AttackPower;
         }
 
         // unit이 slot에 있을 때의 초당 공격 횟수 (전투 중에는 시간에 따라 달라지는 효과까지, 아직 놓지 않은 유닛이면 slot은 -1)

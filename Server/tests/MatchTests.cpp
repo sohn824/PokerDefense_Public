@@ -306,7 +306,7 @@ TEST(대전_메시지는_고정_바이트열과_같다)
     CHECK(Hex(EncodeQueueJoin(MatchMode::HouseRules)) == "0303" "01");
     CHECK(Hex(EncodeMatchFound({0x0102030405060708, MatchMode::HouseRules, "Ace1", {1000, Tier::SilverII}}))
         == "0306" "0102030405060708" "01" "0441636531" "000003e8" "04");
-    CHECK(Hex(EncodeHouseOffer({2, 10000, {{5, 96, 0}, 0x01020304}})) == "0317" "02" "00002710" "056000" "01020304");
+    CHECK(Hex(EncodeHouseOffer({2, 10000, {{5, 97, 0}, 0x01020304}})) == "0317" "02" "00002710" "056100" "01020304");
     CHECK(Hex(EncodeHousePick({2, 1})) == "0318" "02" "01");
     CHECK(Hex(EncodeHouseReveal({2, 1, NoCard})) == "0319" "02" "01" "ff");
     CHECK(Hex(EncodeMatchResult({1, Outcome::Win, EndReason::Damage, 1090, 1114, Tier::SilverI, Tier::GoldIII}))
@@ -714,8 +714,8 @@ TEST(대전_기록과_RP는_한_번만_함께_저장된다)
         record.matchId = 10;
         record.sides[0].outcome = Outcome::Lose;
         record.sides[1].outcome = Outcome::Win;
-        record.offers = {{{5, 96, 0}, 0x01020304}};
-        record.sides[0].waves[1].card = 96;
+        record.offers = {{{5, 97, 0}, 0x01020304}};
+        record.sides[0].waves[1].card = 97;
         CHECK(store.Begin() && store.SaveMatch(record, changes) && store.Commit());
         CHECK(changes[0].before == 1000 && changes[0].after == 976);
         record.matchId = 11;
@@ -738,8 +738,8 @@ TEST(대전_기록과_RP는_한_번만_함께_저장된다)
     CHECK(Query(file.path, "SELECT count(*) FROM matches") == 5);
     CHECK(Query(file.path, "SELECT count(*) FROM matches WHERE mode = 0 AND offers IS NULL") == 3);
     CHECK(Query(file.path, "SELECT count(*) FROM accounts WHERE house_games = 1 AND house_rp = 1000 - (CASE id WHEN 1 THEN 24 ELSE -24 END)") == 2);
-    CHECK(Query(file.path, "SELECT count(*) FROM matches WHERE mode = 1 AND hex(offers) = '05600001020304'") == 2);
-    CHECK(Query(file.path, "SELECT card FROM match_waves WHERE match_id = 10 AND card IS NOT NULL") == 96);
+    CHECK(Query(file.path, "SELECT count(*) FROM matches WHERE mode = 1 AND hex(offers) = '05610001020304'") == 2);
+    CHECK(Query(file.path, "SELECT card FROM match_waves WHERE match_id = 10 AND card IS NOT NULL") == 97);
 
     CHECK(Query(file.path, "SELECT winner FROM matches WHERE id = 7") == 1);
     CHECK(Query(file.path, "SELECT length(deals) + length(deals1) FROM matches WHERE id = 7") == 40);

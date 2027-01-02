@@ -178,7 +178,7 @@ namespace PokerDefense.Tests
         }
 
         static string State(StageContext stage, GridBoard board) => $"라이프 {stage.Life}/{stage.MaxLife}, 조커 {stage.Jokers}, 퇴장 {stage.RetirePoints}/{stage.RetireGoal} {stage.HasRetired}, "
-            + $"연속 {stage.ClearStreak} {stage.HandStreak}, 팟 {stage.PotPower}, 리엔트리 {stage.HasReEntered}, "
+            + $"연속 {stage.ClearStreak} {stage.HandStreak}, 팟 {stage.PotPower}, 앤티 {stage.AntePower}, 리엔트리 {stage.HasReEntered}, "
             + string.Join(",", board.Slots.Select(unit => unit == null ? "-" : unit.Definition.Id + unit.Star));
 
         static string ResultOf(CombatContext context) => $"{context.Outcome}, {context.Ticks}틱, 피해 {context.LifeDamage}, 보스 {context.UnresolvedBosses}";

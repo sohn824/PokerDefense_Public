@@ -174,7 +174,7 @@ namespace PokerDefense.Game
         public void RewindWave(int jokers, int retirePoints, HandCategory? lastHand, int handStreak)
         {
             Stage.Restore(Stage.Life, jokers, Stage.WaveIndex, retirePoints, Stage.ClearStreak);
-            Stage.RestoreHouseProgress(false, lastHand, handStreak, Stage.PotPower);
+            Stage.RestoreHouseProgress(false, lastHand, handStreak, Stage.PotPower, Stage.AntePower);
             Changed?.Invoke();
         }
 

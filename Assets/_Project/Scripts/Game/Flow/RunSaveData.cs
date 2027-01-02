@@ -36,6 +36,7 @@ namespace PokerDefense.Game
         public int lastHand;
         public int handStreak;
         public float potPower;
+        public float antePower;
 
         // Run 진행
         public int roundNumber;

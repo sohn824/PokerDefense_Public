@@ -177,7 +177,7 @@ namespace PokerDefense.UI
             AudioManager.Instance?.Play(AudioManager.Sfx.HandMid);
         }
 
-        // 등급과 이름, 효과, 붉은 페널티(앞에 "페널티"를 붙임), 이미 쌓인 값이 있으면 고른 뒤 합계
+        // 등급과 이름, 효과, 붉은 페널티(앞에 "페널티"를 붙임), 이미 쌓인 값이 있으면 고른 뒤 합계, 한 번만 고를 수 있으면 그 안내
         static string CardText(HouseCard card, HouseRule rule)
         {
             UnitRarity rarity = HouseCardText.RarityOf(card.Grade);
@@ -189,6 +189,11 @@ namespace PokerDefense.UI
             if (card.PenaltyStat.HasValue)
             {
                 AppendEffect(text, card.PenaltyStat.Value, HouseRule.PenaltyOf(rule, card), rule, UiStyle.WarningHex, true);
+            }
+
+            if (HouseCard.IsOnce(card, rule))
+            {
+                text.Append($"\n<size=85%><color={UiStyle.MutedHex}>{Loc.T("house.once")}</color></size>");
             }
 
             return text.ToString();

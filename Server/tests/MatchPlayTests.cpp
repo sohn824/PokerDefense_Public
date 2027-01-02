@@ -575,7 +575,8 @@ TEST(후보는_겹치지_않고_등급_확률대로_나온다)
         for (uint8_t card : offer.cards)
         {
             CHECK(card < HouseCardCount);
-            CHECK(card != CardOf("re_entry") && card != CardOf("double_stack") && card != CardOf("vip_table"));
+            CHECK(card != CardOf("re_entry") && card != CardOf("double_stack") && card != CardOf("vip_table") && card != CardOf("comp") && card != CardOf("ante"));
+            CHECK(card != CardOf("pocket_pair") && card != CardOf("upset") && card != CardOf("trips"));
             grades[static_cast<int>(HouseCards[card].grade)]++;
             penalties += HasPenalty(HouseCards[card]) ? 1 : 0;
         }
@@ -744,8 +745,6 @@ TEST(조커와_퇴장_점수를_바꾸는_카드를_검사에_반영한다)
     };
 
     CHECK(with({}).MaxJokers(0, 7, 9) == 0 && with({}).MaxJokers(0, 8, 9) == 1 && with({}).MaxJokers(0, 8, 1) == 0);
-    CHECK(with({"comp"}).MaxJokers(0, 4, 1) == 1 && with({"comp"}).MaxJokers(0, 3, 1) == 0);
-    CHECK(with({"comp", "comp"}).MaxJokers(0, 0, 0) == 1);
     CHECK(with({"vip_comp"}).MaxJokers(0, 6, 2) == 1 && with({"vip_comp"}).MaxJokers(0, 5, 2) == 0);
     CHECK(with({"dealers_choice"}).MaxJokers(0, 6, 2) == 1);
     CHECK(with({"double_up"}).SummonPoints(HandCategory::HighCard, 5) == 2);

@@ -42,7 +42,8 @@ namespace PokerDefense.Game
         public Vector2 Position => GridBoard.TrackPosition(Progress);
 
         // 지금 속도로 seconds초 더 갔을 때의 좌표 (화면이 계산과 계산 사이의 위치를 그릴 때 씀)
-        public Vector2 PositionAfter(float seconds) => GridBoard.TrackPosition(Progress + ProgressIn(seconds));
+        public float ProgressAfter(float seconds) => Progress + ProgressIn(seconds);
+        public Vector2 PositionAfter(float seconds) => GridBoard.TrackPosition(ProgressAfter(seconds));
 
         // deltaTime(초) 동안 이동 속도만큼 트랙을 따라 나아감
         public void Move(float deltaTime)

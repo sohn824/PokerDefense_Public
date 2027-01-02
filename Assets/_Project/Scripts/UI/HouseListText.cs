@@ -24,10 +24,13 @@ namespace PokerDefense.UI
         // 조건을 채워야 받는 효과 (카드 이름, 조건, 지금 받는 값을 적음, 수에 따라 커지면 하나당 값도 적음)
         static readonly HouseStat[] Conditions =
         {
-            HouseStat.PotPower, HouseStat.RushPower, HouseStat.HandStreakPower, HouseStat.JokerBankPower, HouseStat.KindPower, HouseStat.EmptyPower,
+            HouseStat.UpsetScale, HouseStat.PocketScale, HouseStat.TripsScale,
+            HouseStat.PotPower, HouseStat.AntePower, HouseStat.RushPower, HouseStat.HandStreakPower, HouseStat.JokerBankPower, HouseStat.KindPower, HouseStat.EmptyPower,
+            HouseStat.HighCardPower, HouseStat.CommonPower,
+            HouseStat.PairCrowdPower, HouseStat.SetCrowdPower, HouseStat.StraightCrowdPower, HouseStat.FlushCrowdPower,
             HouseStat.TiltPower, HouseStat.ColdCallPower, HouseStat.WildDrawPower, HouseStat.MuckPower, HouseStat.FinalTableRate,
             HouseStat.StandPatPower, HouseStat.BluffPower, HouseStat.ShortStackPower, HouseStat.DeepStackPower,
-            HouseStat.HotHandPower, HouseStat.MatePower, HouseStat.IsolatedPower, HouseStat.TripsPower, HouseStat.CornerRate,
+            HouseStat.HotHandPower, HouseStat.MatePower, HouseStat.IsolatedPower, HouseStat.CornerRate,
             HouseStat.TopRowPower, HouseStat.SqueezePower, HouseStat.FullRingRate,
         };
 
@@ -35,13 +38,13 @@ namespace PokerDefense.UI
         // 고르는 즉시 받는 효과는 이미 받아 제외함
         static readonly HouseStat[] Totals =
         {
-            HouseStat.AllPower, HouseStat.PairPower, HouseStat.SetPower, HouseStat.StraightPower, HouseStat.FlushPower, HouseStat.StraightFlushPower,
-            HouseStat.HighCardPower, HouseStat.SinglePower, HouseStat.MultiPower, HouseStat.OneStarPower, HouseStat.TwoStarPower, HouseStat.MaxStarPower,
-            HouseStat.CommonPower, HouseStat.ComboPower, HouseStat.SpecialPower,
+            HouseStat.AllPower, HouseStat.PairPower, HouseStat.SetPower, HouseStat.FlushPower, HouseStat.StraightFlushPower,
+            HouseStat.SinglePower, HouseStat.MultiPower, HouseStat.MaxStarPower,
+            HouseStat.ComboPower, HouseStat.SpecialPower,
             HouseStat.BossPower, HouseStat.SwarmPower, HouseStat.RunnerPower, HouseStat.TankPower, HouseStat.OverbetPower, HouseStat.DeadMoneyPower,
             HouseStat.OpeningPower, HouseStat.ValuePower, HouseStat.RiverPower, HouseStat.EarlyPower, HouseStat.LastCallPower,
             HouseStat.AllRate, HouseStat.StraightRate, HouseStat.StealRate, HouseStat.AllRange, HouseStat.FlushRange, HouseStat.Spread, HouseStat.Area,
-            HouseStat.TimeLimit, HouseStat.BossJokers, HouseStat.LossJokers, HouseStat.EnemyHp, HouseStat.EnemyCount,
+            HouseStat.TimeLimit, HouseStat.BossJokers, HouseStat.BossRetire, HouseStat.LossJokers, HouseStat.EnemyHp, HouseStat.EnemyCount,
             HouseStat.LifeDamage, HouseStat.MaxLife, HouseStat.Exchange, HouseStat.ExchangeTurns, HouseStat.RetireRate,
         };
 
@@ -123,8 +126,11 @@ namespace PokerDefense.UI
                 int count = CountOf(stat, rule, board, moment);
                 // 세는 값마다 더하는 효과는 곱한 합계, 나머지는 조건을 채운 유닛이 받는 값
                 bool perCount = stat == HouseStat.RushPower || stat == HouseStat.HandStreakPower || stat == HouseStat.JokerBankPower
-                    || stat == HouseStat.KindPower || stat == HouseStat.EmptyPower;
-                string now = count == 0 ? Loc.T("house.list_off") : HouseCardText.Value(stat, stat == HouseStat.PotPower ? moment.PotPower : perCount ? value * count : value);
+                    || stat == HouseStat.KindPower || stat == HouseStat.EmptyPower
+                    || stat == HouseStat.HighCardPower || stat == HouseStat.CommonPower || IsFamilyCrowd(stat);
+                bool scale = stat == HouseStat.UpsetScale || stat == HouseStat.PocketScale || stat == HouseStat.TripsScale;
+                float total = stat == HouseStat.PotPower ? moment.PotPower : stat == HouseStat.AntePower ? moment.AntePower : perCount ? value * count : value;
+                string now = count == 0 ? Loc.T("house.list_off") : (scale ? "×" : string.Empty) + HouseCardText.Value(stat, total);
                 string label = $"{HouseCardText.Name(CardOf(stat).Id)} <size=87%><color={UiStyle.MutedHex}>{Loc.F($"house.when.{stat}", count, HouseCardText.Value(stat, value))}</color></size>";
                 AppendRow(text, label, now, count == 0 ? UiStyle.MutedHex : ColorOf(value));
             }
@@ -158,6 +164,8 @@ namespace PokerDefense.UI
                     return moment.HandStreak;
                 case HouseStat.PotPower:
                     return moment.PotPower > 0f ? 1 : 0;
+                case HouseStat.AntePower:
+                    return moment.AntePower > 0f ? 1 : 0;
                 case HouseStat.TiltPower:
                     return moment.IsTilted ? 1 : 0;
                 case HouseStat.ColdCallPower:
@@ -172,6 +180,16 @@ namespace PokerDefense.UI
                     return board.Slots.Where(unit => unit != null).Select(unit => unit.Definition).Distinct().Count();
                 case HouseStat.EmptyPower:
                     return board.Slots.Count(unit => unit == null);
+                case HouseStat.HighCardPower:
+                    return rule.HighCardCount(board.Slots);
+                case HouseStat.PairCrowdPower:
+                case HouseStat.SetCrowdPower:
+                case HouseStat.StraightCrowdPower:
+                case HouseStat.FlushCrowdPower:
+                    return rule.FamilyCount(stat, board.Slots);
+                case HouseStat.CommonPower:
+                case HouseStat.UpsetScale:
+                    return HouseRule.CommonCount(board.Slots);
                 case HouseStat.StandPatPower:
                     return moment.IsStandPat ? 1 : 0;
                 case HouseStat.BluffPower:
@@ -191,7 +209,8 @@ namespace PokerDefense.UI
                     float bonus = stat == HouseStat.HotHandPower ? rule.HotHandBonusOf(unit.Definition, moment)
                         : stat == HouseStat.MatePower ? rule.MateBonusOf(unit.Definition, board.Slots, slot)
                         : stat == HouseStat.IsolatedPower ? rule.IsolatedBonusOf(board.Slots, slot)
-                        : stat == HouseStat.TripsPower ? rule.TripsBonusOf(unit.Definition, board.Slots)
+                        : stat == HouseStat.PocketScale ? rule.PocketScaleOf(unit.Definition, board.Slots)
+                        : stat == HouseStat.TripsScale ? rule.TripsScaleOf(unit.Definition, board.Slots)
                         : stat == HouseStat.TopRowPower ? rule.TopRowBonusOf(slot)
                         : stat == HouseStat.SqueezePower ? rule.SqueezeBonusOf(board.Slots, slot)
                         : stat == HouseStat.FullRingRate ? rule.FullRingRateOf(board.Slots, slot)
@@ -201,6 +220,12 @@ namespace PokerDefense.UI
             }
 
             return units;
+        }
+
+        static bool IsFamilyCrowd(HouseStat stat)
+        {
+            return stat == HouseStat.PairCrowdPower || stat == HouseStat.SetCrowdPower
+                || stat == HouseStat.StraightCrowdPower || stat == HouseStat.FlushCrowdPower;
         }
 
         // 묶음의 첫 줄을 적기 전에 제목을 한 번만 적음

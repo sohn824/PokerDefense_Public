@@ -88,17 +88,19 @@ namespace PokerDefense.Game
         BigHandRate,
         // 정해진 웨이브마다 클리어하면 받는 조커
         WaveJokers,
-        // 스트레이트 계열 공격력
-        StraightPower,
-        // 하이카드 유닛 공격력
+        // 보드의 같은 계열 유닛 하나마다 그 계열 공격력
+        PairCrowdPower,
+        SetCrowdPower,
+        StraightCrowdPower,
+        FlushCrowdPower,
+        // 보드의 하이카드 유닛 하나마다 하이카드 유닛 공격력
         HighCardPower,
         // 한 번에 여러 적을 맞히는 유닛의 공격력
         MultiPower,
         // 체력이 적게 남은 적에게 주는 피해
         ValuePower,
-        // ★1, ★2 유닛 공격력
-        OneStarPower,
-        TwoStarPower,
+        // 일반 등급 유닛을 소환한 웨이브마다 쌓이는 일반 등급 유닛 공격력
+        AntePower,
         // 낮은 족보로 확정한 웨이브의 모든 유닛 공격력
         BluffPower,
         // 라이프가 가득 차 있을 때 모든 유닛 공격력
@@ -117,8 +119,8 @@ namespace PokerDefense.Game
         IsolatedPower,
         // 보드 네 모서리에 있는 유닛의 공격 속도
         CornerRate,
-        // 보드에 같은 종류가 여럿인 유닛의 공격력
-        TripsPower,
+        // 보드에 같은 유닛이 3기 이상인 세트 계열 유닛의 최종 공격력에 곱하는 배율 (코어, 1을 뺀 값)
+        TripsScale,
         // 정해진 공격마다 한 번 더 쏨 (1이면 켜짐)
         DoubleTap,
         // 처치하고 남은 피해가 뒤의 적에게 넘어감 (1이면 켜짐)
@@ -142,12 +144,12 @@ namespace PokerDefense.Game
         // 조합 전용 유닛과 특수 유닛의 공격력
         ComboPower,
         SpecialPower,
-        // 일반 등급 유닛의 공격력
+        // 보드의 일반 등급 유닛 하나마다 일반 등급 유닛 공격력
         CommonPower,
         // 보드 맨 윗줄에 있는 유닛의 공격력
         TopRowPower,
-        // 고르는 즉시 받는 퇴장 점수
-        InstantRetire,
+        // 보스 웨이브를 클리어할 때마다 받는 퇴장 점수
+        BossRetire,
         // 직전 웨이브가 시간 초과였던 웨이브의 모든 유닛 공격력
         TiltPower,
         // 5장을 모두 교체하고 확정한 웨이브의 모든 유닛 공격력
@@ -186,6 +188,12 @@ namespace PokerDefense.Game
         SummonTwice,
         // 이후 고르는 일반과 희귀 카드의 이로운 값이 2배 (1이면 켜짐)
         DoubleStack,
+
+        // 코어 - 다른 공격력 효과를 모두 더한 뒤에 곱하는 배율 (1을 뺀 값, 한 번만 고름)
+        // 보드에 정확히 2기 있는 페어 계열 유닛
+        PocketScale,
+        // 일반 등급 유닛
+        UpsetScale,
     }
 
     /**
@@ -202,13 +210,13 @@ namespace PokerDefense.Game
 
         public static readonly IReadOnlyList<HouseCard> All = new[]
         {
-            Common("pair_table", HouseStat.PairPower, 0.12f),
-            Common("set_table", HouseStat.SetPower, 0.1f),
+            Common("pair_table", HouseStat.PairCrowdPower, 0.02f),
+            Common("set_table", HouseStat.SetCrowdPower, 0.02f),
             Common("straight_table", HouseStat.StraightRate, 0.1f),
-            Common("straight_draw", HouseStat.StraightPower, 0.12f),
+            Common("straight_draw", HouseStat.StraightCrowdPower, 0.02f),
             Common("flush_table", HouseStat.FlushRange, 0.2f),
-            Common("flush_draw", HouseStat.FlushPower, 0.12f),
-            Common("light_call", HouseStat.HighCardPower, 0.25f),
+            Common("flush_draw", HouseStat.FlushCrowdPower, 0.02f),
+            Common("light_call", HouseStat.HighCardPower, 0.1f),
             Common("single_focus", HouseStat.SinglePower, 0.17f),
             Common("multiway_pot", HouseStat.MultiPower, 0.1f),
             Common("big_pot", HouseStat.Area, 0.1f),
@@ -218,8 +226,7 @@ namespace PokerDefense.Game
             Common("bounty_hunter", HouseStat.BossPower, 0.18f),
             Common("opening_bet", HouseStat.OpeningPower, 0.2f),
             Common("value_bet", HouseStat.ValuePower, 0.1f),
-            Common("ante", HouseStat.OneStarPower, 0.15f),
-            Common("second_barrel", HouseStat.TwoStarPower, 0.15f),
+            Common("ante", HouseStat.AntePower, 0.02f),
             Common("triple_barrel", HouseStat.MaxStarPower, 0.2f),
             Common("time_bank", HouseStat.TimeLimit, 0.5f),
             Common("joker_tip", HouseStat.InstantJokers, 1f),
@@ -230,7 +237,7 @@ namespace PokerDefense.Game
             Common("combo_draw", HouseStat.ComboPower, 0.12f),
             Common("premium_hand", HouseStat.SpecialPower, 0.12f),
             Common("early_position", HouseStat.TopRowPower, 0.12f),
-            Common("comp", HouseStat.InstantRetire, 4f),
+            Common("comp", HouseStat.BossRetire, 2f),
 
             Rare("bad_beat", HouseStat.LossJokers, 1f),
             Rare("bluff", HouseStat.BluffPower, 0.2f),
@@ -245,7 +252,7 @@ namespace PokerDefense.Game
             Rare("wild_draw", HouseStat.WildDrawPower, 0.25f),
             Rare("muck", HouseStat.MuckPower, 0.12f),
             Rare("final_table", HouseStat.FinalTableRate, 0.15f),
-            Rare("underdog", HouseStat.CommonPower, 0.3f),
+            Rare("underdog", HouseStat.CommonPower, 0.1f),
             Rare("dead_money", HouseStat.DeadMoneyPower, 0.3f),
             Rare("overbet", HouseStat.OverbetPower, 0.4f),
             Rare("pair_all_in", HouseStat.PairPower, 0.32f).WithPenalty(HouseStat.StraightFlushPower, -0.12f),
@@ -260,9 +267,8 @@ namespace PokerDefense.Game
 
             Epic("stand_pat", HouseStat.StandPatPower, 0.13f),
             Epic("steal", HouseStat.StealRate, 0.2f),
-            Epic("river", HouseStat.RiverPower, 0.3f),
+            Epic("river", HouseStat.RiverPower, 0.7f),
             Epic("button", HouseStat.CornerRate, 0.25f),
-            Epic("trips", HouseStat.TripsPower, 0.18f),
             Epic("vip_table", HouseStat.HighOdds, 0.5f),
             Epic("hot_streak", HouseStat.HandStreakPower, 0.06f),
             Epic("full_ring", HouseStat.FullRingRate, 0.15f),
@@ -285,6 +291,9 @@ namespace PokerDefense.Game
             Legendary("heads_up", HouseStat.IsolatedPower, 0.75f),
             Legendary("build_the_pot", HouseStat.PotPower, 0.005f),
             Legendary("hero_call", HouseStat.HeroPower, 2f),
+            Legendary("upset", HouseStat.UpsetScale, 2f),
+            Legendary("pocket_pair", HouseStat.PocketScale, 0.5f),
+            Legendary("trips", HouseStat.TripsScale, 0.5f),
             Legendary("blind_all_in", HouseStat.AllPower, 0.35f).WithPenalty(HouseStat.Exchange, -1f),
             Legendary("swarm_night", HouseStat.EnemyHp, -0.45f).WithPenalty(HouseStat.EnemyCount, 0.55f),
             Legendary("heavy_night", HouseStat.EnemyCount, -0.35f).WithPenalty(HouseStat.EnemyHp, 0.3f),
@@ -338,8 +347,11 @@ namespace PokerDefense.Game
         public float Penalty { get; private set; }
 
         // id에 맞는 카드 (없으면 예외)
+        // 앤티에 합친 세컨드 배럴은 예전 저장을 이어 할 수 있게 앤티로 읽음
         public static HouseCard Of(string id)
         {
+            id = id == "second_barrel" ? "ante" : id;
+
             foreach (HouseCard card in All)
             {
                 if (card.Id == id)
@@ -357,9 +369,9 @@ namespace PokerDefense.Game
         // 카드 카운터 - 일반의 몫을 희귀와 영웅에 나눔 (전설과 신화의 확률은 그대로)
         static float[] OddsFor(int waveNumber, HouseRule rule)
         {
-            float[] odds = waveNumber <= 20 ? new[] { 0.62f, 0.28f, 0.08f, 0.017f, 0.003f }
-                : waveNumber <= 50 ? new[] { 0.48f, 0.33f, 0.14f, 0.04f, 0.01f }
-                : new[] { 0.35f, 0.35f, 0.21f, 0.07f, 0.02f };
+            float[] odds = waveNumber <= 20 ? new[] { 0.61f, 0.28f, 0.077f, 0.03f, 0.003f }
+                : waveNumber <= 50 ? new[] { 0.48f, 0.33f, 0.143f, 0.04f, 0.007f }
+                : new[] { 0.35f, 0.35f, 0.22f, 0.07f, 0.01f };
 
             if (rule == null)
             {
@@ -379,6 +391,18 @@ namespace PokerDefense.Game
 
             return odds;
         }
+
+        // 한 판에 한 번만 고를 수 있는 카드인지 (신화이거나, 한 장으로 효과나 페널티가 한도에 닿음)
+        // rule - 지금까지 고른 카드 (인슈어런스로 페널티가 줄면 두 번 고를 수 있는 카드가 있음)
+        public static bool IsOnce(HouseCard card, HouseRule rule)
+        {
+            return card.Grade == HouseGrade.Mythic || FillsLimit(card.Stat, HouseRule.ValueOf(rule, card))
+                || (card.PenaltyStat.HasValue && FillsLimit(card.PenaltyStat.Value, HouseRule.PenaltyOf(rule, card)));
+        }
+
+        // amount 한 번으로 stat이 한도에 닿아 두 번째부터는 달라지지 않는지
+        static bool FillsLimit(HouseStat stat, float amount)
+            => HouseRule.SumAfter(null, stat, amount) == HouseRule.SumAfter(null, stat, amount * 2f);
 
         // 더 고를 수 없는 카드인지 (이미 고른 신화이거나, 효과나 페널티가 한도에 닿았거나, 교체 장수가 줄어 조건을 채울 수 없음)
         static bool IsUsedUp(HouseCard card, HouseRule rule)

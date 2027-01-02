@@ -215,6 +215,7 @@ namespace PokerDefense.Game
                 lastHand = context.LastHand.HasValue ? (int)context.LastHand.Value + 1 : 0,
                 handStreak = context.HandStreak,
                 potPower = context.PotPower,
+                antePower = context.AntePower,
                 roundNumber = flow.RoundNumber,
                 elapsedSeconds = flow.CurrentElapsedSeconds,
                 houseRules = GameSession.IsHouseRules,
@@ -383,7 +384,8 @@ namespace PokerDefense.Game
             stage.RestoreHouse(house);
             stage.Restore(data.life, data.jokers, data.waveIndex, data.summons, bestHand, bestUnit, data.combinations, data.retirePoints,
                 data.clearStreak, data.hasReEntered);
-            stage.Stage.RestoreHouseProgress(data.hasRetired, data.lastHand > 0 ? (HandCategory?)(data.lastHand - 1) : null, data.handStreak, data.potPower);
+            stage.Stage.RestoreHouseProgress(data.hasRetired, data.lastHand > 0 ? (HandCategory?)(data.lastHand - 1) : null, data.handStreak, data.potPower,
+                data.antePower);
             placement.Restore(slots, pending, data.pendingCopies, slot => (data.summonedSlots & (1 << slot)) != 0);
             stage.Stats.RestoreHighlights(data.firstMythicWave, data.damageTotals);
             placement.RestoreGoal(data.goalResultId, data.goalFirstId);

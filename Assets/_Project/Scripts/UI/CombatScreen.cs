@@ -703,7 +703,7 @@ namespace PokerDefense.UI
                         shotEffects.SpawnSniperImpact(recent[i].Position, AllInImpactSize, delay: hitDelay, seconds: AllInImpactSeconds);
                     }
 
-                    Spawn(recent[i].Position, recent[i].Source, hitDelay);
+                    Spawn(recent[i].Position, recent[i].Source, hitDelay, recent[i].IsRiver ? RiverHitScale : 1f);
                     if (recent[i].Source != null && recent[i].Source.StraightPierce)
                         shotEffects.SpawnSniperImpact(recent[i].Position, delay: hitDelay);
                     anyNewHit = true;
@@ -1032,8 +1032,11 @@ namespace PokerDefense.UI
             shotEffects.SpawnRoyalMuzzle(hit.Source, hit.Origin, hit.Direction, hit.Position);
         }
 
-        // 타격 이펙트 하나를 풀에서 꺼내 맞은 위치에 띄움 (delay초 뒤에 나타남)
-        void Spawn(Vector2 position, UnitDefinition source, float delay = 0f)
+        // 리버로 강해진 공격의 타격 이펙트를 키우는 배율
+        const float RiverHitScale = 1.7f;
+
+        // 타격 이펙트 하나를 풀에서 꺼내 맞은 위치에 띄움 (delay초 뒤에 나타남, scale은 크기 배율)
+        void Spawn(Vector2 position, UnitDefinition source, float delay = 0f, float scale = 1f)
         {
             int index = hitCursor;
             hitCursor = (hitCursor + 1) % hitPool.Length;
@@ -1046,7 +1049,7 @@ namespace PokerDefense.UI
             sr.transform.localPosition = new Vector3(position.x + jitter.x, position.y + jitter.y, 0f);
             sr.transform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
             sr.transform.localScale = Vector3.zero;
-            hitScale[index] = HitScaleOf(source);
+            hitScale[index] = HitScaleOf(source) * scale;
             sr.color = DisplayPreferences.EffectColor(Color.white);
             sr.enabled = true;
 
@@ -1088,12 +1091,13 @@ namespace PokerDefense.UI
                     }
                 }
 
-                Vector2 local = enemy.PositionAfter(controller.SecondsSinceTick);
+                float progress = enemy.ProgressAfter(controller.SecondsSinceTick);
+                Vector2 local = GridBoard.TrackPosition(progress);
                 view.Root.localPosition = new Vector3(local.x, local.y, 0f);
 
                 if (enemy.Definition.HasArt)
                 {
-                    view.Body.sprite = enemy.Definition.ArtFor(GridBoard.TrackDirection(enemy.Progress));
+                    view.Body.sprite = enemy.Definition.WalkArt(progress);
                 }
 
                 float ratio = Mathf.Clamp01(enemy.Hp / enemy.MaxHp);

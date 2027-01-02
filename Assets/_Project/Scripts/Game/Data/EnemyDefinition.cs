@@ -59,6 +59,29 @@ namespace PokerDefense.Game
         [SerializeField] Sprite artLeft;
         [SerializeField] Sprite artRight;
 
+        // 한 주기에 양발이 한 번씩 땅을 딛는다. 시트 행 순서는 아래, 오른쪽, 위, 왼쪽.
+        [SerializeField, Min(0f)] float walkCycleDistance;
+        [SerializeField] Sprite[] walkFrames;
+
+        public Sprite WalkArt(float progress)
+        {
+            AimDirection direction = GridBoard.TrackDirection(progress);
+            if (walkCycleDistance <= 0f || walkFrames == null || walkFrames.Length == 0 || walkFrames.Length % 4 != 0)
+                return ArtFor(direction);
+
+            int row = direction switch
+            {
+                AimDirection.Right => 1,
+                AimDirection.Up => 2,
+                AimDirection.Left => 3,
+                _ => 0
+            };
+            int count = walkFrames.Length / 4;
+            float cycles = progress * GridBoard.TrackLength / walkCycleDistance;
+            int frame = Mathf.FloorToInt(cycles * count) % count;
+            return walkFrames[row * count + frame] ?? ArtFor(direction);
+        }
+
         // 몸통 표시 배율
         // CombatScreen의 기본 크기 BodyScale(0.5)에 곱함
         [SerializeField] float visualScale = 1f;

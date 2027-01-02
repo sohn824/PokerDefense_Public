@@ -100,6 +100,8 @@ namespace PokerDefense.EditorTools
         const float NoCommonValue = 0.1f;
         const float HighOddsValue = 0.2f;
         const float PenaltyCutValue = 0.02f;
+        // 일반 등급 유닛을 소환하는 웨이브의 비율 (어림값)
+        const float CommonHandShare = 0.25f;
         const float HeroValue = 0.08f;
         const float SummonTwiceValue = 0.1f;
         const float DoubleStackValue = 0.25f;
@@ -177,9 +179,10 @@ namespace PokerDefense.EditorTools
                 }
 
                 float boardBonus = Rule == null ? 0f : kindBonus + Rule.MateBonusOf(unit.Definition, slots, i)
-                    + Rule.IsolatedBonusOf(slots, i) + Rule.TripsBonusOf(unit.Definition, slots)
-                    + Rule.TopRowBonusOf(i) + Rule.SqueezeBonusOf(slots, i);
-                float value = EffectiveDps(unit, boardBonus, Rule == null ? 0f : Rule.BoardRateOf(slots, i)) * Coverage(i, HouseRule.RangeOf(unit, Rule)) * Weight(unit.Definition);
+                    + Rule.IsolatedBonusOf(slots, i)
+                    + Rule.TopRowBonusOf(i) + Rule.SqueezeBonusOf(slots, i) + Rule.CrowdBonusOf(unit.Definition, slots);
+                float value = EffectiveDps(unit, boardBonus, Rule == null ? 0f : Rule.BoardRateOf(slots, i)) * Coverage(i, HouseRule.RangeOf(unit, Rule)) * Weight(unit.Definition)
+                    * (Rule == null ? 1f : Rule.CoreScaleOf(unit.Definition, slots));
 
                 // 종류마다 가장 센 한 기만 기억해 두었다가 마지막에 그 가치를 한 번 더 더함 (collector의 2배)
                 if (kinds != null && (kinds.TryGetValue(unit.Definition, out float kindBest) == false || value > kindBest))
@@ -581,6 +584,7 @@ namespace PokerDefense.EditorTools
                 + Rule.Sum(HouseStat.TiltPower) * TiltShare + Rule.Sum(HouseStat.ColdCallPower) * ColdCallShare
                 + Rule.Sum(HouseStat.WildDrawPower) * WildDrawShare + Rule.Sum(HouseStat.MuckPower) * MuckShare
                 + Rule.Sum(HouseStat.HandStreakPower) * HandStreakAverage + Now.PotPower
+                + (unit.Definition.Rarity == UnitRarity.Common ? Now.AntePower : 0f)
                 + Rule.Sum(HouseStat.ShortStackPower) * (IsShortStack ? 1f : ShortStackShare)
                 + (Rule.HasFamily(unit.Definition) ? Rule.Sum(HouseStat.HotHandPower) * HotHandShare : 0f);
             float bigHand = Rule == null ? 1f : 1f + Rule.Sum(HouseStat.BigHandRate) * BigHandShare;
@@ -596,6 +600,7 @@ namespace PokerDefense.EditorTools
         {
             HouseRule before = Rule;
             float baseScore = Mathf.Max(1f, Score(slots));
+            float commonShare = Score(slots.Select(unit => unit != null && unit.Definition.Rarity == UnitRarity.Common ? unit : null).ToArray(), false) / baseScore;
             int best = 0;
             float bestValue = float.MinValue;
 
@@ -622,10 +627,11 @@ namespace PokerDefense.EditorTools
                     value += HouseRule.PenaltyOf(before, card) * MaxLifeValue;
                 }
 
-                value += card.Stat == HouseStat.InstantRetire ? amount * RetirePointValue : 0f;
+                value += Change(before, after, HouseStat.BossRetire) * (wavesLeft / 10) * RetirePointValue;
                 value += card.Stat == HouseStat.InstantPromote ? PromoteValue : 0f;
                 // 웨이브마다 쌓이는 공격력은 남은 웨이브의 평균값으로 침
                 value += Change(before, after, HouseStat.PotPower) * wavesLeft * 0.5f / (baseScore / Mathf.Max(1f, BareScore(slots)));
+                value += Change(before, after, HouseStat.AntePower) * wavesLeft * 0.5f * CommonHandShare * commonShare;
                 value += Change(before, after, HouseStat.HeroPower) * HeroValue;
                 value += Change(before, after, HouseStat.SummonTwice) * SummonTwiceValue * wavesLeft / 100f;
                 value += Change(before, after, HouseStat.DoubleStack) * DoubleStackValue * wavesLeft / 100f;

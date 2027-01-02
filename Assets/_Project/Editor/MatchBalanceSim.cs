@@ -95,8 +95,10 @@ namespace PokerDefense.EditorTools
         }
 
         // 대전에 나오지 않는 카드와 등급 확률 (서버의 HouseCards.cpp와 같은 값이어야 함)
-        static readonly string[] ExcludedCards = { "re_entry", "vip_table", "card_counter", "insurance", "double_stack" };
-        static readonly float[] GradeOdds = { 0.48f, 0.33f, 0.14f, 0.04f, 0.01f };
+        // 뒤의 다섯 장은 대전이 짧은 동안만 빼 둔 카드
+        static readonly string[] ExcludedCards = { "re_entry", "vip_table", "card_counter", "insurance", "double_stack",
+            "comp", "ante", "upset", "pocket_pair", "trips" };
+        static readonly float[] GradeOdds = { 0.48f, 0.33f, 0.143f, 0.04f, 0.007f };
 
         // 봇마다 대전 규칙으로 라이프가 0이 되거나 15웨이브를 마칠 때까지 치름
         // 같은 deal의 봇들은 같은 후보에서 카드를 고르고 손패는 저마다 다르므로, 둘씩 짝지으면 한 대전이 됨

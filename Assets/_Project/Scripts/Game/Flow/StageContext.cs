@@ -66,6 +66,9 @@ namespace PokerDefense.Game
         // 빌드 더 팟으로 쌓인 공격력
         public float PotPower { get; private set; }
 
+        // 앤티로 쌓인 일반 등급 유닛 공격력
+        public float AntePower { get; private set; }
+
         // 리엔트리로 이미 한 번 이어 갔는지
         public bool HasReEntered { get; private set; }
 
@@ -110,19 +113,31 @@ namespace PokerDefense.Game
             WaveIndex++;
         }
 
-        // 하우스 룰 - 웨이브 결과에 따라 빌드 더 팟을 쌓고, 졌으면 리엔트리로 이어 감 (ApplyResult 바로 뒤에 부름, 이어 갔으면 true)
+        // 하우스 룰 - 웨이브 결과에 따라 앤티, 빌드 더 팟, 콤프의 퇴장 점수를 쌓고, 졌으면 리엔트리로 이어 감 (ApplyResult 바로 뒤에 부름, 이어 갔으면 true)
         // rule - 고른 카드의 합산 값 (없으면 null)
         public bool ApplyHouseResult(HouseRule rule, CombatOutcome outcome, int bonusJokers)
         {
-            if (outcome == CombatOutcome.Cleared)
+            // 앤티는 웨이브를 막지 못해도 쌓임
+            if (rule != null && LastHand.HasValue && rule.IsCommonHand(LastHand.Value))
             {
-                PotPower += rule?.Sum(HouseStat.PotPower) ?? 0f;
+                AntePower += rule.Sum(HouseStat.AntePower);
+            }
+
+            if (outcome == CombatOutcome.Cleared && rule != null)
+            {
+                PotPower += rule.Sum(HouseStat.PotPower);
+
+                // ApplyResult가 웨이브를 넘겼으므로 방금 치른 웨이브는 바로 앞 웨이브
+                if (definition.Waves[WaveIndex - 1].HasBoss)
+                {
+                    AddRetirePoints((int)Math.Round(rule.Sum(HouseStat.BossRetire)));
+                }
             }
 
             return TryReEnter(rule?.ReEntryLife ?? 0, bonusJokers);
         }
 
-        // 하우스 룰 - 방금 고른 card로 즉시 바뀌는 조커, 라이프, 퇴장 점수를 반영함
+        // 하우스 룰 - 방금 고른 card로 즉시 바뀌는 조커와 라이프를 반영함
         // rule - card까지 더한 합산 값
         // 랭크를 올릴 유닛 수를 반환 (올리는 일은 보드를 가진 쪽이 함)
         public int ApplyHouseCard(HouseRule rule, HouseCard card)
@@ -135,10 +150,6 @@ namespace PokerDefense.Game
             else if (card.Stat == HouseStat.InstantLife)
             {
                 AddLife(amount);
-            }
-            else if (card.Stat == HouseStat.InstantRetire)
-            {
-                AddRetirePoints(amount);
             }
 
             if (card.PenaltyStat == HouseStat.MaxLife)
@@ -268,17 +279,18 @@ namespace PokerDefense.Game
         }
 
         // 이어하기 - 하우스 룰 조건이 보는 기록을 되돌림
-        public void RestoreHouseProgress(bool hasRetired, HandCategory? lastHand, int handStreak, float potPower)
+        public void RestoreHouseProgress(bool hasRetired, HandCategory? lastHand, int handStreak, float potPower, float antePower)
         {
-            if (handStreak < 0 || potPower < 0f)
+            if (handStreak < 0 || potPower < 0f || antePower < 0f)
             {
-                throw new ArgumentOutOfRangeException(nameof(handStreak), $"하우스 룰 기록은 0 이상이어야 함: {handStreak}, {potPower}");
+                throw new ArgumentOutOfRangeException(nameof(handStreak), $"하우스 룰 기록은 0 이상이어야 함: {handStreak}, {potPower}, {antePower}");
             }
 
             HasRetired = hasRetired;
             LastHand = lastHand;
             HandStreak = handStreak;
             PotPower = potPower;
+            AntePower = antePower;
         }
     }
 }

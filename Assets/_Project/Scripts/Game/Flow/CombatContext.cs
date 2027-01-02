@@ -67,6 +67,9 @@ namespace PokerDefense.Game
             // 때린 유닛 종류 (유닛마다 이펙트가 다를 수 있음)
             public UnitDefinition Source;
 
+            // 리버로 강해진 공격인지 (타격 이펙트를 크게 그림)
+            public bool IsRiver;
+
             // 쏜 유닛이 선 칸의 중심과 겨눈 방향 (CombatScreen이 총구에서 적까지 Tracer를 그림)
             public Vector2 Origin;
             public AimDirection Direction;
@@ -797,12 +800,13 @@ namespace PokerDefense.Game
             float dealt = 0f;
             float situation = Rule == null ? 0f : Rule.SituationBonusOf(unit.Definition, board.Slots, slot, Moment)
                 + Rule.ClockPowerOf(ElapsedTime, TimeLimit - ElapsedTime);
-            float heroScale = Rule != null && board.IsSummoned(unit) ? Rule.HeroScale : 1f;
+            float finalScale = Rule == null ? 1f : Rule.CoreScaleOf(unit.Definition, board.Slots) * (board.IsSummoned(unit) ? Rule.HeroScale : 1f);
             int unresolved = UnresolvedEnemies;
+            bool river = Rule != null && Rule.IsRiver(aims[unit].ShotCount);
 
             for (int i = 0; i < shotTargets.Count; i++)
             {
-                float power = HouseRule.PowerOf(unit, Rule, Rule == null ? 0f : situation + Rule.HitBonusOf(shotTargets[i], aims[unit].ShotCount, unresolved)) * heroScale;
+                float power = HouseRule.PowerOf(unit, Rule, Rule == null ? 0f : situation + Rule.HitBonusOf(shotTargets[i], aims[unit].ShotCount, unresolved)) * finalScale;
                 float hitPower = unit.Definition.Pattern == AttackPattern.Shotgun
                     ? power * pelletHits[shotTargets[i]] : power;
                 EnemyInstance enemy = shotTargets[i];
@@ -826,6 +830,7 @@ namespace PokerDefense.Game
                         Time = ElapsedTime,
                         Target = enemy,
                         Source = unit.Definition,
+                        IsRiver = river,
                         Origin = slotPosition,
                         Direction = aim,
                     });

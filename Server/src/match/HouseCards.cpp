@@ -29,7 +29,6 @@ namespace match
         {"opening_bet", Grade::Common, Stat::Other, 0, Stat::None, 0},
         {"value_bet", Grade::Common, Stat::Other, 0, Stat::None, 0},
         {"ante", Grade::Common, Stat::Other, 0, Stat::None, 0},
-        {"second_barrel", Grade::Common, Stat::Other, 0, Stat::None, 0},
         {"triple_barrel", Grade::Common, Stat::Other, 0, Stat::None, 0},
         {"time_bank", Grade::Common, Stat::TimeLimit, 0.5f, Stat::None, 0},
         {"joker_tip", Grade::Common, Stat::InstantJokers, 1, Stat::None, 0},
@@ -40,7 +39,7 @@ namespace match
         {"combo_draw", Grade::Common, Stat::Other, 0, Stat::None, 0},
         {"premium_hand", Grade::Common, Stat::Other, 0, Stat::None, 0},
         {"early_position", Grade::Common, Stat::Other, 0, Stat::None, 0},
-        {"comp", Grade::Common, Stat::InstantRetire, 4, Stat::None, 0},
+        {"comp", Grade::Common, Stat::Other, 0, Stat::None, 0},
 
         {"bad_beat", Grade::Rare, Stat::LossJokers, 1, Stat::None, 0},
         {"bluff", Grade::Rare, Stat::Other, 0, Stat::None, 0},
@@ -72,7 +71,6 @@ namespace match
         {"steal", Grade::Epic, Stat::Other, 0, Stat::None, 0},
         {"river", Grade::Epic, Stat::Other, 0, Stat::None, 0},
         {"button", Grade::Epic, Stat::Other, 0, Stat::None, 0},
-        {"trips", Grade::Epic, Stat::Other, 0, Stat::None, 0},
         {"vip_table", Grade::Epic, Stat::Other, 0, Stat::None, 0},
         {"hot_streak", Grade::Epic, Stat::Other, 0, Stat::None, 0},
         {"full_ring", Grade::Epic, Stat::Other, 0, Stat::None, 0},
@@ -95,6 +93,9 @@ namespace match
         {"heads_up", Grade::Legendary, Stat::Other, 0, Stat::None, 0},
         {"build_the_pot", Grade::Legendary, Stat::Other, 0, Stat::None, 0},
         {"hero_call", Grade::Legendary, Stat::Other, 0, Stat::None, 0},
+        {"upset", Grade::Legendary, Stat::Other, 0, Stat::None, 0},
+        {"pocket_pair", Grade::Legendary, Stat::Other, 0, Stat::None, 0},
+        {"trips", Grade::Legendary, Stat::Other, 0, Stat::None, 0},
         {"blind_all_in", Grade::Legendary, Stat::Other, 0, Stat::Exchange, -1},
         {"swarm_night", Grade::Legendary, Stat::Other, 0, Stat::Other, 0},
         {"heavy_night", Grade::Legendary, Stat::Other, 0, Stat::Other, 0},
@@ -121,10 +122,14 @@ namespace match
         // re_entry - 라이프가 0이 되면 끝나는 승패 규칙과 맞지 않음
         // vip_table, card_counter - 후보의 확률을 바꾸는데, 대전은 두 사람의 후보가 같음
         // insurance, double_stack - 다른 카드의 값을 바꿔 서버의 검사가 복잡해짐
-        constexpr const char* Excluded[] = {"re_entry", "vip_table", "card_counter", "insurance", "double_stack"};
+        // 아래 다섯은 대전이 15웨이브라서 빼 둔 카드로, 웨이브를 늘리면 다시 넣을지 봄
+        // comp, ante - 웨이브를 거듭하며 쌓이는데, 대전은 짧아 늦게 고르면 받을 것이 없음
+        // upset, pocket_pair, trips - 대전은 빌드를 모을 만큼 길지 않음
+        constexpr const char* Excluded[] = {"re_entry", "vip_table", "card_counter", "insurance", "double_stack",
+            "comp", "ante", "upset", "pocket_pair", "trips"};
 
         // 등급이 나올 확률, 1000분의 몇인지 (혼자 하는 하우스 룰의 21~50웨이브와 같은 값)
-        constexpr uint32_t GradeOdds[] = {480, 330, 140, 40, 10};
+        constexpr uint32_t GradeOdds[] = {480, 330, 143, 40, 7};
 
         bool IsExcluded(const HouseCard& card)
         {
@@ -296,9 +301,7 @@ namespace match
         // 랭크가 오른 유닛은 퇴장 점수가 최대 2점(★2 -> ★3) 늘어남
         int units = summonPoints + 2 * static_cast<int>(Sum(HouseStat::InstantPromote));
 
-        // 카드로 받은 점수는 유닛을 퇴장시키지 않아도 조커가 됨
-        int points = std::min(units, retireActions * RetirePointsOf(HandCategory::FiveOfAKind))
-            + static_cast<int>(Sum(HouseStat::InstantRetire));
+        int points = std::min(units, retireActions * RetirePointsOf(HandCategory::FiveOfAKind));
         int goal = RetirePointsPerJoker + static_cast<int>(Sum(HouseStat::RetireGoal));
         return waveJokers + static_cast<int>(Sum(HouseStat::InstantJokers)) + points / goal;
     }

@@ -63,7 +63,7 @@ namespace PokerDefense.UI
                 case HouseStat.LossJokers:
                 case HouseStat.Exchange:
                 case HouseStat.WaveJokers:
-                case HouseStat.InstantRetire:
+                case HouseStat.BossRetire:
                 case HouseStat.RetireGoal:
                     return value.ToString("+0;-0;0");
                 // 기준이 되는 비율이라 부호를 붙이지 않음
@@ -73,6 +73,9 @@ namespace PokerDefense.UI
                     return $"{value * 100f:0}%";
                 case HouseStat.BigHandRate:
                 case HouseStat.HeroPower:
+                case HouseStat.TripsScale:
+                case HouseStat.PocketScale:
+                case HouseStat.UpsetScale:
                     return $"{1f + value:0.#}";
                 // 인슈어런스로 페널티가 줄면 두 번까지 교체할 수 있음
                 case HouseStat.ExchangeTurns:
@@ -84,6 +87,10 @@ namespace PokerDefense.UI
                 case HouseStat.EmptyPower:
                 case HouseStat.JokerBankPower:
                 case HouseStat.PotPower:
+                case HouseStat.PairCrowdPower:
+                case HouseStat.SetCrowdPower:
+                case HouseStat.StraightCrowdPower:
+                case HouseStat.FlushCrowdPower:
                     return (value * 100f).ToString("+0.#;-0.#;0") + "%";
                 default:
                     return Percent(value);
@@ -93,8 +100,7 @@ namespace PokerDefense.UI
         // 고르는 즉시 반영되고 쌓이지 않는 효과인지 (합계를 적지 않음)
         public static bool IsInstant(HouseStat stat)
         {
-            return stat == HouseStat.InstantJokers || stat == HouseStat.InstantLife
-                || stat == HouseStat.InstantRetire || stat == HouseStat.InstantPromote;
+            return stat == HouseStat.InstantJokers || stat == HouseStat.InstantLife || stat == HouseStat.InstantPromote;
         }
 
         // 합산 값 중 실제로 적용되는 값 (인슈어런스로 소수가 된 장수를 게임이 쓰는 정수로 맞춤, 나머지는 그대로)

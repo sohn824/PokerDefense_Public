@@ -9,7 +9,7 @@
 
 namespace match
 {
-    constexpr int HouseCardCount = 97;
+    constexpr int HouseCardCount = 98;
 
     // 한 번에 나오는 후보 수
     constexpr int OfferSize = 3;
@@ -39,7 +39,6 @@ namespace match
         BossJokers,      // 보스 웨이브를 막으면 더 받는 조커
         LossJokers,      // 웨이브를 막지 못하면 받는 조커
         WaveJokers,      // JokerWaves마다 막으면 받는 조커
-        InstantRetire,   // 바로 받는 퇴장 점수
         RetireGoal,      // 조커 1장에 필요한 퇴장 점수에 더하는 값
         InstantPromote,  // 바로 랭크가 오르는 유닛 수
         SummonTwice,     // SummonTwiceWaves마다 유닛을 2기 소환함

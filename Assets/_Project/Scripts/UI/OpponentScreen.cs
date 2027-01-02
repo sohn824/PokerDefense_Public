@@ -300,7 +300,7 @@ namespace PokerDefense.UI
         void DrawEnemy(EnemyView view, EnemyInstance enemy)
         {
             EnemyDefinition definition = enemy.Definition;
-            Sprite art = definition.ArtFor(GridBoard.TrackDirection(enemy.Progress));
+            Sprite art = definition.WalkArt(enemy.ProgressAfter(replay.SecondsSinceTick));
             float scale = CombatScreen.BodyScale * definition.VisualScale;
             Vector2 position = enemy.PositionAfter(replay.SecondsSinceTick);
             Draw(view.Body, art, position, scale);
