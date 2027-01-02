@@ -36,6 +36,9 @@ namespace PokerDefense.UI
             public SpriteRenderer BarFrame;
             public SpriteRenderer BarGem;
 
+            // 모노톤의 표식이 남은 동안 바 오른쪽 끝에 켜는 다이아 모양 (처음 걸릴 때 만듦)
+            public SpriteRenderer Mark;
+
             // 체력 바 폭과 적 위치에서 바까지의 높이 (발밑이라 음수, 보스는 폭이 넓음)
             public float BarWidth;
             public float BarHeight;
@@ -141,6 +144,10 @@ namespace PokerDefense.UI
         const float BossBarFrame = 0.035f;
         const float BossGemSize = 0.16f;
         static readonly Color BossBarFrameColor = new Color(1f, 0.78f, 0.35f, 1f);
+        // 모노톤의 표식 크기와 색
+        const float MarkSize = 0.15f;
+        const float BossMarkSize = 0.2f;
+        static readonly Color MarkColor = new Color(0.45f, 0.85f, 1f, 1f);
         internal static readonly Color BossBarFillColor = new Color(0.88f, 0.26f, 0.18f, 1f);
 
         // 보스 바 바탕은 불투명 (반투명이면 뒤의 금색 테두리가 비쳐 갈색으로 보임)
@@ -1103,6 +1110,7 @@ namespace PokerDefense.UI
                 float ratio = Mathf.Clamp01(enemy.Hp / enemy.MaxHp);
                 SetBar(view, ratio);
                 SyncHitFlash(view, enemy.Hp);
+                SyncMark(view, enemy.IsMarked(combat.ElapsedTime));
             }
 
             // 죽어서 목록에서 빠진 적의 표시를 지움
@@ -1131,6 +1139,27 @@ namespace PokerDefense.UI
             {
                 AudioManager.Instance?.Play(AudioManager.Sfx.EnemyDeath);
                 lastDeathSfxAt = Time.time;
+            }
+        }
+
+        void SyncMark(EnemyView view, bool marked)
+        {
+            if (marked && view.Mark == null)
+            {
+                float size = view.IsBoss ? BossMarkSize : MarkSize;
+                int order = view.BarFill.sortingOrder + 2;
+                view.Mark = BarPiece("Mark", view.Root, BossBarBackColor, order);
+                view.Mark.transform.localScale = new Vector3(size, size, 1f);
+                view.Mark.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                view.Mark.transform.localPosition = new Vector3((view.BarWidth + BarBorder) * 0.5f, view.BarOffset, 0f);
+
+                // 어두운 바탕 위에 조금 작게 얹어 밝은 바닥에서도 보이게 함
+                BarPiece("MarkFill", view.Mark.transform, MarkColor, order + 1).transform.localScale = new Vector3(0.66f, 0.66f, 1f);
+            }
+
+            if (view.Mark != null && view.Mark.gameObject.activeSelf != marked)
+            {
+                view.Mark.gameObject.SetActive(marked);
             }
         }
 
@@ -1173,6 +1202,7 @@ namespace PokerDefense.UI
 
             view.BarBack.enabled = false;
             view.BarFill.enabled = false;
+            SyncMark(view, false);
 
             if (view.IsBoss)
             {

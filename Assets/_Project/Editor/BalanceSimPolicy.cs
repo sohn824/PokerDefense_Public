@@ -103,6 +103,7 @@ namespace PokerDefense.EditorTools
         // 일반 등급 유닛을 소환하는 웨이브의 비율 (어림값)
         const float CommonHandShare = 0.25f;
         const float HeroValue = 0.08f;
+        const float MonotoneUnits = 4f;
         const float SummonTwiceValue = 0.1f;
         const float DoubleStackValue = 0.25f;
         const float PromoteValue = 0.05f;
@@ -168,6 +169,9 @@ namespace PokerDefense.EditorTools
             float total = 0f;
             Dictionary<int, List<float>> groups = strategy == "balanced" ? new Dictionary<int, List<float>>() : null;
             float kindBonus = Rule == null ? 0f : Rule.KindBonusOf(slots) + Rule.EmptyBonusOf(slots);
+            // 표식은 플러시 계열이 MonotoneUnits기면 거의 모든 적에게 남는 것으로 침
+            float mark = Rule == null ? 1f
+                : 1f + Rule.Sum(HouseStat.MonotoneScale) * Mathf.Min(1f, Rule.FamilyCount(HouseStat.MonotoneScale, slots) / MonotoneUnits);
             Dictionary<UnitDefinition, float> kinds = strategy == "collector" ? new Dictionary<UnitDefinition, float>() : null;
 
             for (int i = 0; i < slots.Length; i++)
@@ -181,7 +185,7 @@ namespace PokerDefense.EditorTools
                 float boardBonus = Rule == null ? 0f : kindBonus + Rule.MateBonusOf(unit.Definition, slots, i)
                     + Rule.TopRowBonusOf(i) + Rule.SqueezeBonusOf(slots, i) + Rule.CrowdBonusOf(unit.Definition, slots);
                 float value = EffectiveDps(unit, boardBonus, Rule == null ? 0f : Rule.BoardRateOf(slots, i)) * Coverage(i, HouseRule.RangeOf(unit, Rule)) * Weight(unit.Definition)
-                    * (Rule == null ? 1f : Rule.CoreScaleOf(unit.Definition, slots, i));
+                    * (Rule == null ? 1f : Rule.CoreScaleOf(unit.Definition, slots, i)) * mark;
 
                 // 종류마다 가장 센 한 기만 기억해 두었다가 마지막에 그 가치를 한 번 더 더함 (collector의 2배)
                 if (kinds != null && (kinds.TryGetValue(unit.Definition, out float kindBest) == false || value > kindBest))
@@ -577,7 +581,7 @@ namespace PokerDefense.EditorTools
                 + Rule.Sum(HouseStat.EarlyPower) * StealShare
                 + Rule.Sum(HouseStat.StandPatPower) * StandPatShare + Rule.Sum(HouseStat.BluffPower) * BluffShare
                 + (Now.IsDeepStack ? Rule.Sum(HouseStat.DeepStackPower) * DeepStackShare : 0f)
-                + Now.Jokers * Rule.Sum(HouseStat.JokerBankPower) + Now.ClearStreak * Rule.Sum(HouseStat.RushPower)
+                + Now.ClearStreak * Rule.Sum(HouseStat.RushPower)
                 + Rule.Sum(HouseStat.SwarmPower) * SwarmShare + Rule.Sum(HouseStat.RunnerPower) * RunnerShare + Rule.Sum(HouseStat.TankPower) * TankShare
                 + Rule.Sum(HouseStat.OverbetPower) * OverbetShare + Rule.Sum(HouseStat.DeadMoneyPower) * DeadMoneyShare
                 + Rule.Sum(HouseStat.TiltPower) * TiltShare + Rule.Sum(HouseStat.ColdCallPower) * ColdCallShare
@@ -587,9 +591,10 @@ namespace PokerDefense.EditorTools
                 + Rule.Sum(HouseStat.ShortStackPower) * (IsShortStack ? 1f : ShortStackShare)
                 + (Rule.HasFamily(unit.Definition) ? Rule.Sum(HouseStat.HotHandPower) * HotHandShare : 0f);
             float bigHand = Rule == null ? 1f : 1f + Rule.Sum(HouseStat.BigHandRate) * BigHandShare;
+            float momentScale = Rule == null ? 1f : Rule.MomentScaleOf(Now);
             float doubleTap = Rule == null ? 1f : 1f + Rule.Sum(HouseStat.DoubleTap) / HouseRule.DoubleTapShots;
             float rate = Rule == null ? 0f : rateBonus + Rule.Sum(HouseStat.StealRate) * StealShare + Rule.Sum(HouseStat.FinalTableRate) * BossShare;
-            return HouseRule.PowerOf(unit, Rule, average + boardBonus) * HouseRule.RateOf(unit, Rule, default, rate) * bigHand * doubleTap * Targets(unit.Definition);
+            return HouseRule.PowerOf(unit, Rule, average + boardBonus) * HouseRule.RateOf(unit, Rule, default, rate) * bigHand * doubleTap * momentScale * Targets(unit.Definition);
         }
 
         // 하우스 룰 후보 중 지금 보드에 가장 이로운 카드를 고름

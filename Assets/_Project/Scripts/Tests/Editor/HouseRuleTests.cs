@@ -341,9 +341,9 @@ namespace PokerDefense.Tests
         }
 
         // rule을 적용해 unit이 적 하나를 shots번 때린 피해 (적은 체력이 커서 죽지 않음)
-        float DamageAfter(UnitInstance unit, HouseRule rule, EnemyDefinition enemy, int shots)
+        float DamageAfter(UnitInstance unit, HouseRule rule, EnemyDefinition enemy, int shots, HouseMoment moment = default)
         {
-            var combat = new CombatContext(BoardWith(unit), WaveOf(21, 0, 100f, (enemy, 1)), null, rule);
+            var combat = new CombatContext(BoardWith(unit), WaveOf(21, 0, 100f, (enemy, 1)), null, rule, moment);
             while (combat.ShotCountOf(unit) < shots)
             {
                 combat.Tick(0.05f);
@@ -532,8 +532,9 @@ namespace PokerDefense.Tests
             Assert.AreEqual(0f, Bonus("bluff", new HouseMoment(null, 0, 20)), 0.0001f, "확정 전");
             Assert.AreEqual(Card("deep_stack").Value, Bonus("deep_stack", MomentOf(HandCategory.Flush, true)), 0.0001f);
             Assert.AreEqual(0f, Bonus("deep_stack", MomentOf(HandCategory.Flush)), 0.0001f);
-            Assert.AreEqual(Card("joker_bank").Value * 3f, Bonus("joker_bank", MomentOf(HandCategory.Flush, jokers: 3)), 0.0001f);
-            Assert.AreEqual(Card("joker_bank").Value * 10f, Bonus("joker_bank", MomentOf(HandCategory.Flush, jokers: 40)), 0.0001f, "한도");
+            HouseRule bank = RuleOf(Card("joker_bank"));
+            Assert.AreEqual(1f + Card("joker_bank").Value * 3f, bank.MomentScaleOf(MomentOf(HandCategory.Flush, jokers: 3)), 0.0001f);
+            Assert.AreEqual(1f + Card("joker_bank").Value * 10f, bank.MomentScaleOf(MomentOf(HandCategory.Flush, jokers: 40)), 0.0001f, "한도");
             Assert.AreEqual(Card("rush").Value * 15f, Bonus("rush", MomentOf(HandCategory.Flush, streak: 40)), 0.0001f, "한도");
         }
 
@@ -784,7 +785,7 @@ namespace PokerDefense.Tests
         {
             UnitDefinition pair = UnitOf(UnitRarity.Common), triple = UnitOf(UnitRarity.Epic);
             HandUnitTable table = TableOf(new[] { (HandCategory.OnePair, pair), (HandCategory.ThreeOfAKind, triple) });
-            var rule = new HouseRule(new[] { Card("pocket_pair"), Card("trips"), Card("upset"), Card("trips"), Card("connector"), Card("heads_up") }, table);
+            var rule = new HouseRule(new[] { Card("pocket_pair"), Card("trips"), Card("upset"), Card("trips"), Card("connector"), Card("heads_up"), Card("monotone"), Card("chip_and_a_chair"), Card("joker_bank") }, table);
             float pocket = 1f + Card("pocket_pair").Value, trips = 1f + Card("trips").Value, upset = 1f + Card("upset").Value;
             var board = new GridBoard();
             void Add(int slot, UnitDefinition unit) => board.TryPlace(slot, new UnitInstance(unit));
@@ -803,7 +804,7 @@ namespace PokerDefense.Tests
             Add(7, triple);
             Assert.AreEqual(trips, rule.CoreScaleOf(triple, board.Slots, 5), 0.0001f, "두 장을 골라도 한 장 값");
 
-            foreach (string id in new[] { "pocket_pair", "trips", "upset", "connector", "heads_up" })
+            foreach (string id in new[] { "pocket_pair", "trips", "upset", "connector", "heads_up", "monotone", "chip_and_a_chair", "joker_bank" })
             {
                 Assert.IsTrue(HouseCard.CanPick(Card(id), null, 20, 20, true), id);
                 Assert.IsFalse(HouseCard.CanPick(Card(id), rule, 20, 20, true), id);
@@ -847,6 +848,61 @@ namespace PokerDefense.Tests
             Assert.AreEqual(0f, rule.ConnectorScaleOf(straight, board.Slots, -1), 0.0001f);
             Assert.IsTrue(rule.HasSpotEffect(straight, board.Slots, 1));
             Assert.IsFalse(rule.HasSpotEffect(flush, board.Slots, 1));
+        }
+
+        [Test]
+        public void 칩_앤_어_체어는_시작_라이프보다_줄어든_만큼_모든_유닛을_강하게_한다()
+        {
+            var stage = new StageContext(AssetDatabase.LoadAssetAtPath<StageDefinition>("Assets/_Project/Data/Stage_1.asset"));
+            HouseRule rule = RuleOf(Card("chip_and_a_chair"));
+            float value = Card("chip_and_a_chair").Value;
+            float Scale() => rule.MomentScaleOf(HouseMoment.Of(stage, HandCategory.OnePair, 5, false));
+
+            Assert.AreEqual(1f, Scale(), 0.0001f);
+            stage.AddLife(-4);
+            Assert.AreEqual(1f + value * 4f, Scale(), 0.0001f);
+            stage.SetMaxLifeBonus(-15);
+            Assert.AreEqual(1f + value * (stage.StartingLife - 5), Scale(), 0.0001f, "최대 라이프가 줄어도 시작 라이프부터 셈");
+
+            var moment = new HouseMoment(HandCategory.OnePair, 5, 10, lostLife: 10);
+            Assert.AreEqual(10f * (1f + value * 10f),
+                DamageAfter(new UnitInstance(UnitOf(UnitRarity.Common, 100f)), rule, assets.Enemy(1000000f, 0f), 1, moment), 0.01f);
+        }
+
+        [Test]
+        public void 모노톤은_플러시_계열에_맞은_적이_잠시_모두에게_피해를_더_받게_한다()
+        {
+            UnitDefinition flush = assets.Unit(10f, attacksPerSecond: 0.1f, range: 100f, id: "flush"), other = assets.Unit(10f, range: 100f);
+            HandUnitTable table = TableOf(new[] { (HandCategory.Flush, flush), (HandCategory.OnePair, other) });
+            var rule = new HouseRule(new[] { Card("monotone"), Card("wild_table") }, table);
+            Assert.IsTrue(rule.LeavesMark(flush));
+            Assert.IsFalse(rule.LeavesMark(other), "와일드 테이블로 효과만 받는 유닛");
+
+            // 플러시 유닛은 시작할 때 한 번만 쏘고, 다른 유닛은 1초마다 쏨
+            var board = new GridBoard();
+            var hitter = new UnitInstance(other);
+            board.TryPlace(0, new UnitInstance(flush));
+            board.TryPlace(1, hitter);
+            WaveDefinition wave = WaveOf(21, 0, 100f, (assets.Enemy(1000000f, 0f), 1));
+            var combat = new CombatContext(board, wave, null, rule);
+            float last = 0f;
+            var shots = new System.Collections.Generic.List<float>();
+            for (int i = 0; i < 30 * 5; i++)
+            {
+                combat.Tick(1f / 30f);
+                float dealt = combat.DamageOf(hitter);
+                if (dealt > last)
+                {
+                    shots.Add(dealt - last);
+                }
+
+                last = dealt;
+            }
+
+            Assert.GreaterOrEqual(shots.Count, 4);
+            Assert.AreEqual(10f * rule.MarkScale, shots[0], 0.05f, "플러시가 먼저 맞힌 뒤");
+            Assert.AreEqual(10f, shots[shots.Count - 1], 0.05f, "표식이 사라진 뒤");
+            Assert.AreEqual(10f, combat.DamageOf(board[0]), 0.05f, "표식을 남긴 그 공격은 그대로");
         }
 
         [Test]

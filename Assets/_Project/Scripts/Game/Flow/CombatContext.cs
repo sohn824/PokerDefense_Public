@@ -800,8 +800,9 @@ namespace PokerDefense.Game
             float dealt = 0f;
             float situation = Rule == null ? 0f : Rule.SituationBonusOf(unit.Definition, board.Slots, slot, Moment)
                 + Rule.ClockPowerOf(ElapsedTime, TimeLimit - ElapsedTime);
-            float finalScale = Rule == null ? 1f : Rule.CoreScaleOf(unit.Definition, board.Slots, slot) * (board.IsSummoned(unit) ? Rule.HeroScale : 1f);
+            float finalScale = Rule == null ? 1f : Rule.CoreScaleOf(unit.Definition, board.Slots, slot) * Rule.MomentScaleOf(Moment) * (board.IsSummoned(unit) ? Rule.HeroScale : 1f);
             int unresolved = UnresolvedEnemies;
+            bool marks = Rule != null && Rule.LeavesMark(unit.Definition);
             bool river = Rule != null && Rule.IsRiver(aims[unit].ShotCount);
 
             for (int i = 0; i < shotTargets.Count; i++)
@@ -816,7 +817,13 @@ namespace PokerDefense.Game
                 {
                     // HP는 0 아래로 내려가지 않으므로 줄어든 HP만큼이 실제로 넣은 피해임
                     float before = enemy.Hp;
-                    enemy.TakeDamage(hitPower);
+                    float taken = enemy.IsMarked(ElapsedTime) ? Rule.MarkScale : 1f;
+                    enemy.TakeDamage(hitPower * taken);
+                    if (marks)
+                    {
+                        enemy.Mark(ElapsedTime + HouseRule.MonotoneSeconds);
+                    }
+
                     if (Rule != null && Rule.IsFolded(enemy))
                     {
                         enemy.TakeDamage(enemy.Hp);
@@ -835,7 +842,8 @@ namespace PokerDefense.Game
                         Direction = aim,
                     });
 
-                    hitPower -= before;
+                    // 표식으로 커진 몫은 그 적에게만 적용되므로 빼고 넘김
+                    hitPower -= before / taken;
                     enemy = hitPower > 0f && Rule != null && Rule.HasOverkill ? NextBehind(enemy) : null;
                 }
             }

@@ -32,7 +32,8 @@ namespace PokerDefense.UI
 
         // 최종 공격력에 곱하는 코어의 값인지
         public static bool IsScale(HouseStat stat) => stat == HouseStat.UpsetScale || stat == HouseStat.PocketScale
-            || stat == HouseStat.TripsScale || stat == HouseStat.ConnectorScale || stat == HouseStat.IsolatedScale;
+            || stat == HouseStat.TripsScale || stat == HouseStat.ConnectorScale || stat == HouseStat.IsolatedScale
+            || stat == HouseStat.ChipScale || stat == HouseStat.JokerBankScale || stat == HouseStat.MonotoneScale;
 
         // 카드의 페널티 한 줄 (지금 합계 now에서 total이 됨, amount는 카드 한 장의 값)
         // 교체 장수는 줄어든 뒤의 장수까지 적음 (줄어드는 수만 적으면 남는 장수로 읽힘)
@@ -85,6 +86,7 @@ namespace PokerDefense.UI
                 case HouseStat.UpsetScale:
                 case HouseStat.ConnectorScale:
                 case HouseStat.IsolatedScale:
+                case HouseStat.MonotoneScale:
                     return $"{1f + value:0.#}";
                 // 인슈어런스로 페널티가 줄면 두 번까지 교체할 수 있음
                 case HouseStat.ExchangeTurns:
@@ -94,7 +96,6 @@ namespace PokerDefense.UI
                 // 값이 작아 소수 한 자리까지 적음
                 case HouseStat.KindPower:
                 case HouseStat.EmptyPower:
-                case HouseStat.JokerBankPower:
                 case HouseStat.PotPower:
                 case HouseStat.PairCrowdPower:
                 case HouseStat.SetCrowdPower:

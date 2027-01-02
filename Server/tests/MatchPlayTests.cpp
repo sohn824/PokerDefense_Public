@@ -578,6 +578,7 @@ TEST(후보는_겹치지_않고_등급_확률대로_나온다)
             CHECK(card != CardOf("re_entry") && card != CardOf("double_stack") && card != CardOf("vip_table") && card != CardOf("comp") && card != CardOf("ante"));
             CHECK(card != CardOf("pocket_pair") && card != CardOf("upset") && card != CardOf("trips"));
             CHECK(card != CardOf("connector") && card != CardOf("heads_up"));
+            CHECK(card != CardOf("monotone") && card != CardOf("chip_and_a_chair") && card != CardOf("joker_bank"));
             grades[static_cast<int>(HouseCards[card].grade)]++;
             penalties += HasPenalty(HouseCards[card]) ? 1 : 0;
         }

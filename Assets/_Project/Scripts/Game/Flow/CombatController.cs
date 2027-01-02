@@ -59,7 +59,7 @@ namespace PokerDefense.Game
 
             float bonus = CurrentRule.SituationBonusOf(unit.Definition, placement.Board.Slots, slot, CurrentMoment);
             bool hero = slot < 0 || unit == placement.Pending || placement.Board.IsSummoned(unit);
-            float scale = CurrentRule.CoreScaleOf(unit.Definition, placement.Board.Slots, slot) * (hero ? CurrentRule.HeroScale : 1f);
+            float scale = CurrentRule.CoreScaleOf(unit.Definition, placement.Board.Slots, slot) * CurrentRule.MomentScaleOf(CurrentMoment) * (hero ? CurrentRule.HeroScale : 1f);
             return bonus + (scale - 1f) * HouseRule.PowerOf(unit, CurrentRule, bonus) / unit.AttackPower;
         }
 

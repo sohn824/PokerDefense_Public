@@ -111,8 +111,6 @@ namespace PokerDefense.Game
         StealRate,
         // 웨이브 막바지 모든 유닛 공격력
         LastCallPower,
-        // 가진 조커 한 장마다 모든 유닛 공격력
-        JokerBankPower,
         // 연속으로 클리어한 웨이브마다 모든 유닛 공격력
         RushPower,
         // 보드 네 모서리에 있는 유닛의 공격 속도
@@ -196,6 +194,12 @@ namespace PokerDefense.Game
         ConnectorScale,
         // 상하좌우가 모두 빈 유닛
         IsolatedScale,
+        // 시작 라이프보다 줄어든 라이프 1마다 모든 유닛
+        ChipScale,
+        // 가진 조커 1장마다 모든 유닛
+        JokerBankScale,
+        // 플러시 계열 유닛에게 맞은 적이 잠시 모든 유닛에게 받는 피해
+        MonotoneScale,
     }
 
     /**
@@ -288,7 +292,7 @@ namespace PokerDefense.Game
 
             Legendary("spread_season", HouseStat.Spread, 2f),
             Legendary("hot_hand", HouseStat.HotHandPower, 0.2f),
-            Legendary("joker_bank", HouseStat.JokerBankPower, 0.03f),
+            Legendary("joker_bank", HouseStat.JokerBankScale, 0.04f),
             Legendary("rush", HouseStat.RushPower, 0.02f),
             Legendary("heads_up", HouseStat.IsolatedScale, 0.7f),
             Legendary("build_the_pot", HouseStat.PotPower, 0.005f),
@@ -297,6 +301,8 @@ namespace PokerDefense.Game
             Legendary("pocket_pair", HouseStat.PocketScale, 0.5f),
             Legendary("trips", HouseStat.TripsScale, 0.5f),
             Legendary("connector", HouseStat.ConnectorScale, 0.4f),
+            Legendary("monotone", HouseStat.MonotoneScale, 0.4f),
+            Legendary("chip_and_a_chair", HouseStat.ChipScale, 0.03f),
             Legendary("blind_all_in", HouseStat.AllPower, 0.35f).WithPenalty(HouseStat.Exchange, -1f),
             Legendary("swarm_night", HouseStat.EnemyHp, -0.45f).WithPenalty(HouseStat.EnemyCount, 0.55f),
             Legendary("heavy_night", HouseStat.EnemyCount, -0.35f).WithPenalty(HouseStat.EnemyHp, 0.3f),

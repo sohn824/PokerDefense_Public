@@ -34,8 +34,9 @@ namespace PokerDefense.Game
         // handStreak - 이번 손패까지 같은 계열로 이어서 확정한 횟수 (첫 손패는 0)
         // potPower - 빌드 더 팟으로 지금까지 쌓인 공격력
         // antePower - 앤티로 지금까지 쌓인 일반 등급 유닛 공격력
+        // lostLife - 시작 라이프보다 줄어든 라이프
         public HouseMoment(HandCategory? hand, int usedExchanges, int life, bool lifeFull = false, int jokers = 0, int clearStreak = 0,
-            bool lostLastWave = false, bool usedJoker = false, bool hasRetired = false, bool isBossWave = false, int handStreak = 0, float potPower = 0f, float antePower = 0f)
+            bool lostLastWave = false, bool usedJoker = false, bool hasRetired = false, bool isBossWave = false, int handStreak = 0, float potPower = 0f, float antePower = 0f, int lostLife = 0)
         {
             Hand = hand;
             IsStandPat = hand.HasValue && usedExchanges <= StandPatExchanges;
@@ -53,13 +54,14 @@ namespace PokerDefense.Game
             HandStreak = hand.HasValue ? Mathf.Min(handStreak, MaxHandStreak) : 0;
             PotPower = potPower;
             AntePower = antePower;
+            LostLife = Mathf.Max(0, lostLife);
         }
 
         // stage의 진행과 이번 웨이브의 손패로 정한 조건
         public static HouseMoment Of(StageContext stage, HandCategory? hand, int usedExchanges, bool usedJoker)
         {
             return new HouseMoment(hand, usedExchanges, stage.Life, stage.IsLifeFull, stage.Jokers, stage.ClearStreak, stage.LostLastWave,
-                usedJoker, stage.HasRetired, stage.CurrentWave != null && stage.CurrentWave.HasBoss, stage.HandStreak, stage.PotPower, stage.AntePower);
+                usedJoker, stage.HasRetired, stage.CurrentWave != null && stage.CurrentWave.HasBoss, stage.HandStreak, stage.PotPower, stage.AntePower, stage.StartingLife - stage.Life);
         }
 
         public HandCategory? Hand { get; }
@@ -99,6 +101,9 @@ namespace PokerDefense.Game
 
         // 앤티로 쌓인 일반 등급 유닛 공격력
         public float AntePower { get; }
+
+        // 시작 라이프보다 줄어든 라이프 (줄지 않았으면 0)
+        public int LostLife { get; }
     }
 
     /**
@@ -175,6 +180,12 @@ namespace PokerDefense.Game
         const float MaxUpsetScale = 2f;
         const float MaxConnectorScale = 0.4f;
         const float MaxIsolatedScale = 0.7f;
+        const float MaxChipScale = 0.03f;
+        const float MaxJokerBankScale = 0.04f;
+        const float MaxMonotoneScale = 0.4f;
+
+        // 모노톤의 표식이 적에게 남아 있는 시간(초)
+        public const float MonotoneSeconds = 2f;
 
         // TripsScale과 PocketScale을 받는 같은 종류 유닛 수 (트립스는 이만큼 이상, 포켓 페어는 정확히 이만큼)
         public const int TripsCount = 3;
@@ -330,6 +341,12 @@ namespace PokerDefense.Game
                     return Mathf.Min(MaxConnectorScale, value);
                 case HouseStat.IsolatedScale:
                     return Mathf.Min(MaxIsolatedScale, value);
+                case HouseStat.ChipScale:
+                    return Mathf.Min(MaxChipScale, value);
+                case HouseStat.JokerBankScale:
+                    return Mathf.Min(MaxJokerBankScale, value);
+                case HouseStat.MonotoneScale:
+                    return Mathf.Min(MaxMonotoneScale, value);
                 case HouseStat.Exchange:
                     return Mathf.Max(MinExchange - RoundContext.HandSize, value);
                 default:
@@ -507,7 +524,7 @@ namespace PokerDefense.Game
             return (moment.IsStandPat ? Sum(HouseStat.StandPatPower) : 0f)
                 + (moment.IsBluff ? Sum(HouseStat.BluffPower) : 0f)
                 + (moment.IsDeepStack ? Sum(HouseStat.DeepStackPower) : 0f)
-                + moment.Jokers * Sum(HouseStat.JokerBankPower) + moment.ClearStreak * Sum(HouseStat.RushPower)
+                + moment.ClearStreak * Sum(HouseStat.RushPower)
                 + (moment.IsTilted ? Sum(HouseStat.TiltPower) : 0f)
                 + (moment.IsColdCall ? Sum(HouseStat.ColdCallPower) : 0f)
                 + (moment.IsWildDraw ? Sum(HouseStat.WildDrawPower) : 0f)
@@ -569,7 +586,17 @@ namespace PokerDefense.Game
                 * (1f + ConnectorScaleOf(unit, slots, slot)) * (1f + IsolatedScaleOf(slots, slot));
         }
 
-        // 아래 다섯은 1을 뺀 값 (조건에 맞지 않으면 0)
+        // 칩 앤 어 체어와 조커 뱅크로 모든 유닛의 최종 공격력에 곱하는 배율
+        public float MomentScaleOf(HouseMoment moment)
+            => (1f + moment.LostLife * Sum(HouseStat.ChipScale)) * (1f + moment.Jokers * Sum(HouseStat.JokerBankScale));
+
+        // unit에게 맞은 적에게 모노톤의 표식이 남는지 (와일드 테이블로 효과만 받는 유닛은 남기지 않음)
+        public bool LeavesMark(UnitDefinition unit) => Sum(HouseStat.MonotoneScale) > 0f && (FamilyOf(unit) & Family.Flush) != 0;
+
+        // 표식이 남은 적이 받는 피해에 곱하는 배율
+        public float MarkScale => 1f + Sum(HouseStat.MonotoneScale);
+
+        // 아래 다섯은 1을 (조건에 맞지 않으면 0)
         public float UpsetScaleOf(UnitDefinition unit) => unit.Rarity == UnitRarity.Common ? Sum(HouseStat.UpsetScale) : 0f;
 
         public float TripsScaleOf(UnitDefinition unit, IReadOnlyList<UnitInstance> slots)
@@ -673,7 +700,8 @@ namespace PokerDefense.Game
                 case HouseStat.PairCrowdPower: return Family.Pair;
                 case HouseStat.SetCrowdPower: return Family.Set;
                 case HouseStat.StraightCrowdPower: return Family.Straight;
-                case HouseStat.FlushCrowdPower: return Family.Flush;
+                case HouseStat.FlushCrowdPower:
+                case HouseStat.MonotoneScale: return Family.Flush;
                 default: return Family.None;
             }
         }

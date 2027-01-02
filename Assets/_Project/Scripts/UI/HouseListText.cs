@@ -25,8 +25,9 @@ namespace PokerDefense.UI
         // 조건을 채워야 받는 효과 (카드 이름, 조건, 지금 받는 값을 적음, 수에 따라 커지면 하나당 값도 적음)
         static readonly HouseStat[] Conditions =
         {
-            HouseStat.UpsetScale, HouseStat.PocketScale, HouseStat.TripsScale, HouseStat.ConnectorScale, HouseStat.IsolatedScale,
-            HouseStat.PotPower, HouseStat.AntePower, HouseStat.RushPower, HouseStat.HandStreakPower, HouseStat.JokerBankPower, HouseStat.KindPower, HouseStat.EmptyPower,
+            HouseStat.UpsetScale, HouseStat.PocketScale, HouseStat.TripsScale, HouseStat.ConnectorScale, HouseStat.MonotoneScale,
+            HouseStat.IsolatedScale, HouseStat.ChipScale, HouseStat.JokerBankScale,
+            HouseStat.PotPower, HouseStat.AntePower, HouseStat.RushPower, HouseStat.HandStreakPower, HouseStat.KindPower, HouseStat.EmptyPower,
             HouseStat.HighCardPower, HouseStat.CommonPower,
             HouseStat.PairCrowdPower, HouseStat.SetCrowdPower, HouseStat.StraightCrowdPower, HouseStat.FlushCrowdPower,
             HouseStat.TiltPower, HouseStat.ColdCallPower, HouseStat.WildDrawPower, HouseStat.MuckPower, HouseStat.FinalTableRate,
@@ -156,11 +157,12 @@ namespace PokerDefense.UI
                 AppendTitle(text, "house.list_conditions", ref titled);
                 int count = CountOf(stat, rule, board, moment, out float best);
                 // 세는 값마다 더하는 효과는 곱한 합계, 나머지는 조건을 채운 유닛이 받는 값
-                bool perCount = stat == HouseStat.RushPower || stat == HouseStat.HandStreakPower || stat == HouseStat.JokerBankPower
+                bool perCount = stat == HouseStat.RushPower || stat == HouseStat.HandStreakPower
+                    || stat == HouseStat.ChipScale || stat == HouseStat.JokerBankScale
                     || stat == HouseStat.KindPower || stat == HouseStat.EmptyPower
                     || stat == HouseStat.HighCardPower || stat == HouseStat.CommonPower || IsFamilyCrowd(stat);
                 float total = stat == HouseStat.PotPower ? moment.PotPower : stat == HouseStat.AntePower ? moment.AntePower : perCount ? value * count : best > 0f ? best : value;
-                string now = count == 0 ? Loc.T("house.list_off") : (HouseCardText.IsScale(stat) ? "×" : string.Empty) + HouseCardText.Value(stat, total);
+                string now = count == 0 ? Loc.T("house.list_off") : HouseCardText.IsScale(stat) ? $"×{1f + total:0.##}" : HouseCardText.Value(stat, total);
                 string label = $"{HouseCardText.Name(CardOf(stat).Id)} <size=87%><color={UiStyle.MutedHex}>{Loc.F($"house.when.{stat}", count, HouseCardText.Value(stat, value))}</color></size>";
                 AppendRow(text, label, now, count == 0 ? UiStyle.MutedHex : ColorOf(value));
             }
@@ -190,8 +192,10 @@ namespace PokerDefense.UI
             {
                 case HouseStat.RushPower:
                     return moment.ClearStreak;
-                case HouseStat.JokerBankPower:
+                case HouseStat.JokerBankScale:
                     return moment.Jokers;
+                case HouseStat.ChipScale:
+                    return moment.LostLife;
                 case HouseStat.HandStreakPower:
                     return moment.HandStreak;
                 case HouseStat.PotPower:
@@ -218,6 +222,7 @@ namespace PokerDefense.UI
                 case HouseStat.SetCrowdPower:
                 case HouseStat.StraightCrowdPower:
                 case HouseStat.FlushCrowdPower:
+                case HouseStat.MonotoneScale:
                     return rule.FamilyCount(stat, board.Slots);
                 case HouseStat.CommonPower:
                     return HouseRule.CommonCount(board.Slots);

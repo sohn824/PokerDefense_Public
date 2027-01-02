@@ -38,6 +38,17 @@ namespace PokerDefense.Game
 
         public bool IsAlive => Hp > 0f;
 
+        // 모노톤의 표식이 사라지는 전투 시각(초)
+        float markedUntil;
+
+        // 전투 시각 time에 표식이 남아 있는지
+        public bool IsMarked(float time) => time < markedUntil;
+
+        public void Mark(float until)
+        {
+            markedUntil = until;
+        }
+
         // 보드 중심을 원점으로 하는 좌표 (TrackPath가 progress로 계산)
         public Vector2 Position => GridBoard.TrackPosition(Progress);
 
