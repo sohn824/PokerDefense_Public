@@ -296,5 +296,20 @@ namespace PokerDefense.Tests
             Assert.AreEqual(1, combat.RemainingEnemies, "1마리만 나왔다");
             Assert.AreEqual(5, combat.UnresolvedEnemies, "안 나온 4마리도 잔여로 친다");
         }
+
+        [Test]
+        public void 종류별_남은_적은_안_나온_적까지_세고_다른_종류는_세지_않는다()
+        {
+            // 0초와 10초에 1기씩 나오므로 1초에는 둘째 적이 아직 안 나옴
+            EnemyDefinition enemy = assets.Enemy(100f, 0f);
+            var combat = new CombatContext(new GridBoard(), assets.Wave(enemy, 2, 10f, 30f));
+
+            Run(combat, 1f);
+
+            Assert.AreEqual(1, combat.RemainingEnemies);
+            Assert.AreEqual(2, combat.UnresolvedOf(enemy.Type), "안 나온 1마리도 센다");
+            Assert.AreEqual(0, combat.UnresolvedOf(EnemyType.Tank));
+            Assert.AreEqual(0, combat.UnresolvedBosses);
+        }
     }
 }

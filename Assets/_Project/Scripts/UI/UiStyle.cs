@@ -25,6 +25,9 @@ namespace PokerDefense.UI
         public const string MutedHex = "#9A958C";
         public const string WarningHex = "#FF6B5A";
 
+        // 경고 - WarningHex와 같은 색
+        public static readonly Color Warning = new Color32(255, 107, 90, 255);
+
         // 패널 - 검정에 가까운 무채색 바탕
         public static readonly Color PanelBg = new Color32(18, 19, 21, 255);    // 창·패널 바탕
         public static readonly Color Plate   = new Color32(26, 27, 30, 255);    // 정보판·배지 바탕

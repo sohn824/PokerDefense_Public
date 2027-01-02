@@ -400,11 +400,25 @@ namespace PokerDefense.UI
             {
                 int index = selected;
                 UnitInstance unit = placement.Board[index];
+
+                if (NeedsRetireConfirm(unit) == false)
+                {
+                    placement.TryRetireSlot(index);
+                    return;
+                }
+
                 decision.Open(Loc.F("board.retire_confirm", unit.DisplayLabel, RetireRewardText(unit)), () =>
                 {
                     if (placement.Board[index] == unit) placement.TryRetireSlot(index);
                 });
             }
+        }
+
+        // 다시 얻기 어려운 유닛만 퇴장 전에 확인 창을 띄움 (목표 재료, 특수·신화·조합 전용 유닛, 최고 랭크)
+        bool NeedsRetireConfirm(UnitInstance unit)
+        {
+            return placement.IsGoalMaterial(unit.Definition) || unit.Definition.Rarity == UnitRarity.Mythic
+                || unit.HasStars == false || unit.Star == UnitDefinition.MaxStar;
         }
 
         // 퇴장·교체·소환 포기로 받는 점수를 확인 창에 적는 문구
@@ -649,7 +663,7 @@ namespace PokerDefense.UI
 
             if (selected != NoSelection)
             {
-                sellLabel.text = Loc.T("board.retire_hold");
+                sellLabel.text = Loc.F("board.retire_hold", placement.RetirePointsOf(placement.Board[selected]));
                 unitCard.Show(placement.Board[selected], MergeHintFor(selected), combat?.CurrentRule, SituationBonusOf(placement.Board[selected], selected), RateOf(placement.Board[selected], selected));
                 return;
             }

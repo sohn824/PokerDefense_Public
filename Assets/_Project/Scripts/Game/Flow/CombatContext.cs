@@ -326,30 +326,30 @@ namespace PokerDefense.Game
                 : Mathf.Max(0f, waveSchedule[nextSpawnIndex].Time - scheduleShift - ElapsedTime);
 
         // 처치하지 못한 적 중 보스 수
-        public int UnresolvedBosses
+        public int UnresolvedBosses => UnresolvedOf(EnemyType.Boss);
+
+        // 처치하지 못한 적 중 type 종류의 수 (살아 있는 적 + 아직 안 나온 적)
+        public int UnresolvedOf(EnemyType type)
         {
-            get
+            int count = 0;
+
+            for (int i = 0; i < enemies.Count; i++)
             {
-                int count = 0;
-
-                for (int i = 0; i < enemies.Count; i++)
+                if (enemies[i].Definition.Type == type)
                 {
-                    if (enemies[i].Definition.Type == EnemyType.Boss)
-                    {
-                        count++;
-                    }
+                    count++;
                 }
-
-                for (int i = nextSpawnIndex; i < waveSchedule.Count; i++)
-                {
-                    if (waveSchedule[i].Enemy.Type == EnemyType.Boss)
-                    {
-                        count++;
-                    }
-                }
-
-                return count;
             }
+
+            for (int i = nextSpawnIndex; i < waveSchedule.Count; i++)
+            {
+                if (waveSchedule[i].Enemy.Type == type)
+                {
+                    count++;
+                }
+            }
+
+            return count;
         }
 
         // 처치하지 못한 적을 종류별로 셈

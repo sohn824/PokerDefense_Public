@@ -1401,7 +1401,8 @@ namespace PokerDefense.UI
             {
                 CombatContext combat = controller.LatestCombatContext;
                 float left = Mathf.Max(0f, combat.TimeLimit - combat.ElapsedTime);
-                combatLabel.text = Loc.F("combat.time_left", left, DescribeEnemies(combat));
+                string status = Loc.F("combat.time_left", left, DescribeEnemies(combat));
+                combatLabel.text = PhaseInfoPanel.IsTimeLow(combat) ? $"<color={UiStyle.WarningHex}>{status}</color>" : status;
                 return;
             }
 

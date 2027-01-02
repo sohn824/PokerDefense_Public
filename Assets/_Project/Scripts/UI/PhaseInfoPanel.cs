@@ -11,7 +11,7 @@ namespace PokerDefense.UI
      *
      * 손패가 없는 배치·전투 단계에 아래 펠트의 빈 자리를 채우는 정보판
      * 배치 단계 - 이번 웨이브의 적 종류별 수와 특성, 제한 시간
-     * 전투 단계 - 남은 시간 막대, 남은 적 수, 유닛별 피해(상위 몇 기)를 실시간으로 보여줌
+     * 전투 단계 - 남은 시간 막대, 남은 적 수(탱커·보스는 따로), 유닛별 피해(상위 몇 기)를 실시간으로 보여줌
      * 대전에서 상대 화면(OpponentScreen)이 옆에 보이면 왼쪽 반으로 좁아지고, 상대 화면을 크게 보면 숨음
      * 위는 상황 카드 아래에 붙이고, 높이는 내용만큼이되 행동 버튼 위를 넘지 않음 (상황 카드는 유닛 정보에 따라 길어짐)
      * 줄과 글은 Awake에서 코드로 만듦 (씬에는 루트와 참조만 둠)
@@ -61,6 +61,21 @@ namespace PokerDefense.UI
         // 피해 줄을 다시 셀 간격 (CollectDamage가 목록을 새로 만들므로 매 프레임 부르지 않음)
         const float DamageRefresh = 0.25f;
 
+        // 남은 시간이 이 값(초) 이하면 경고색으로 바꿈 (보스가 남아 있으면 더 일찍)
+        const float LowSeconds = 5f;
+        const float BossLowSeconds = 10f;
+
+        // 경고 중 1초마다 남은 시간 글을 키우는 비율
+        const float PulseScale = 0.15f;
+
+        // 탱커·보스 수를 적는 칩의 그림 크기와 칩 사이 간격, 좁은 판에서 칩이 차지하는 줄 높이
+        const float ChipIcon = 44f;
+        const float ChipGap = 24f;
+        const float ChipRowHeight = 52f;
+
+        // 시간이 다 됐을 때 남아 있기 쉬워 수를 따로 적는 적
+        static readonly EnemyType[] ChipTypes = { EnemyType.Tank, EnemyType.Boss };
+
         // 적 종류 표시 순서 (보스는 항상 끝)
         static readonly EnemyType[] Order =
         {
@@ -78,12 +93,20 @@ namespace PokerDefense.UI
             public Image Track;
         }
 
+        sealed class Chip
+        {
+            public Image Icon;
+            public TMP_Text Label;
+        }
+
         RectTransform rect;
         ArenaPanelGraphic plate;
         TMP_Text header;
         TMP_Text headerRight;
         RectTransform timeTrack;
         RectTransform timeFill;
+        Image timeFillImage;
+        readonly Chip[] chips = new Chip[ChipTypes.Length];
         readonly List<Row> rows = new List<Row>();
 
         // 상대 화면이 옆에 있어 왼쪽 반으로 좁아졌는지
@@ -120,6 +143,15 @@ namespace PokerDefense.UI
 
             timeTrack = Bar("TimeTrack", rect, out timeFill, UiStyle.SliderFill);
             Place(timeTrack, Pad, -Pad - HeaderHeight - 6f, -Pad * 2f, BarHeight);
+            timeFillImage = timeFill.GetComponent<Image>();
+
+            for (int i = 0; i < chips.Length; i++)
+            {
+                Image icon = NewRect("ChipIcon" + i, rect).gameObject.AddComponent<Image>();
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
+                chips[i] = new Chip { Icon = icon, Label = Text("ChipLabel" + i, CaptionSize, TextAlignmentOptions.Left) };
+            }
         }
 
         void Update()
@@ -232,20 +264,12 @@ namespace PokerDefense.UI
         void ShowWave(WaveDefinition wave)
         {
             timeTrack.gameObject.SetActive(false);
+            HideChips();
+            ShowTimeLow(false, 0f);
             header.text = Loc.T("phase.wave_enemies");
             headerRight.text = Loc.F("phase.time_limit", HouseRule.TimeLimitOf(wave, combat.CurrentRule));
 
-            System.Array.Clear(count, 0, count.Length);
-            System.Array.Clear(sample, 0, sample.Length);
-            foreach (WaveDefinition.SpawnEntry e in wave.Entries)
-            {
-                if (e.enemy != null && e.count > 0)
-                {
-                    int type = (int)e.enemy.Type;
-                    count[type] += HouseRule.CountOf(e, combat.CurrentRule);
-                    sample[type] ??= e.enemy;
-                }
-            }
+            CollectWave(wave);
 
             int shown = 0;
             int capacity = Capacity(HeaderHeight);
@@ -271,7 +295,88 @@ namespace PokerDefense.UI
             FitTo(HeaderHeight + shown * RowHeight);
         }
 
-        // 전투 단계 - 남은 시간 막대와 유닛별 피해
+        // 웨이브의 적 종류별 수와 그림으로 쓸 적을 모음
+        void CollectWave(WaveDefinition wave)
+        {
+            System.Array.Clear(count, 0, count.Length);
+            System.Array.Clear(sample, 0, sample.Length);
+            foreach (WaveDefinition.SpawnEntry e in wave.Entries)
+            {
+                if (e.enemy != null && e.count > 0)
+                {
+                    int type = (int)e.enemy.Type;
+                    count[type] += HouseRule.CountOf(e, combat.CurrentRule);
+                    sample[type] ??= e.enemy;
+                }
+            }
+        }
+
+        // 적이 남은 채로 시간이 거의 다 됐는지
+        internal static bool IsTimeLow(CombatContext context)
+        {
+            return context.UnresolvedEnemies > 0
+                && context.TimeLimit - context.ElapsedTime <= (context.UnresolvedBosses > 0 ? BossLowSeconds : LowSeconds);
+        }
+
+        // 시간 막대와 글의 색을 정하고, 경고 중이면 초가 바뀔 때마다 글을 키웠다가 줄임 (좁은 판은 옆 글과 겹치므로 색만 바꿈)
+        void ShowTimeLow(bool low, float left)
+        {
+            header.color = low ? UiStyle.Warning : UiStyle.TitleGold;
+            timeFillImage.color = low ? UiStyle.Warning : UiStyle.SliderFill;
+            float pulse = low && narrow == false ? Mathf.Pow(Mathf.Repeat(left, 1f), 3f) : 0f;
+            header.rectTransform.localScale = Vector3.one * (1f + PulseScale * pulse);
+        }
+
+        // 이번 웨이브에 나오는 탱커·보스의 남은 수를 적음 (없으면 false)
+        // 넓은 판은 남은 적 글 왼쪽에, 좁은 판은 시간 막대 아래 한 줄에 놓음
+        bool ShowChips(CombatContext context)
+        {
+            bool any = false;
+            float iconTop = narrow ? -Pad - HeaderHeight - BarHeight - 14f : -Pad - (HeaderHeight - ChipIcon) * 0.5f;
+            float x = narrow ? Pad : rect.rect.width - Pad - headerRight.preferredWidth - ChipGap;
+
+            // 넓은 판은 오른쪽부터 채우므로 거꾸로 돌아 탱커가 왼쪽에 옴
+            for (int step = 0; step < chips.Length; step++)
+            {
+                int i = narrow ? step : chips.Length - 1 - step;
+                Chip chip = chips[i];
+                EnemyType type = ChipTypes[i];
+                bool shown = sample[(int)type] != null;
+                chip.Icon.gameObject.SetActive(shown);
+                chip.Label.gameObject.SetActive(shown);
+
+                if (shown == false)
+                {
+                    continue;
+                }
+
+                any = true;
+                int left = context.UnresolvedOf(type);
+                chip.Icon.sprite = sample[(int)type].ArtFor(AimDirection.Down);
+                chip.Label.text = $"{EnemyTypeNames.Of(type)} <b>{left}</b>";
+                chip.Label.color = left > 0 ? UiStyle.TextPrimary : UiStyle.TextMuted;
+
+                float labelWidth = chip.Label.preferredWidth;
+                float width = ChipIcon + 8f + labelWidth;
+                float start = narrow ? x : x - width;
+                Place(chip.Icon.rectTransform, start, iconTop, ChipIcon, ChipIcon, false);
+                Place(chip.Label.rectTransform, start + ChipIcon + 8f, iconTop, labelWidth, ChipIcon, false);
+                x = narrow ? x + width + ChipGap : start - ChipGap;
+            }
+
+            return any;
+        }
+
+        void HideChips()
+        {
+            foreach (Chip chip in chips)
+            {
+                chip.Icon.gameObject.SetActive(false);
+                chip.Label.gameObject.SetActive(false);
+            }
+        }
+
+        // 전투 단계 - 남은 시간 막대, 남은 적 수, 유닛별 피해
         void ShowCombat(CombatContext context)
         {
             float limit = context.TimeLimit;
@@ -280,13 +385,17 @@ namespace PokerDefense.UI
             headerRight.text = Loc.F("phase.enemies_left", context.UnresolvedEnemies, context.TotalEnemies);
             timeTrack.gameObject.SetActive(true);
             timeFill.anchorMax = new Vector2(limit > 0f ? left / limit : 0f, 1f);
+            ShowTimeLow(IsTimeLow(context), left);
 
-            float top = HeaderHeight + BarHeight + 20f;
             if (shownCombat != context)
             {
                 shownCombat = context;
                 combatCapacity = 0;
+                CollectWave(context.Wave);
             }
+
+            bool chipRow = ShowChips(context) && narrow;
+            float top = HeaderHeight + BarHeight + 20f + (chipRow ? ChipRowHeight : 0f);
 
             float space = rect.rect.height - Pad * 2f - top;
             combatCapacity = Mathf.Max(combatCapacity, Capacity(top));
